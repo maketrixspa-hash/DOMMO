@@ -1,0 +1,580 @@
+# DOMMO · Entrega 3 (y etapa 5): cuentas, rangos, billetera de prueba, Central Invernal y minijuegos
+
+## Actualización jugable 2030 · 12 de diciembre de 2026
+
+Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
+
+### Daño del gancho al impacto, trazadoras y marcas de bala visibles · 12 de diciembre de 2026
+
+**El gancho golpea cuando la animación llega al frente.**
+- Antes el daño de 50 entraba en el mismo instante del clic derecho.
+- Ahora el clic lanza el gancho (empieza la animación) y el daño llega 0,3 s después, en el cuadro clave de impacto (0,5 de los 0,6 s del golpe). Valor: `CUCHILLO.golpes.gancho.impacto` en `shared/constantes.js`.
+- El golpe se apunta con la mira de ese instante: si el rival sale del alcance mientras barres, no le pega.
+- Guardar el cuchillo a mitad del gancho, morir o terminar la ronda lo cancela.
+- El corte rápido (clic izquierdo, 10) sigue golpeando al instante.
+- En línea:
+  - el servidor emite un evento nuevo `golpe` al lanzar, para que el rival vea la animación a tiempo;
+  - el evento `disparo` con el daño llega 0,3 s después y ya no repite la animación;
+  - el tiempo que falta (`golpePendiente`) viaja en el estado propio para reconciliar la predicción, y se oculta al rival.
+- Archivos: `shared/jugador.js`, `shared/duelo.js`, `client/src/juego.js`, `client/src/juegoEnLinea.js`, `client/src/ejercicioArena.js`.
+
+**Trazadora tenue en cada tiro.**
+- Un trazo fino y cálido viaja desde la boca del arma hasta el impacto (o hasta el alcance si no pega en nada), a 320 m/s visuales, con 5 m de largo, punta casi blanca y cola que se vuelve transparente.
+- Es solo visual: el tiro sigue siendo instantáneo.
+- No se dibuja en el primer 1,2 m (cerca de la cámara se vería grueso). De lejos mantiene un grosor mínimo en pantalla para no quedar bajo un píxel.
+- Mezcla normal (no aditiva), para que se vea también contra el cielo claro.
+- Sale en tus tiros, en los del bot de práctica y en los del rival en línea. En línea, tu trazadora va hasta el punto que confirma el servidor.
+- Se reutilizan hasta 24 trazos y funciona en todas las calidades.
+
+**Dónde pegó la bala.**
+- Marca más grande (11 cm) y legible:
+  - halo claro de material pulverizado;
+  - borde astillado con grietas;
+  - núcleo negro.
+- Cada marca tiene un giro y un tamaño al azar: más chica en metal y más grande en el suelo.
+- Ahora quedan las últimas 60 marcas (antes 40), también en calidad mínima.
+- Nuevo destello breve (0,09 s) en el punto del impacto, que se nota de lejos.
+- El bot de práctica ahora también deja marcas y astillas donde pegan sus tiros fallados (antes no dejaba nada).
+- Arreglo: en calidad completa, la oclusión ambiental trataba el polvo y los destellos como sólidos y dejaba un cuadrado oscuro alrededor de cada impacto. Ahora los efectos transparentes quedan fuera de ese paso.
+- Captura: [trazadora y marcas](../capturas/trazadora-impactos.jpg).
+
+**Pruebas.**
+- `tests/arenas.test.js`:
+  - el gancho se lanza en el cuadro 0 y golpea en el 18 (0,3 s a 60 Hz);
+  - golpea aunque se suelte el botón;
+  - guardar el cuchillo lo cancela.
+- `tests/duelo.test.js` (nueva): en el duelo autoritativo, el evento `golpe` sale primero y el daño de 50 llega 18 pasos después.
+- Pasaron las 105 pruebas y la compilación.
+- Revisado en el juego:
+  - trazadoras propias, del bot y cruzando la pantalla;
+  - marcas en madera y metal;
+  - sin cuadrados oscuros;
+  - sin errores en la consola.
+- Falta probar una partida en línea entre dos personas reales.
+
+### Postura de tiro, manos con el cuchillo, golpes rápido y gancho, y +3 % de velocidad · 12 de diciembre de 2026
+
+**Postura militar en tercera persona.**
+- Antes, la culata del fusil pasaba a través del pecho porque el arma iba centrada en el torso.
+- Ahora la cantonera apoya en el hueco del hombro derecho:
+  - se mide el punto más atrasado de cada arma;
+  - el torso gira 0,42 rad (hombro izquierdo adelante), como en un tirador real;
+  - la mano de apoyo llega al guardamanos con los brazos semi estirados;
+  - la cabeza compensa el giro y sigue mirando al frente.
+- La pistola va tomada a dos manos al frente, con un giro corto (0,12 rad).
+- Tendido o con el cuchillo, el torso vuelve al centro.
+- Valores en `POSTURA` de `client/src/render/personaje.js`.
+- Capturas: [M4 de frente](../capturas/postura-m4-frente.jpg) · [M4 de lado](../capturas/postura-m4-lado.jpg) · [pistola](../capturas/postura-pistola.jpg).
+
+**Manos con el cuchillo (primera persona).**
+- Antes los dedos se veían dados vuelta:
+  - las dos manos usaban giros y poses fijos, pensados para la mano anterior;
+  - la izquierda quedaba con la palma arriba y los dedos doblados hacia afuera.
+- Mano derecha: agarre de martillo con contacto, igual que en las armas (`agarrarCuchillo` en `agarre.js`).
+  - La palma se apoya en el mango.
+  - Cada dedo se cierra hasta tocarlo, con el índice bajo la guarda.
+  - El pulgar cruza por encima de los dedos.
+- Mano izquierda: en guardia, en puño suelto, con la palma hacia adentro y el pulgar cruzado sobre el índice y el medio.
+- Capturas: [vista normal](../capturas/cuchillo-manos.jpg) · [agarre de cerca](../capturas/cuchillo-agarre-cerca.jpg).
+
+**Dos golpes de cuchillo.**
+
+| Botón | Golpe | Daño | Cadencia | Animación |
+|---|---|---|---|---|
+| Clic izquierdo | Rápido | 10 | 0,32 s (se repite al mantener) | Corte corto en diagonal |
+| Clic derecho | Gancho | 50 | 0,95 s (uno por clic: hay que soltar) | Carga atrás a la derecha, barre en arco hacia la izquierda girando la hoja y vuelve |
+
+- El clic derecho con cuchillo no hace zoom.
+- El daño lo decide la simulación compartida, así que vale igual en práctica y en línea:
+  - `pasoArma` devuelve `golpe`;
+  - `resolverAtaque` aplica el daño de `CUCHILLO.golpes`.
+- El servidor reenvía el tipo de golpe en el evento `disparo`, y así el rival ve la animación correcta.
+- Capturas: [gancho en primera persona](../capturas/cuchillo-gancho.jpg) · [gancho del rival](../capturas/rival-gancho.jpg).
+
+**Velocidad +3 %.**
+
+| Movimiento | Antes | Ahora |
+|---|---|---|
+| Correr | 5,2 m/s | 5,356 m/s |
+| Caminar | 2,6 m/s | 2,678 m/s |
+| Agachado | 2,0 m/s | 2,06 m/s |
+| Tendido | 1,06 m/s | 1,092 m/s |
+
+- El bono de cuchillo (+7 %) se aplica encima.
+
+**Archivos cambiados.**
+- `shared/constantes.js`, `shared/jugador.js`, `shared/impactos.js`, `shared/duelo.js`.
+- `client/src/juego.js`, `client/src/juegoEnLinea.js`.
+- `client/src/render/personaje.js`, `client/src/render/brazos.js`, `client/src/render/agarre.js`.
+- `tests/arenas.test.js`: prueba nueva de los dos golpes.
+
+**Pruebas.** Pasaron las 104 pruebas y la compilación.
+
+### AK-47, pistola y francotirador en Blender, y agarre real con ambas manos · 12 de diciembre de 2026
+
+**Modelos nuevos.** Las tres armas que seguían hechas con piezas simples en código se modelaron en Blender, igual que el M4A1. Usan el script `tools/blender/armas.py`, que reutiliza las piezas de `fusil.py`. Son diseños originales y genéricos, sin marcas.
+
+| Arma | Detalle | Triángulos | Peso |
+|---|---|---|---|
+| AK-47 | Cajón estampado con tapa nervada y remaches, guardamanos y culata de madera barnizada con bandas de acero, empuñadura de baquelita, compensador inclinado, tubo de gases, baqueta, alza y punto de mira con orejas, cargador curvo nervado | 17.780 | 0,39 MB |
+| Pistola | Corredera con estrías y ventana de expulsión, armazón de polímero con riel, gatillo con seguro de lámina, miras con puntos blancos, cargador con base visible | 6.560 | 0,14 MB |
+| Francotirador | Culata y guardamanos de polímero oliva con apoya-mejilla, cerrojo con bola, cañón estriado con freno de boca, visor con torretas, lentes, anillas y riel, cargador de caja | 17.476 | 0,39 MB |
+
+Cada modelo trae su cargador como pieza aparte (`Cargador`), para la animación de recarga. Los materiales nuevos (madera barnizada con veta, baquelita, polímero oliva, lentes y puntos de mira luminosos) se reemplazan en el juego por texturas desde `acabadosFusil()`. Si un modelo no carga, el juego usa el arma hecha en código como respaldo. El rival usa el mismo modelo que el jugador.
+
+Para regenerarlos:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/blender/ejecutar.ps1 tools/blender/armas.py docs/modelos
+```
+
+Vistas laterales: [AK-47](../capturas/arma-ak47-blender.png) · [pistola](../capturas/arma-pistola-blender.png) · [francotirador](../capturas/arma-francotirador-blender.png).
+
+**Agarre por contacto, con ambas manos** (`client/src/render/agarre.js`). Antes las manos tenían poses fijas y flotaban junto al arma. Ahora cada arma describe su empuñadura, su gatillo y su guardamanos como formas reales, y las manos se cierran sobre ellas:
+- **Palma sobre la superficie.** Se apoya en la empuñadura o el guardamanos.
+- **Dedos que cierran por contacto.** Cada falange gira hasta tocar la forma, así los dedos rodean la pieza sin atravesarla.
+- **Mano derecha.** Se cierra en lo alto de la empuñadura. El índice se apunta hacia el gatillo y se curva dentro del guardamonte. El pulgar rodea el dorso y corre por el costado izquierdo.
+- **Mano izquierda en fusiles.** Va con la palma hacia arriba bajo el guardamanos, los dedos suben por el costado derecho y el pulgar por el izquierdo. La muñeca apunta al codo, así los dedos cruzan el guardamanos en diagonal, como al sostener un fusil.
+- **Mano izquierda en la pistola.** Envuelve a la derecha (agarre a dos manos), con el pulgar adelante.
+- **Antebrazos.** Siguen el eje de cada mano, así la muñeca no se ve quebrada. Con la pistola manda el encuadre, para que los codos queden abajo y afuera.
+
+Los ajustes viven en `AJUSTE_AGARRE` y se pueden probar en vivo con `__dommo.brazos.reagarrar({...})`. A la cadera, el AK-47 va 5 cm más adelante y el francotirador 10 cm más adelante, para que la culata no tape la mano derecha.
+
+**Archivos.**
+- Nuevos: `tools/blender/armas.py`, `client/src/render/agarre.js`, `docs/modelos/AK47.glb`, `Pistola.glb` y `Francotirador.glb`.
+- Cambiados:
+  - `client/src/render/arma.js`: anclas de cada arma (empuñadura, gatillo, apoyo) y carga de los modelos de Blender.
+  - `client/src/render/brazos.js`: agarre, antebrazos y encuadre por arma.
+  - `client/src/render/manos.js`: medidas de los dedos y captura de la pose.
+  - `client/src/render/modelos.js`: carga de las cuatro armas.
+  - `tools/blender/fusil.py`: nombre del objeto raíz.
+
+**Pruebas.** Pasaron las 103 pruebas y la compilación. En el navegador, con calidad completa, se revisaron las cuatro armas a la cadera y la mano izquierda del AK-47 de cerca. Capturas: [AK-47](../capturas/agarre-ak47.jpg) · [mano izquierda en el AK-47](../capturas/agarre-ak47-mano-izquierda.jpg) · [pistola](../capturas/agarre-pistola.jpg) · [francotirador](../capturas/agarre-francotirador.jpg). Después se revisaron la mira, la recarga y el arma del rival (ver abajo).
+
+**Mira, recarga y rival** (misma fecha):
+- **Mira de hierro.** En el AK-47 y en la pistola, el punto de mira queda en el centro de la pantalla al apuntar. Al apuntar, los antebrazos ya no siguen el eje de la mano sino el encuadre, abajo y afuera: antes el antebrazo derecho tapaba media pantalla. Capturas: [AK-47](../capturas/mira-ak47.jpg) · [pistola](../capturas/mira-pistola.jpg).
+- **Recarga.** La mano izquierda toma la base del cargador, calculada desde la malla de cada arma (curvo en el AK-47, dentro de la empuñadura en la pistola), y lo acompaña al sacarlo y al meterlo. Antes se quedaba quieta mientras el cargador bajaba solo, y en la pistola apuntaba 7 cm bajo la empuñadura. Capturas: [AK-47](../capturas/recarga-ak47.jpg) · [pistola](../capturas/recarga-pistola.jpg).
+- **Rival en tercera persona.** Lleva el modelo nuevo de su arma. Su mano izquierda quedaba unos 4 cm bajo el guardamanos. Ahora la palma se apoya en el borde inferior de cada guardamanos y los dedos lo rodean. [Captura](../capturas/rival-ak47.jpg)
+
+Archivos: `client/src/render/brazos.js` (antebrazos al apuntar, recarga) y `client/src/render/arma.js` (ancla de la mano izquierda en tercera persona). Pasaron las 103 pruebas y la compilación.
+
+**M4A1 y francotirador** (misma fecha). Se revisaron sin cambios de código; todo funciona:
+- **M4A1:** la ventana del visor réflex queda centrada en el punto al apuntar. En la recarga, la mano toma la base del cargador y lo acompaña. El rival lo sostiene con ambas manos. Capturas: [mira](../capturas/mira-m4a1.jpg) · [recarga](../capturas/recarga-m4a1.jpg) · [rival](../capturas/rival-m4a1.jpg).
+- **Francotirador:** al apuntar aparece el visor a pantalla completa y se oculta el arma. En la recarga, la mano saca el cargador de caja. El rival toma la empuñadura y el guardamanos. Capturas: [visor](../capturas/mira-francotirador.jpg) · [recarga](../capturas/recarga-francotirador.jpg) · [rival](../capturas/rival-francotirador.jpg).
+- **Rival con pistola:** la tomaba a dos manos, pero la izquierda quedaba abierta junto a la derecha ([antes](../capturas/rival-pistola.jpg)).
+  - **Corregido.** Ahora la mano izquierda usa el mismo agarre por contacto que en primera persona (`izquierdaPistola` en `client/src/render/agarre.js`). Al crear al personaje se calcula una vez la pose de la mano envolviendo a la derecha. En cada cuadro la muñeca va justo a ese punto y la mano toma esa orientación (`client/src/render/personaje.js`).
+  - Al recargar, al gatear o con cuchillo vuelve al comportamiento anterior.
+  - Capturas: [de frente](../capturas/rival-pistola-dos-manos.jpg) · [de lado](../capturas/rival-pistola-lado.jpg). Pasaron las 103 pruebas y la compilación.
+- **Mano derecha del rival, en todas las armas.** El pulgar apuntaba hacia arriba, porque la mano usaba una pose fija.
+  - **Corregido.** Ahora la mano derecha también usa el agarre por contacto (`derechaArma` en `agarre.js`, compartido con la primera persona): los dedos rodean la empuñadura, el índice entra al guardamonte y el pulgar corre por el costado izquierdo del armazón.
+  - `personaje.js` calcula las poses de ambas manos en `prepararAgarre()` y en cada cuadro lleva cada muñeca a su punto exacto. Con cuchillo o al gatear, la mano vuelve a la pose anterior.
+  - Capturas: [pistola, lado izquierdo](../capturas/rival-pistola-pulgar.jpg) · [pistola, lado derecho](../capturas/rival-pistola-derecha.jpg) · [AK-47 desde abajo](../capturas/rival-ak47-mano-derecha.jpg). Pasaron las 103 pruebas y la compilación.
+
+### M4A1 nuevo, modelado en Blender · 12 de diciembre de 2026
+
+El M4A1 se rehízo con el script `tools/blender/fusil.py`. Es una carabina original de estilo militar genérico, con:
+- cajones superior e inferior a escala real;
+- ventana de expulsión y asistente de cierre;
+- manija de carga en T y pasadores;
+- guardamanos octagonal con ranuras y riel con dientes;
+- bocacha ranurada y miras plegadas;
+- culata con aligeramientos y cantonera estriada;
+- cargador curvo con nervios.
+
+Las aristas tienen biseles que atrapan la luz. El modelo tiene 19.780 triángulos y pesa 0,41 MB; el anterior pesaba 3 MB. Se conservaron las anclas del juego: boca, agarres, riel del visor y pivote del cargador para la recarga. También se conservaron los nombres de los materiales, que `acabadosFusil()` reemplaza por las texturas. A la cadera, el M4A1 va 3,5 cm más cerca del centro y 1,8 cm más arriba para que se vea entero.
+
+Para regenerarlo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/blender/ejecutar.ps1 tools/blender/fusil.py docs/modelos docs/capturas/fusil-m4a1-blender.png
+```
+
+En Chrome, con calidad completa, se comprobaron la vista a la cadera y la mira: al apuntar, la ventana del visor réflex queda centrada en el punto. Pasaron las 103 pruebas y la compilación. [Vista lateral](../capturas/fusil-m4a1-blender.png)
+
+### Sensación de shooter táctico: movimiento, disparo y primera persona · 12 de diciembre de 2026
+
+Se revisó DOMO contra los principios del shooter táctico competitivo. Se adoptaron mecánicas del género y no recursos de ningún juego. [Análisis y fuentes](../diseno/referencia-tactica.md)
+
+- **Movimiento con fricción.** Soltando las teclas, el jugador vuelve a disparar preciso en 0,20 s. Pulsando la dirección contraria (contrafrenado), en 0,08 s. Se cambió `shared/fisica.js`, con los valores en `JUGADOR.acelerar`, `friccion` y `velocidadParada`.
+- **Precisión con umbral.** Bajo el 34 % de la velocidad de carrera el arma es precisa. Sobre ese valor, la dispersión se abre rápido. Se cambió `dispersion()` en `shared/jugador.js`.
+- **Frenado por impacto.** Recibir un impacto quita el 50 % de la velocidad, que se recupera en unos 0,4 s. Funciona en la práctica, con el rival de práctica y en el duelo en línea.
+- **Movilidad por arma.** Pistola ×1,04, M4A1 ×1, AK-47 ×0,97 y francotirador ×0,88, que baja a ×0,55 con el visor puesto. El cuchillo se mantiene en ×1,07.
+- **Disparo.**
+  - Una luz breve en la boca del arma ilumina las paredes cercanas. Sale en los disparos propios y del rival, y también ilumina el arma en las manos.
+  - Los impactos reaccionan según la superficie: chispas en metal, polvo y trozos en hormigón, astillas en madera y tierra en el suelo. El código está en `client/src/render/particulas.js`.
+  - El suelo ahora detiene las balas y deja marca.
+- **Primera persona.**
+  - El M4A1 tiene acabados con textura: anodizado, pavonado, bordes gastados más claros y polímero granulado. Antes era negro plano.
+  - En calidad mínima el metal baja su brillo metálico para no verse negro sin reflejos.
+  - Los dos personajes usan guantes tácticos, y el antebrazo de Vega tiene piel con textura.
+- **Luz.** El sol pasó de anaranjado a blanco cálido y la luz del cielo es más azul, con rebote cálido del suelo. La calidad media pasó de sombras de 1024 a 2048.
+
+Pasaron las 103 pruebas y la compilación. La prueba de compensación de latencia ahora deja correr al rival 0,2 s en vez de 0,15 s, porque la aceleración nueva es más gradual. Sigue dentro de la ventana de 0,25 s. En Chrome, con calidad completa, se comprobaron la luz sobre el vagón, las chispas en metal, las marcas en el suelo y el polvo en el muro de hormigón.
+
+Queda pendiente:
+- Ajustar los valores de movimiento con jugadores.
+- Poner guantes a los modelos en tercera persona.
+- Medir sombras en la calidad mínima con un teléfono físico.
+
+### Pantalla completa en PC y celular · 12 de diciembre de 2026
+
+El botón **Pantalla completa** está en la barra superior, la sala, la carga y las opciones de un duelo en línea. En pantallas estrechas aparece el icono de expansión. El estado se actualiza al salir desde el botón o desde el navegador. El juego solicita orientación horizontal en el perfil táctil cuando el navegador la admite. La selección de pantalla es voluntaria y mantiene la página y la sesión de red abiertas.
+
+Los controles táctiles, el botón de pausa y el indicador de zona respetan el recorte y los bordes reservados de la pantalla. El juego cancela los gestos del navegador sobre los controles que está usando. En iPhone, el aviso explica cómo abrir DOMO sin la barra de Safari desde un icono de pantalla de inicio. [Abrir un sitio como app web en iPhone](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+
+La compilación y las 103 pruebas automáticas pasaron. En Chrome se entró y salió de pantalla completa en PC. En celular emulado a 844 × 390 con recortes, los botones quedaron utilizables y el jugador pudo usar **Arrastrarse** después de salir de pantalla completa durante la ronda 1, con la misma conexión WebSocket. Se verificó el aviso de iPhone con la API de pantalla completa desactivada en emulación. Queda probarlo en teléfonos físicos.
+
+### Cinco arenas, movimiento y música de espera · 12 de diciembre de 2026
+
+DOMO tiene siete arenas habilitadas. Las cinco nuevas se eligen en **Editar equipamiento → Mapa**, dentro de Sala privada, Práctica o Torneos. La cola competitiva las incorpora por sorteo. Cada arena tiene modelos originales, una imagen capturada en el motor para sus tarjetas y pantallas de carga, tres rutas y dos apariciones protegidas.
+
+| Arena | Elementos principales | Vista capturada en el motor |
+|---|---|---|
+| Torres del Paine | Torres de granito, laguna y pasos entre peñascos | [Captura](../../client/public/portada/torres-del-paine.webp) |
+| Rapa Nui · Costa de los Moáis | Pradera costera, basalto y moáis en el paisaje exterior | [Captura](../../client/public/portada/rapa-nui.webp) |
+| Calle Volcada | Autos sobre el techo y el costado, cruces y veredas | [Captura](../../client/public/portada/calle-volcada.webp) |
+| Mall · Plaza Central | Atrio cubierto, vitrinas, locales y galerías | [Captura](../../client/public/portada/mall.webp) |
+| Entre Dos Casas | Dos casas, jardines, medianera y cercos de madera | [Captura](../../client/public/portada/entre-dos-casas.webp) |
+
+- **Madera.** Cada capa conserva el 58 % del daño anterior, hasta dos capas. Una M4A1 al torso aplica 34 de daño directo, 20 tras una capa y 11 tras dos, antes del chaleco. El cálculo lo comparte la práctica local con el servidor. La madera detiene el cuchillo y las coberturas sólidas detienen ambos ataques.
+- **Arrastrarse.** `P` en PC o **Arrastrarse** en celular alternan la postura. El jugador avanza a 1,06 m/s con la cámara, las zonas de impacto y la animación del rival en posición baja. `P` se puede reasignar en Ajustes y el botón táctil se puede mover.
+- **Cuchillo.** Equiparlo aumenta un 7 % la velocidad de desplazamiento de pie o agachado. La velocidad de arrastre es la misma con cualquier arma.
+- **Música.** El tema original suena en el inicio, la sala y la carga a partir de la primera interacción. Se funde al comenzar la partida y tiene un volumen independiente en Ajustes.
+
+Pasaron 103 pruebas automáticas. Cada arena nueva inició la ronda 1 con dos clientes WebSocket. Los cinco mapas tienen colisiones simétricas, ninguna línea de visión entre apariciones y una diferencia máxima de 0,3 m entre rutas equivalentes. En Chrome se abrieron los cinco mapas desde Práctica, se alternó el botón táctil de arrastre en emulación de 844 × 390 y se comprobó que el tema deja de programar notas durante la partida. Queda medir la fluidez en un teléfono físico y probar el equilibrio con jugadores. [Planos jugables](http://127.0.0.1:8787/planos.html) · [Análisis de rutas](../pruebas/analisis-mapas.md)
+
+### Arena · 12 de diciembre de 2026
+
+Se aplicó el diseño elegido a toda la interfaz. La barra inferior muestra la acción principal sin desplazamiento en los seis paneles de preparación comprobados. Se implementaron los cambios de la segunda auditoría y se registró la validación pendiente con teléfonos, auriculares, jugadores y redes reales. [Estado de las 20 mejoras y pruebas](arena-20-mejoras.md) · [Arena en PC](../capturas/arena-panel-competitivo-pc.png) · [Arena en móvil](../capturas/arena-panel-competitivo-movil.png)
+
+### Revisión de diseño · 12 de diciembre de 2026
+
+Revisión integral con 20 mejoras priorizadas y cinco propuestas del mismo panel de preparación, con tipografías distintas. Las propuestas están en evaluación visual. Se volvieron a ejecutar las 90 pruebas automáticas. [Revisión y capturas](segunda-auditoria-y-paneles.md) · [Comparador de los cinco paneles](../diseno/paneles/index.html)
+
+### Enlaces de la compilación jugable
+
+- **PC** [Abrir sala privada con Vega](http://127.0.0.1:8787/?modo=linea&mapa=patio_ferroviario&calidad=minima&arma=m4a1&controles=pc&personaje=vega).
+- **Celular en la misma Wi‑Fi** [Abrir sala privada con Risco](http://192.168.100.89:8787/?modo=linea&mapa=patio_ferroviario&calidad=minima&arma=m4a1&controles=tactil&personaje=risco).
+- Crea la sala privada en el PC. En el celular, introduce el código y toca **Unirse**. Ambos enlaces abren Patio Sur con M4A1, calidad mínima y campo de visión vertical de 50°.
+- **Academia** [Entrar en DOMO](http://127.0.0.1:8787/) y elegir **Entrenar**. Incluye Puntería y reacción, Control de M4A1 a 12 m, Recorrido con parciales y duelo contra rival reactivo en tres niveles. Las marcas locales se guardan por separado para teclado y táctil. Puntería y Recorrido también conservan la validación del servidor.
+
+### Cambios comprobables
+
+- Intro saltable con transición desde Patio Sur, firma sonora original al volver a verla desde Ajustes, portada con accesos directos y carga con progreso, reintento y confirmación de ambos jugadores antes de la cuenta regresiva.
+- Mira réflex alineada y punto central de alto contraste. Vega gana volumen de antebrazo en primera persona. Las zonas de impacto siguen compartidas por Vega y Risco. La versión ligera de Vega baja de 13,53 MB a 8,06 MB mediante texturas reducidas. Los perfiles mínima y media conservan la malla y el rig del GLB editable.
+- El resumen en línea muestra precisión, daño efectivo por zona, primer impacto y marcador por ronda según el servidor. Vincula el resultado a un ejercicio de Academia. Incluye una repetición cenital del último intercambio exportable como GIF animado. El HUD muestra latencia y variación de conexión. La revancha reinicia las estadísticas.
+- Pasos diferenciados por superficie y atenuación espacial detrás de obstáculos. Se mantienen las voces «Let's Move» y «Headshot». Los ajustes incluyen sensibilidad, zona muerta, contraste de mira, reasignación de teclas de combate y ubicación de botones táctiles.
+- Las salas privadas gratuitas pueden activar un desempate de 15 segundos con captura de zona. La cola competitiva muestra arma, controles y calibración, y permite entrenar la M4A1 durante la búsqueda.
+- Torneo gratuito de ocho cuentas con cuadro desde cuartos a final y arma fijada por la copa. El servidor decide quién avanza. Los retos semanales alternan Puntería y Recorrido, conservan la mejor marca validada y otorgan una insignia cosmética al cumplir la meta.
+
+### Evidencia y alcance
+
+- [Portada](../capturas/domo-2030-portada.png), [carga de Patio Sur](../capturas/domo-2030-carga-patio-sur.png), [mira de Vega en PC](../capturas/domo-2030-m4a1-vega.png), [mira táctil](../capturas/domo-2030-m4a1-tactil.png) y [Academia con controles táctiles](../capturas/domo-2030-academia-m4a1.png).
+- En Patio Sur se capturó a [Vega](../capturas/domo-2030-vega-patio-movil.png) y [Risco](../capturas/domo-2030-risco-patio-movil.png) a 10 m con el perfil gráfico mínimo. Un ensayo en Chromium verificó mira, disparo y recarga en AK-47, pistola y francotirador con perfiles PC y táctil.
+- 90 pruebas automáticas de simulación, economía de prueba, armas, impacto, minijuegos, reconexión, torneo, reto semanal y servidor. El [análisis de mapas](../pruebas/analisis-mapas.md) calcula una diferencia máxima entre rutas equivalentes de 0,2 m en Patio Ferroviario y de 0,6 m en Central Invernal. Ambos bloquean la línea de visión entre apariciones.
+- `node tools/probar-escala.js 60` sostuvo por 5,5 segundos 60 duelos y 120 clientes locales, con 20 instantáneas por segundo para el cliente más lento y 17,3 ms de latencia de ida y vuelta en percentil 95. Es una medición local breve del servidor y del tráfico de juego.
+- En Chromium se ralentizó la descarga de Vega para el cliente táctil. El cliente PC llegó primero a la pantalla de espera y ambos avanzaron a la ronda 1 con la misma M4A1. Se comprobó el movimiento y el cambio a cuchillo en el estado del servidor. El servidor respondió desde el propio PC por `127.0.0.1` y por `192.168.100.89`. Queda validar la conexión y el rendimiento con un teléfono físico.
+- La exportación GIF pasó una prueba de navegador con instantáneas de un duelo y una prueba de decodificación de tres fotogramas. La hoja de ruta registra las validaciones abiertas para teléfonos físicos, perfiles gráficos, redes y ligas. La billetera opera con CLP de prueba.
+
+## Historial de la Entrega 3
+
+Esta entrega cierra las etapas pendientes del encargo:
+
+- **Etapa 3.** Cuentas, rangos y emparejamiento.
+- **Etapa 4.** Billetera y apuestas con CLP **de prueba**.
+- **Etapa 5.** Central Invernal y los dos minijuegos.
+
+El dinero real está **desactivado**: no hay pasarela de pago ni retiros reales.
+
+## Cómo ejecutarla
+
+Se necesitan Node 20 o más reciente y `npm install` una sola vez.
+
+| Para | Comando | Dónde |
+|---|---|---|
+| Desarrollo (dos terminales) | `npm run servidor` y luego `npm run dev` | http://localhost:5173 (Vite envía `/ws`, `/api` y `/salud` al servidor en el puerto 8787) |
+| Versión compilada | `npm run jugar` | http://localhost:8787 o la IP del PC en la red local (también desde el celular) |
+| Pruebas automáticas | `npm test` | consola |
+
+- **Datos de cuentas y billetera:** se guardan en `datos/dommo.json`. Para usar otro archivo, define la variable `DOMMO_DATOS`. Las escrituras son atómicas. Borra ese archivo para empezar de cero.
+- **Recuperación de acceso:** fuera de `NODE_ENV=production` no hay proveedor de correo. El código de 6 dígitos aparece en la consola del servidor y también en la pantalla de recuperación, marcado como "modo prueba".
+- **Enlaces directos para probar:**
+  - `?minijuego=punteria` y `?minijuego=recorrido` abren un minijuego en solitario.
+  - `?auto` abre la práctica.
+
+## Qué hay de nuevo
+
+### Cuentas (menú → "Ingresar o crear cuenta")
+
+- **Registro, inicio de sesión y recuperación.** Sirven el correo o el alias. La clave se guarda con scrypt. Las sesiones duran 30 días. Cinco intentos fallidos bloquean la cuenta 60 s. El código de recuperación vence en 15 minutos, admite 5 intentos y cierra las sesiones anteriores.
+- **Una cuenta por persona.** El correo y el alias son únicos. La verificación de edad e identidad usa un **proveedor simulado**:
+  - exige 18 años o más;
+  - guarda solo una huella (hash con pimienta) del documento;
+  - rechaza la misma identidad en una segunda cuenta.
+- **Perfil público:** solo muestra el alias, el rango, el puntaje y las estadísticas competitivas, la fecha de alta ("jugador desde") y la cantidad de partidas. El correo nunca sale en `/api/perfil`.
+
+### Puntaje, rangos y emparejamiento
+
+- **Puntaje (Elo):**
+  - parte en 1000;
+  - las primeras 5 partidas competitivas calibran con K = 48 y el rango aparece como "Calibrando (n/5)";
+  - después, K = 24.
+- **Rangos visibles:**
+
+  | Rango | Puntaje |
+  |---|---|
+  | Bronce | menos de 950 |
+  | Plata | 950 a 1099 |
+  | Oro | 1100 a 1249 |
+  | Élite | 1250 o más |
+
+- **Cola competitiva:** está en "Duelo en línea" → "Buscar rival competitivo".
+  - Agrupa por tipo de control (PC con PC, celular con celular).
+  - El juego cruzado es opcional: solo se cruza si **ambos** lo aceptan.
+  - Busca rival con habilidad y latencia parecidas. El margen crece con la espera (habilidad ±100 + 20/s hasta 800; latencia ±60 ms + 8/s hasta 300).
+  - Cada segundo vuelve a intentar emparejar a quienes siguen en cola.
+  - El mapa se sortea entre los habilitados.
+- **Qué cambia cada duelo:**
+  - solo los duelos competitivos cambian el puntaje;
+  - los privados suman a las estadísticas, no al puntaje;
+  - abandonar cuenta como derrota;
+  - un duelo anulado (por ejemplo, el servidor se detuvo) no cuenta.
+
+### Billetera y apuesta (CLP de prueba)
+
+- **Tres saldos separados:** recargas, ganancias y reservado en duelos activos. Hay botones de recarga de prueba y de retiro simulado.
+- **Historial auditable:** cada movimiento queda encadenado con SHA-256, así que alterar uno rompe la cadena (`verificarCadena`).
+- **Apuesta opcional en una sala privada:** al crearla escribes tu aporte, entre $100 y $20.000 por jugador.
+  - Antes de confirmar ves el aporte individual, el del rival, el pozo, la comisión del 8 % y el pago bruto al ganador.
+  - Quien crea la sala confirma al crearla. Quien se une ve el mismo desglose al entrar y confirma o sale sin cobro.
+  - Se confirma **una vez por duelo completo**. La revancha va sin apuesta.
+- **Redondeo:** la comisión es el 8 % del pozo **redondeado hacia abajo al peso entero**. El ganador recibe el pozo menos esa comisión. Ejemplo: aporte de $1.000 → pozo $2.000, comisión $160, pago $1.840. La regla se muestra en el diálogo y en "Reglas de la billetera".
+- **Reserva:** los dos aportes se reservan **antes** de empezar; el duelo no arranca hasta tenerlos. La reserva usa primero el saldo de recargas y luego el de ganancias, y anota el origen de cada parte.
+- **Ganador validado por el servidor** (victoria o abandono del rival): recibe el 92 % en *ganancias* y el 8 % va a la plataforma.
+- **Duelo anulado, sin ganador o cortado:** cada aporte vuelve a su origen sin comisión. Esto cubre el reinicio del servidor (se liberan al arrancar), el cierre ordenado y una sala que vence.
+- **Sin duplicados:** la liquidación usa el id del duelo, así que reintentos y reconexiones no cobran ni pagan dos veces. Las recargas usan una clave de idempotencia por clic.
+- **Disputas:** cada duelo del historial tiene "Reportar disputa". La disputa queda abierta para revisión. Si se resuelve a favor del reclamante, la reversión deshace el premio y la comisión y reembolsa cada aporte a su origen.
+- **Retiro:** sale solo de *ganancias*, con un mínimo de $1.000, y es simulado.
+
+**Antes de activar dinero real** (fuera de esta entrega):
+
+- revisión legal para Chile;
+- proveedor autorizado de verificación de edad e identidad;
+- autorización del proveedor de pagos y de las tiendas (Google Play y App Store);
+- una base de datos transaccional en lugar del archivo JSON.
+
+### Central Invernal (segundo mapa)
+
+- **Estación hidroeléctrica nevada:**
+  - una casa de máquinas en cada extremo (las apariciones);
+  - la sala central de turbinas, con puertas laterales y frontales;
+  - dos pasarelas laterales elevadas (1,6 m) con escaleras.
+- **Ambientación:** suelo de nieve pisada, naves de hormigón con nieve encima, turbinas con carcasa espiral y luz fría.
+- **Dónde elegirlo:** en el menú (práctica y sala privada). La cola competitiva lo sortea.
+- **Pruebas:**
+  - las apariciones no se ven entre sí;
+  - las rutas de A a B y de B a A son equivalentes (±0,5 m);
+  - la escalera de la pasarela se sube;
+  - la turbina bloquea el paso;
+  - el duelo arranca en el mapa.
+
+### Minijuegos (modo gratuito, sin apuestas)
+
+En el menú → **Minijuegos**:
+
+- **Puntería contra dianas:**
+  - 30 dianas en el Patio Sur, una cada 1,5 s, visibles 1,4 s;
+  - cada acierto vale 100 + hasta 50 por precisión + hasta 50 por rapidez;
+  - cadencia máxima de 10 disparos/s.
+- **Recorrido contrarreloj:**
+  - parte en la aparición A;
+  - pasa por la Bodega Oeste (puerta lateral), el entrepiso (escalera), el portón, el Andén Oeste y el norte del vagón;
+  - termina en la meta del Andén Este;
+  - límite de 3 minutos.
+- **"Crear desafío 1 contra 1":** entrega un código. El rival se une con ese código y recibe **el mismo desafío** (misma semilla). Al terminar ambos, se muestra el ganador.
+- **Validación en el servidor:** cada partida guarda un registro compacto (la mira por tick y los disparos en puntería; la entrada por tick en el recorrido). El servidor la **vuelve a simular** con el mismo código para validar el resultado.
+- **Qué se rechaza:**
+  - giros imposibles (más de 0,5 rad por tick);
+  - ráfagas más rápidas que la cadencia;
+  - entradas con velocidad alterada;
+  - registros con formato inválido.
+- **Clasificaciones:** cada minijuego tiene la suya, con la mejor marca por cuenta (los invitados juegan, pero no entran a la tabla).
+
+### Retroceso distinto por arma
+
+En el menú hay un selector de **Arma**, que vale para práctica, sala privada y cola competitiva. Si te unes a una sala que usa otra arma, se elige esa por ti.
+
+Cada arma tiene su propio patrón, definido en `shared/retroceso.js`. El patrón es fijo según el número de disparo de la ráfaga, así que se puede aprender a controlar; encima lleva un poco de variación aleatoria.
+
+| Arma | Cómo patea | Vuelve |
+|---|---|---|
+| M4A1 | Sube recto y parejo; deriva leve a la derecha y luego oscila suave. Unos 8,5° en 1,9 s de ráfaga. | rápido |
+| AK-47 | Patada fuerte; sube más alto (unos 12,7°) y barre a la izquierda y luego a la derecha (forma de S). Empuje de brazos más fuerte. | más lento |
+| Pistola | Golpe seco de cerca de 1,2° por disparo; disparar seguido acumula un poco. | casi al instante |
+| Francotirador | Patada grande (2,75°) con sacudida de cámara y el empuje de brazos más fuerte. | lento |
+
+- **Tope:** cada arma tiene un límite de subida, así que el cargador completo no apunta al cielo.
+- **Recuperación:** tras una breve pausa la mira vuelve sola a su lugar y la ráfaga se reinicia.
+- **Sacudida:** es solo visual; no cambia hacia dónde van las balas.
+- **En línea:** el retroceso se aplica en el cliente y viaja en la mira que recibe el servidor.
+
+Pruebas: `tests/retroceso.test.js` (6).
+
+**Arma en las manos:** la vista en primera persona muestra el modelo del arma elegida, y el rival ve esa misma arma. Al apuntar, el visor de cada arma queda a la altura del ojo.
+
+**Mira telescópica:** con el francotirador, al apuntar (clic derecho) se ve solo el lente: borde negro, retícula con postes gruesos y un punto rojo al centro. Las manos se ocultan, el aumento es de unos 12° de campo y la sensibilidad baja en la misma proporción. Capturas: `docs/capturas/arma-mano-*.png` y `docs/capturas/mira-telescopica.jpg`.
+
+### Personajes con más detalle (Blender)
+
+Pasada sobre Vega y Risco para acercarlos a un modelo de referencia esculpido: equipo con volumen, proporciones de hombros reales y pliegues de tela. Todo sale de los scripts de Blender del proyecto, corridos sin interfaz:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/blender/ejecutar.ps1 tools/blender/cuerpos.py client/public/modelos
+```
+
+`tools/blender/ropa.py` se corre igual, pero escribe su registro en la consola y no en el archivo que muestra `ejecutar.ps1`. Para ver el registro, hay que envolverlo en un script que redirija la salida a `DOMMO_LOG`.
+
+**Vega: chaleco táctico cerrado.** Reemplaza al arnés abierto, en `tools/blender/ropa.py` (`vega()`).
+- **Forma:** el chaleco nace de la superficie del cuerpo. Se copian las caras del torso entre el cinturón y los hombros, se recortan las sisas y el cuello en U, se separa 1,5 cm de la camisa y se le da 8 mm de grosor.
+- **Equipo:** lleva tres portacargadores con hebilla, dos bolsillos de pecho con solapa, bolsillos a los costados, tapeta del cierre, tres cintas horizontales a cada lado y almohadillas en los hombros.
+- **Limpieza:** se descartan las caras estiradas entre torso y brazo, y los vértices en «moño» que daban picos al darle grosor.
+
+**Risco: chaqueta.** Cuello doblado alrededor de la nuca, costuras de canesú en los hombros, y bolsillos de pecho y bajos con más volumen, apoyados en la superficie de la chaqueta.
+
+**Pantalones de los dos.** El bolsillo cargo del muslo tiene más fuelle, canto en la tapa, sombra bajo la tapa y costuras laterales (`forma_pierna` en `tools/blender/cuerpos.py`).
+
+**Hombros y brazos (los dos).** Antes la articulación del hombro estaba a 23 cm del centro y las mangas eran gruesas: los hombros medían unos 58 cm de ancho y parecían hombreras.
+- **Articulación:** ahora tiene un ancho propio por personaje, `hombroX`: Vega a 18,5 cm y Risco a 20 cm. El valor está en `CUERPO` de `client/src/render/personaje.js` y de `tools/blender/cuerpos.py`, y se aplica también al esqueleto exportado.
+- **Volumen:** mangas más delgadas, menos bulto en la parte alta del brazo y parte alta del torso más angosta.
+- **Separación al modelar:** el brazo se aleja 9 cm de la cadera durante el remallado (antes 4,5 cm), porque si no, la muñeca y la cadera se fundían en una tira de tela.
+
+**Pliegues de tela (los dos).** Función `plieguesSuaves` en `client/src/render/ropa.js`. Pinta en el mapa de relieve de cada tela valles anchos con su cresta, más una sombra suave en el color:
+- **Mangas:** compresión en la cara interna del codo, torsión en diagonal del brazo y el antebrazo, manga recogida sobre el puño y tirones bajo la axila.
+- **Pantalón:** caídas desde la ingle, rodilla, corva y asiento. Abajo, Vega lleva el blusón sobre la bota alta y Risco la basta apilada sobre el botín.
+- **Torso de Risco:** delanteros, cintura, espalda y axilas.
+- **Torso de Vega:** blusón sobre el cinturón y axilas.
+- **Rendimiento:** se dibujan con trazos superpuestos, sin filtros de desenfoque. Generar las seis telas tarda lo mismo que antes, con unos 30 ms de diferencia en este PC.
+
+Ningún archivo nuevo de modelos: se regeneraron `cuerpo_vega.glb`, `cuerpo_risco.glb` (18.000 triángulos cada uno, igual que antes), `ropa-vega.glb` y `ropa-risco.glb`.
+
+Revisado en el visor de personajes (`fichas.html`), quietos, corriendo y agachados, sin roturas ni estiramientos.
+- **Capturas antes:** `antes2-vega-frente.png` y `antes2-risco-frente.png`.
+- **Capturas después:** `nuevo-*.png`, `hombros-*.png` y `pliegues-*.png`, todas en `docs/capturas/`.
+
+## API (resumen)
+
+Todas las rutas son JSON. La sesión va en `Authorization: Bearer <token>`.
+
+| Ruta | Para qué |
+|---|---|
+| `POST /api/registro`, `/api/sesion`, `/api/salir` | crear cuenta, iniciar y cerrar sesión |
+| `POST /api/recuperar`, `/api/restablecer` | código de 6 dígitos y nueva clave |
+| `POST /api/verificar` | verificación de edad e identidad (simulada) |
+| `GET /api/yo`, `GET /api/perfil?alias=` | cuenta propia; perfil público |
+| `GET /api/billetera`, `POST /api/billetera/recargar`, `/api/billetera/retirar` | saldos, historial y reglas; recarga de prueba; retiro simulado |
+| `GET /api/duelos`, `POST /api/disputa` | historial de duelos; reportar un resultado |
+| `GET /api/clasificacion?tipo=punteria\|recorrido` | tabla de cada minijuego |
+| `POST /api/minijuego/desafio`, `/unir`, `/resultado`; `GET /api/minijuego/estado?id=` | desafíos de minijuego |
+
+Por WebSocket, `crear`, `unir` y `buscar` aceptan `sesion` (token de la cuenta). Además:
+
+- `crear` acepta `mapa` y `apuesta`;
+- `buscar` acepta `cruzado` y `latencia`.
+
+Mensajes nuevos:
+
+- `apuesta`: confirmación de quien se une, y estado de la apuesta enviado por el servidor;
+- `liquidacion`: cambio de puntaje y rango, resultado de la apuesta y saldo, al terminar el duelo.
+
+## Archivos principales
+
+| Archivo | Qué hace |
+|---|---|
+| `shared/apuesta.js` | desglose y redondeo de la apuesta |
+| `shared/habilidad.js` | Elo, calibración y rangos |
+| `shared/emparejamiento.js` | márgenes y elección de rival |
+| `shared/minijuegos.js` | dianas, recorrido y validación determinista |
+| `server/almacen.js` | archivo JSON con escritura atómica |
+| `server/cuentas.js` | cuentas, sesiones, recuperación, verificación y estadísticas |
+| `server/billetera.js` | saldos, reservas, pagos, liberaciones, disputas, reversiones y cadena de hashes |
+| `server/api.js` | API HTTP |
+| `server/servidor.js` | integración con salas, apuesta, cola competitiva y liquidación |
+| `client/src/cuenta.js` | pantalla de cuenta, perfil, billetera e historial |
+| `client/src/minijuego.js` | modo minijuego (motor de práctica sin rival) |
+| `client/src/main.js` | menú, confirmación de apuesta, cola competitiva y minijuegos |
+| `shared/mapas/centralInvernal.js` | Central Invernal habilitada, con zonas |
+| `client/src/render/props.js` | turbina y nave nevada |
+| `client/src/render/materiales.js` | material de nieve |
+
+## Pruebas realizadas
+
+**Automáticas: `npm test` → 84 de 84 pasan** (antes de esta entrega eran 46; incluye las 6 de retroceso). Las nuevas:
+
+- **`tests/cuentas.test.js` (8):**
+  - unicidad de correo y alias;
+  - inicio de sesión con bloqueo;
+  - recuperación;
+  - verificación con unicidad de identidad y edad;
+  - perfil público sin datos privados;
+  - Elo y rangos con calibración;
+  - estadísticas por duelo;
+  - emparejamiento por control, juego cruzado, habilidad y latencia.
+- **`tests/billetera.test.js` (7):**
+  - desglose y redondeo;
+  - recarga idempotente;
+  - pago 92/8 sin duplicados (conservación del dinero y cadena íntegra);
+  - devolución al origen;
+  - saldo insuficiente y liberación al reiniciar;
+  - historial;
+  - disputa, reversión y detección de alteraciones;
+  - retiro solo desde ganancias.
+- **`tests/minijuegos.test.js` (6):**
+  - misma semilla, mismas dianas;
+  - el puntaje se recalcula en el servidor;
+  - se rechazan giros imposibles y ráfagas;
+  - un corredor automático completa el recorrido y el servidor obtiene el mismo tiempo;
+  - un registro alterado no llega a la meta;
+  - comparación de resultados.
+- **`tests/entrega3.test.js` (5), servidor real con WebSocket y HTTP:**
+  - API completa de cuenta y billetera;
+  - apuesta: desglose, confirmación, reserva antes de empezar, pago del 92 % al ganador por abandono del rival, historial y disputa;
+  - servidor detenido con el duelo en curso: ambos aportes vuelven sin comisión;
+  - la cola competitiva separa por control y cruza solo con consentimiento mutuo;
+  - minijuego 1 contra 1: mismo desafío para ambos, registro trucho rechazado, clasificación solo con cuentas.
+- **`tests/centralInvernal.test.js` (6):**
+  - mapa habilitado;
+  - sin línea de visión entre apariciones;
+  - rutas equivalentes;
+  - escalera de la pasarela;
+  - la turbina bloquea el paso;
+  - el duelo arranca en el mapa.
+
+**Compilación:** `npm run build` correcto.
+
+**En el navegador** (Vite y servidor local, con datos de prueba en un archivo temporal):
+
+1. **Cuenta y billetera.** Registré una cuenta de prueba desde la interfaz y la recarga de prueba de $5.000 aparece en saldos e historial.
+2. **Duelo con apuesta en Central Invernal.**
+   - Creé una sala con apuesta de $1.000 y apareció el diálogo de confirmación con el desglose ($2.000 / $160 / $1.840).
+   - Un segundo jugador (script con su propia cuenta) se unió, confirmó y abandonó.
+   - La pantalla final mostró "Ganaste $1.840" y el saldo disponible quedó en $5.840.
+3. **Central Invernal en práctica.** Capturas de la aparición, la sala de turbinas y la pasarela.
+4. **Puntería.** Con un tirador automático sobre el cliente real, el puntaje local (790) coincidió con el validado por el servidor.
+5. **Recorrido.** Un corredor automático sobre el cliente real completó el recorrido en 28,65 s, validado por el servidor, y quedó como mejor marca.
+
+**Capturas** en `docs/capturas/`:
+
+- `central-invernal-aparicion.png`, `central-invernal-sala-turbinas.png`, `central-invernal-pasarela.png`;
+- `minijuego-punteria.png`, `minijuego-recorrido.png`.
+
+## Pendiente o fuera de alcance
+
+- **Dinero real:** sigue desactivado (ver la lista de requisitos arriba). El proveedor de verificación y el correo de recuperación son simulados.
+- **Disputas:** se registran y la reversión existe en el servidor (`revertir`), pero aún no hay un panel de moderación para resolverlas.
+- **Minijuegos 1 contra 1:** cada participante juega su intento por separado (asíncrono) sobre el mismo desafío; no se ven en vivo.
+- **Central Invernal:** usa modelos simples (bloqueo con materiales). Le falta una pasada de arte como la del Patio Ferroviario.
+- **Personajes:** todavía están lejos del detalle de un modelo esculpido. Faltan:
+  - pliegues modelados en la malla, no solo en el relieve;
+  - manos y botas con más forma;
+  - una revisión de los rostros.
+- **Pistola en primera persona:** las manos se ven algo grandes y no envuelven del todo la empuñadura.

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOMO · Comparador de paneles</title>
+  <link rel="stylesheet" href="paneles.css">
+  <script src="paneles.js" defer></script>
+</head>
+<body data-panel="1" data-mapa="patio">
+  <div class="comparador" aria-label="Comparar diseños">
+    <span>Propuestas DOMO</span>
+    <button data-diseno="1" type="button">1. Ámbar</button>
+    <button data-diseno="2" type="button">2. Hielo</button>
+    <button data-diseno="3" type="button">3. Expediente</button>
+    <button data-diseno="4" type="button">4. Frecuencia</button>
+    <button data-diseno="5" type="button">5. Arena</button>
+  </div>
+  <main class="app" aria-label="Prototipo del panel de juego">
+    <header class="cabecera">
+      <div class="marca"><i aria-hidden="true"></i>DOMO</div>
+      <nav class="modos" aria-label="Modos de juego">
+        <button data-modo="competitivo" type="button" aria-pressed="true">Competitivo</button>
+        <button data-modo="privada" type="button" aria-pressed="false">Sala privada</button>
+        <button data-modo="practica" type="button" aria-pressed="false">Entrenar</button>
+      </nav>
+      <div class="perfil"><span>V</span><div><strong>Vega</strong><small>Calibración · 0/5</small></div></div>
+    </header>
+
+    <section class="escena" aria-labelledby="titulo">
+      <div class="fotografia" aria-hidden="true"></div>
+      <div class="intro-panel">
+        <p class="tipo" id="tipo">Competitivo · 1 vs. 1</p>
+        <h1 id="titulo">Entra al duelo</h1>
+        <p id="bajada">Elige tu arma. Tu rival juega con la misma.</p>
+      </div>
+      <div class="ubicacion"><span>Vista previa del mapa</span><strong id="mapa-actual">Patio Sur</strong></div>
+    </section>
+
+    <section class="equipo" aria-labelledby="titulo-equipo">
+      <div class="equipo-titulo">
+        <h2 id="titulo-equipo">Prepara tu duelo</h2>
+      </div>
+      <fieldset class="mapas">
+        <legend>Arena</legend>
+        <div class="mapas-opciones">
+          <label class="mapa mapa-patio"><input type="radio" name="mapa" value="patio" checked><span>Patio Sur</span></label>
+          <label class="mapa mapa-central"><input type="radio" name="mapa" value="central"><span>Central Invernal</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="armas">
+        <legend>Arma</legend>
+        <div class="armas-opciones">
+          <label><input type="radio" name="arma" value="M4A1" checked><span>M4A1</span></label>
+          <label><input type="radio" name="arma" value="AK-47"><span>AK-47</span></label>
+          <label><input type="radio" name="arma" value="Pistola"><span>Pistola</span></label>
+          <label><input type="radio" name="arma" value="Francotirador"><span>Francotirador</span></label>
+        </div>
+      </fieldset>
+    </section>
+
+    <footer class="jugar">
+      <div class="resumen" aria-label="Configuración de la partida">
+        <div><span>Arma</span><strong id="arma-actual">M4A1</strong></div>
+        <div><span>Controles</span><strong>PC</strong></div>
+        <div><span>Calidad</span><strong>Mínima</strong></div>
+      </div>
+      <button class="confirmar" id="confirmar" type="button"><span>Buscar rival</span><b aria-hidden="true">↗</b></button>
+      <p id="confirmacion" class="confirmacion" role="status" hidden></p>
+    </footer>
+  </main>
+</body>
+</html>

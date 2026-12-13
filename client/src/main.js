@@ -1,0 +1,1116 @@
+// Menú, opciones guardadas y arranque del prototipo.
+import { MAPAS } from '../../shared/mapas/index.js';
+import { PERFILES } from './perfiles.js';
+import { Red } from './red.js';
+import { urlServidor } from './servidor.js';
+import { Hud } from './hud.js';
+import { Audio } from './audio.js';
+import { Entrada } from './entrada/entrada.js';
+import { conectarTeclado, bloquearPuntero } from './entrada/teclado.js';
+import { conectarTactil, esTactil } from './entrada/tactil.js';
+import { conectarAjustesEntrada } from './entrada/ajustes.js';
+import { conectarCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
+import { desglose, clp, REGLA_REDONDEO } from '../../shared/apuesta.js';
+import { MINIJUEGOS } from '../../shared/minijuegos.js';
+import { ARMAS, esArma } from '../../shared/constantes.js';
+import { RETROCESO } from '../../shared/retroceso.js';
+import { CALIDADES, nivelGrafico } from './calidades.js';
+import { perfilAcademia, registrarAcademia, resumenAcademia, sugerenciaAcademia, sugerenciaTrasDuelo, tendenciaAcademia } from './academia.js';
+import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
+import { conectarRepeticion } from './repeticion.js';
+import { conectarTorneos } from './torneos.js';
+import { medirRendimiento, mostrarRendimiento } from './rendimiento.js';
+import { conectarPantallaCompleta } from './pantallaCompleta.js';
+
+const $ = (s) => document.querySelector(s);
+const CLAVE = 'dommo.opciones.v1';
+const params = new URLSearchParams(location.search);
+const opcionesGuardadas = (() => {
+  try { return JSON.parse(localStorage.getItem(CLAVE) ?? '{}'); } catch { return {}; }
+})();
+const opciones = Object.assign(
+  { sensibilidad: 1, sensibilidadTactil: 1, zonaMuerta: .12, miraPC: 'mantener', miraTactil: 'alternar', colorMira: 'normal', volumen: 0.7, invertirY: false, controles: 'auto', calidad: 'auto', personaje: 'vega', lado: 'A', rival: 'reactivo', nivelBot: 'inicial', mapa: 'patio_ferroviario', minijuego: 'punteria', cruzado: false, arma: 'm4a1' },
+  { volumenRadio: 1, volumenEfectos: 1, volumenMusica: .48, invertirTactil: !!opcionesGuardadas?.invertirY }, opcionesGuardadas,
+  { fov: 50 },
+);
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(opciones)); } catch { /* conserva el perfil mientras la página siga abierta */ } };
+const armaEnlace = params.get('arma');
+const calidadEnlace = params.get('calidad');
+const controlesEnlace = params.get('controles');
+const mapaEnlace = params.get('mapa');
+const personajeEnlace = params.get('personaje');
+if (esArma(armaEnlace)) opciones.arma = armaEnlace;
+if (calidadEnlace === 'auto' || Object.hasOwn(CALIDADES, calidadEnlace)) opciones.calidad = calidadEnlace;
+if (['auto', 'pc', 'tactil'].includes(controlesEnlace)) opciones.controles = controlesEnlace;
+if (MAPAS[mapaEnlace]?.habilitado) opciones.mapa = mapaEnlace;
+if (Object.hasOwn(PERFILES, personajeEnlace)) opciones.personaje = personajeEnlace;
+
+const panelArena = {
+  linea: ['Sala privada', 'Duelo · 1 vs. 1', 'Prepara una sala y comparte el código.', ['crear-sala', 'unirse-sala']],
+  competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma. Tu rival juega con la misma.', ['buscar-rival']],
+  practica: ['Entrena en la arena', 'Academia', 'Practica una habilidad y compara tu próxima marca.', ['jugar', 'continuar']],
+  minijuegos: ['Minijuegos', 'Academia', 'Prueba tu marca o invita a un rival.', ['minijuego-solo']],
+  ajustes: ['Ajustes', '', 'Personaliza la pantalla, el sonido y tus controles.', ['ajustes-listo']],
+  torneos: ['Torneos', 'Competición', 'Organiza una copa con el mapa y el arma elegidos.', ['crear-torneo']],
+};
+const origenAcciones = new Map();
+for (const [, , , botones] of Object.values(panelArena)) for (const id of botones) {
+  const boton = $(`#${id}`), origen = document.createComment('Acción del panel');
+  boton.before(origen);
+  origenAcciones.set(boton, origen);
+}
+
+// ----------------------------------------------------------------- menú
+const imagenMapa = (id) => `${import.meta.env.BASE_URL}portada/${id === 'patio_ferroviario' ? 'patio-sur' : id.replaceAll('_', '-')}.webp`;
+function tarjetas(contenedor, items, clave) {
+  contenedor.innerHTML = '';
+  for (const it of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tarjeta';
+    b.disabled = !!it.deshabilitado;
+    b.innerHTML = `<b>${it.nombre}</b><small>${it.detalle}</small>`;
+    b.onclick = () => { opciones[clave] = it.id; guardar(); marcar(); if (clave === 'arma') { pintarAcademia(); if (modo === 'torneos') pintarLiga(); } };
+    b.dataset[clave] = it.id;
+    if (clave === 'mapa') b.style.setProperty('--imagen-mapa', `url('${imagenMapa(it.id)}')`);
+    contenedor.appendChild(b);
+  }
+}
+if (!MAPAS[opciones.mapa]?.habilitado) opciones.mapa = 'patio_ferroviario';
+tarjetas($('#mapas'), Object.values(MAPAS).map((m) => ({ id: m.id, nombre: m.nombre, detalle: m.habilitado ? m.resumen : 'Próximamente', deshabilitado: !m.habilitado })), 'mapa');
+if (!esArma(opciones.arma)) opciones.arma = 'm4a1';
+if (!Object.hasOwn(PERFILES, opciones.personaje)) opciones.personaje = 'vega';
+tarjetas($('#armas'), Object.values(ARMAS).map((a) => ({ id: a.id, nombre: a.nombre, detalle: `${a.automatico ? 'Automática' : 'Semiautomática'} · ${RETROCESO[a.id].nombre}` })), 'arma');
+tarjetas($('#personajes'), Object.values(PERFILES).map((p) => ({ id: p.id, nombre: p.nombre, detalle: p.rol })), 'personaje');
+document.querySelectorAll('[data-lado]').forEach((b) => { b.onclick = () => { opciones.lado = b.dataset.lado; guardar(); marcar(); }; });
+document.querySelectorAll('[data-rival]').forEach((b) => { b.onclick = () => { opciones.rival = b.dataset.rival; guardar(); marcar(); }; });
+document.querySelectorAll('[data-minijuego]').forEach((b) => { b.onclick = () => { opciones.minijuego = b.dataset.minijuego; guardar(); marcar(); cargarClasificacion(); }; });
+function marcar() {
+  for (const k of ['mapa', 'personaje', 'arma', 'lado', 'rival', 'minijuego']) document.querySelectorAll(`[data-${k}]`).forEach((b) => {
+    const activo = b.dataset[k] === opciones[k];
+    b.classList.toggle('activo', activo);
+    b.setAttribute('aria-pressed', activo);
+  });
+  const equipo = `${PERFILES[opciones.personaje].nombre} · ${ARMAS[opciones.arma].nombre}`;
+  const mapa = $('#mapas').hidden ? '' : ` · ${MAPAS[opciones.mapa].nombre}`;
+  $('#equipo-elegido').textContent = equipo + mapa;
+  $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
+}
+
+for (const id of ['sensibilidad', 'sensibilidadTactil', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica']) {
+  const input = $(`#${id}`), out = input.nextElementSibling;
+  input.value = opciones[id];
+  const mostrar = () => { out.textContent = id.startsWith('volumen') || id === 'zonaMuerta' ? `${Math.round(input.value * 100)} %` : Number(input.value).toFixed(2); };
+  mostrar();
+  input.oninput = () => { opciones[id] = Number(input.value); guardar(); mostrar(); if (id.startsWith('volumen')) fijarMezcla(); };
+}
+for (const id of ['miraPC', 'miraTactil', 'colorMira']) {
+  const selector = $(`#${id}`);
+  selector.value = opciones[id];
+  selector.onchange = () => { opciones[id] = selector.value; guardar(); };
+}
+conectarAjustesEntrada(opciones, guardar);
+for (const id of ['invertirY', 'invertirTactil']) {
+  $(`#${id}`).checked = opciones[id];
+  $(`#${id}`).onchange = (e) => { opciones[id] = e.target.checked; guardar(); };
+}
+$('#controles').value = opciones.controles;
+$('#controles').onchange = (e) => { opciones.controles = e.target.value; guardar(); marcar(); pintarAcademia(); };
+$('#nivel-bot').value = opciones.nivelBot;
+$('#nivel-bot').onchange = (e) => { opciones.nivelBot = e.target.value; guardar(); };
+if (opciones.calidad === 'movil') opciones.calidad = 'media';
+if (opciones.calidad === 'alta') opciones.calidad = 'completa';
+$('#calidad').value = opciones.calidad;
+$('#calidad').onchange = (e) => { opciones.calidad = e.target.value; guardar(); marcar(); };
+
+// ----------------------------------------------------------------- juego
+const audio = new Audio();
+function fijarMezcla() {
+  audio.fijarVolumen(opciones.volumen);
+  audio.fijarMezcla(opciones.volumenRadio, opciones.volumenEfectos);
+  audio.fijarVolumenMusica(opciones.volumenMusica);
+}
+fijarMezcla();
+const pantallasConMusica = ['#intro-2030', '#menu', '#carga-duelo', '#sala'].map($);
+const actualizarMusica = () => audio.musicaDeEspera(!document.hidden && pantallasConMusica.some((panel) => !panel.hidden));
+const observarMusica = new MutationObserver(actualizarMusica);
+for (const panel of pantallasConMusica) observarMusica.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('visibilitychange', actualizarMusica);
+function habilitarMusica(e) {
+  if (!e.isTrusted) return;
+  audio.iniciar();
+  actualizarMusica();
+  document.removeEventListener('click', habilitarMusica, true);
+  document.removeEventListener('keydown', habilitarMusica, true);
+}
+document.addEventListener('click', habilitarMusica, true);
+document.addEventListener('keydown', habilitarMusica, true);
+$('#probar-audio').onclick = () => audio.probar((texto) => { $('#audio-prueba-estado').textContent = texto; });
+const entrada = new Entrada();
+const hud = new Hud($('#hud'));
+const mostrarRepeticion = conectarRepeticion();
+const lienzo = $('#lienzo-juego');
+let juego = null;
+let desconectar = null;
+const red = new Red();
+const actualizarTorneo = conectarTorneos(opciones, entrarTorneo);
+let salaActiva = false;
+let enColaCompetitiva = false;
+let entrenandoCola = false;
+let inicioEnLinea = null;
+let ultimoEstado = null;
+let eventosPendientes = [];
+let modo = 'practica';
+const usaTactil = () => opciones.controles === 'tactil' || (opciones.controles === 'auto' && esTactil());
+conectarPantallaCompleta(usaTactil);
+const controlAcademia = () => usaTactil() ? 'tactil' : 'pc';
+marcar();
+const enLinea = () => juego?.enLinea === true;
+const configuracionJuego = (movil) => ({ lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo: finDuelo });
+const controlesEjercicio = {
+  punteria: { acciones: ['disparar'], desplazamiento: false },
+  retroceso: { acciones: ['disparar', 'apuntar'], desplazamiento: false },
+  recorrido: { acciones: ['saltar', 'agachar'] },
+  inicio: { acciones: ['disparar', 'recargar', 'apuntar'] },
+  frenada: { acciones: ['disparar', 'recargar', 'apuntar'] },
+  asomo: { acciones: ['disparar', 'recargar', 'apuntar'] },
+};
+
+function pintarRango() {
+  const perfil = cuentaActual()?.cuenta.perfil;
+  $('#estado-rango').textContent = perfil?.rango?.nombre
+    ? `${perfil.rango.nombre} · ${perfil.puntaje} puntos. Las cinco primeras partidas con rango ajustan tu puntuación más rápido.`
+    : 'Como invitado puedes competir. Con una cuenta, tus cinco primeros duelos con resultado calibran tu rango.';
+}
+
+let consultaLiga = 0;
+async function pintarLiga() {
+  if (!$('#panel-liga').open) return;
+  const consulta = ++consultaLiga, arma = opciones.arma, control = controlAcademia();
+  try {
+    const [liga, ritmo] = await Promise.all([api(`liga?arma=${arma}&control=${control}`), api('mapas/ritmo')]);
+    if (consulta !== consultaLiga) return;
+    $('#temporada-liga').textContent = `${liga.nombre} · ${ARMAS[arma].nombre} · ${control === 'pc' ? 'PC' : 'Celular'}${liga.tabla.length ? '' : ' · Aún sin resultados'}`;
+    $('#tabla-liga').replaceChildren(...liga.tabla.map((j) => Object.assign(document.createElement('li'), {
+      textContent: `${j.alias} · ${j.puntos} puntos · ${j.ganados}/${j.jugados} ganados`,
+    })));
+    $('#ritmo-arenas').replaceChildren(...ritmo.mapas.map((m) => Object.assign(document.createElement('li'), {
+      textContent: `${MAPAS[m.mapa].nombre} · ${m.rondas} rondas · ${m.sinContacto} sin contacto${m.medianaPrimerDanoMs === null ? '' : ` · Primer daño a ${(m.medianaPrimerDanoMs / 1000).toFixed(1)} s (mediana)${m.rutas.length ? ` · ${m.rutas[0][0]}` : ''}`}`,
+    })));
+  } catch (e) {
+    if (consulta === consultaLiga) $('#temporada-liga').textContent = textoError(e.message);
+  }
+}
+$('#panel-liga').addEventListener('toggle', pintarLiga);
+
+const desplazamientoPanel = new Map();
+function elegirModo(nuevo) {
+  if (!$('#panel-domo').hidden && !$('#menu').hidden) desplazamientoPanel.set(modo, $('#menu').scrollTop);
+  for (const [boton, origen] of origenAcciones) origen.after(boton);
+  modo = nuevo;
+  const privada = nuevo === 'linea', competitiva = nuevo === 'competitiva';
+  const practica = nuevo === 'practica', mini = nuevo === 'minijuegos', ajustes = nuevo === 'ajustes', torneos = nuevo === 'torneos';
+  $('#portada-domo').hidden = true;
+  $('#panel-domo').hidden = false;
+  $('#menu').classList.add('panel-abierto');
+  const [titulo, contexto, descripcion, botones] = panelArena[nuevo];
+  $('#panel-titulo').textContent = titulo;
+  $('#panel-contexto').textContent = contexto;
+  $('#panel-contexto').hidden = !contexto;
+  $('#panel-descripcion').textContent = descripcion;
+  $('#ajustes-listo').hidden = !ajustes;
+  $('#acciones-arena').append(...botones.map((id) => $(`#${id}`)));
+  $('#menu').scrollTop = desplazamientoPanel.get(nuevo) ?? 0;
+  if (!$('#menu').hidden) $('#panel-titulo').focus({ preventScroll: true });
+  for (const b of document.querySelectorAll('[data-modo]')) {
+    const activo = b.dataset.modo === modo;
+    b.classList.toggle('activo', activo);
+    b.setAttribute('aria-pressed', activo);
+  }
+  $('#pestanas-modo').hidden = ajustes;
+  $('#selector-partida').hidden = ajustes || mini;
+  $('#mapas').previousElementSibling.hidden = competitiva;
+  $('#mapas').hidden = competitiva;
+  marcar();
+  $('#panel-ajustes').hidden = !ajustes;
+  $('#entrada-sala').hidden = !privada && !competitiva;
+  $('#campo-codigo').hidden = !privada;
+  $('#entrada-privada').hidden = !privada;
+  $('#entrada-competitiva').hidden = !competitiva;
+  $('#ajustes-minijuegos').hidden = !mini;
+  $('#ajustes-practica').hidden = !practica;
+  $('#academia').hidden = !practica;
+  $('#panel-torneo').hidden = !torneos;
+  $('#acciones-practica').hidden = !practica;
+  $('#continuar').hidden = !practica || !juego?.pausado || enLinea() || !!juego?.desafio;
+  if (mini) { cargarClasificacion(); cargarSemanal(); }
+  if (practica) pintarAcademia();
+  if (competitiva) pintarRango();
+  if (torneos) actualizarTorneo();
+  if (torneos && $('#panel-liga').open) pintarLiga();
+  if (ajustes) mostrarRendimiento($('#mediciones-rendimiento'));
+}
+
+function pintarAcademia() {
+  const perfil = perfilAcademia(controlAcademia(), opciones.arma);
+  const marcas = [];
+  if (perfil.punteria?.mejor) marcas.push(`Récord de puntería ${perfil.punteria.mejor.puntaje} pts`);
+  if (perfil.retroceso?.mejor) marcas.push(`${ARMAS[opciones.arma].nombre} ${perfil.retroceso.mejor.aciertos}/${perfil.retroceso.mejor.disparos} en control`);
+  if (perfil.recorrido?.mejor?.completo) marcas.push(`Mejor recorrido ${perfil.recorrido.mejor.tiempo.toFixed(2)} s`);
+  $('#academia-marcas').textContent = marcas.length ? marcas.join(' · ') : 'Tu primera sesión fija la marca de referencia.';
+  $('#academia-recomendacion').textContent = sugerenciaAcademia(perfil).texto;
+  const tendencia = tendenciaAcademia(perfil);
+  $('#academia-tendencia').hidden = !tendencia;
+  $('#academia-tendencia').textContent = tendencia;
+  $('#academia-inicio').textContent = perfil.inicio?.mejor ? 'Repetir primer intercambio' : 'Primer intercambio';
+}
+
+function entrenar(tipo) {
+  if (tipo === 'practica') {
+    opciones.rival = 'reactivo'; marcar();
+    return empezar($('#escenario-bot').value);
+  }
+  if (tipo === 'retroceso' || Object.hasOwn(EJERCICIOS_ARENA, tipo))
+    return jugarMinijuego({ tipo, mapa: 'patio_ferroviario', arma: opciones.arma });
+  opciones.minijuego = tipo;
+  elegirModo('minijuegos');
+  marcar();
+  return pedirDesafio('minijuego/desafio', { tipo, modo: 'solo', arma: opciones.arma, referencia: true });
+}
+
+function mostrarPortada() {
+  if (!$('#panel-domo').hidden) desplazamientoPanel.set(modo, $('#menu').scrollTop);
+  $('#portada-domo').hidden = false;
+  $('#panel-domo').hidden = true;
+  $('#menu').classList.remove('panel-abierto');
+  $('#menu').scrollTop = 0;
+  $('#inicio-domo').focus({ preventScroll: true });
+}
+
+let timerIntro;
+let focoIntro;
+function cerrarIntro() {
+  clearTimeout(timerIntro);
+  $('#intro-2030').hidden = true;
+  $('#menu').inert = false;
+  if (focoIntro && focoIntro !== document.body) focoIntro.focus();
+}
+
+function abrirIntro(conAudio = false) {
+  if (conAudio) { audio.iniciar(); audio.firmaIntro(); }
+  focoIntro = document.activeElement;
+  $('#menu').inert = true;
+  $('#intro-2030').hidden = false;
+  $('#omitir-intro').focus({ preventScroll: true });
+  clearTimeout(timerIntro);
+  timerIntro = setTimeout(cerrarIntro, 3950);
+  try { localStorage.setItem('domo.intro2030', 'vista'); } catch { /* almacenamiento opcional */ }
+}
+
+let cargaActual = null;
+const siguienteCuadro = () => new Promise((resolver) => {
+  const cuadro = requestAnimationFrame(() => { clearTimeout(plazo); resolver(); });
+  const plazo = setTimeout(() => { cancelAnimationFrame(cuadro); resolver(); }, 120);
+});
+
+function abrirCarga(mapa, arma, tipo, reintentar) {
+  const carga = (cargaActual = { reintentar, inicio: performance.now() });
+  const patio = mapa.id === 'patio_ferroviario';
+  const panel = $('#carga-duelo');
+  panel.style.setProperty('--imagen-carga', `url('${imagenMapa(mapa.id)}')`);
+  $('#carga-modo').textContent = tipo;
+  $('#carga-mapa').textContent = patio ? 'Patio Sur' : mapa.nombre;
+  $('#carga-detalle').textContent = patio ? `${mapa.nombre} · ${ARMAS[arma].nombre}` : ARMAS[arma].nombre;
+  $('#carga-progreso').removeAttribute('value');
+  $('#carga-estado').textContent = 'Preparando el cliente…';
+  $('#carga-jugadores').hidden = true;
+  $('#reintentar-carga').hidden = true;
+  $('#menu').hidden = true;
+  $('#sala').hidden = true;
+  panel.hidden = false;
+  $('#cancelar-carga').focus({ preventScroll: true });
+  return carga;
+}
+
+function confirmarCarga(partida, estado) {
+  if (!partida.cargaTerminada || estado.fase !== 'espera') return;
+  const propio = estado.jugadores.find((j) => j.id === red.sala?.id);
+  if (!propio || propio.listo || performance.now() < (partida.siguienteConfirmacion ?? 0)) return;
+  if (red.listo(partida.rivalDeCarga)) partida.siguienteConfirmacion = performance.now() + 750;
+}
+
+function cerrarCarga() {
+  cargaActual = null;
+  $('#carga-duelo').hidden = true;
+}
+
+function errorCarga(carga) {
+  if (carga !== cargaActual) return;
+  $('#carga-estado').textContent = 'No se pudo preparar el mapa. Puedes reintentar.';
+  $('#carga-progreso').hidden = true;
+  $('#reintentar-carga').hidden = false;
+  if (carga.rival) red.informarCarga(carga.rival, 'error');
+}
+
+async function prepararModo(carga, importar, mapa, personajes, arma, tactil) {
+  $('#carga-progreso').hidden = false;
+  const [modulo, { cargarModelos }] = await Promise.all([importar(), import('./render/modelos.js')]);
+  if (carga !== cargaActual) return null;
+  const vegaLigero = nivelGrafico(opciones.calidad, tactil) !== 'completa';
+  await cargarModelos({ mapa: mapa.id, personajes, armas: [arma], vegaLigero, estricto: true, avance: (hechos, total) => {
+    if (carga !== cargaActual) return;
+    const barra = $('#carga-progreso');
+    barra.max = total + 1; // la última unidad se completa al abrir la escena
+    barra.value = hechos;
+    $('#carga-estado').textContent = hechos < total ? `Recursos preparados ${hechos} de ${total}` : 'Construyendo la arena…';
+    if (carga.rival && hechos === total) red.informarCarga(carga.rival, 'preparando');
+  } });
+  await siguienteCuadro();
+  await siguienteCuadro();
+  return carga === cargaActual ? modulo : null;
+}
+
+function pausar() {
+  if (!juego || !$('#fin').hidden) return;
+  if (enLinea()) {
+    $('#opciones-duelo').hidden = false;
+    actualizarEntradaOnline();
+    return;
+  }
+  if (juego.desafio) { if (entrenandoCola) regresarCola(); else volverAlMenu(); return; }
+  if (juego.fase === 'duelo_fin') return;
+  juego.pausado = true;
+  $('#jugar').textContent = 'Nueva partida';
+  elegirModo('practica');
+  $('#menu').hidden = false;
+}
+
+function reanudar() {
+  $('#menu').hidden = true;
+  juego.pausado = false;
+  juego.ultimo = performance.now();
+  if (!usaTactil()) bloquearPuntero(lienzo);
+}
+
+function montarEntrada(tactil, online) {
+  desconectar?.();
+  entrada.reiniciar();
+  if (tactil) {
+    desconectar = conectarTactil(entrada, $('#tactil'), opciones, { alPausar: pausar, enLinea: online,
+      ...controlesEjercicio[juego?.desafio?.tipo] });
+    hud.ayudaTeclas('');
+  } else {
+    const off = conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero: pausar });
+    const clic = () => { if (juego && !juego.pausado && $('#fin').hidden && $('#opciones-duelo').hidden) bloquearPuntero(lienzo); };
+    lienzo.addEventListener('click', clic);
+    desconectar = () => { off(); lienzo.removeEventListener('click', clic); };
+    const tipo = juego?.desafio?.tipo;
+    hud.ayudaTeclas(tipo === 'recorrido' ? '<b>WASD</b> moverte · <b>Espacio</b> saltar · <b>Esc</b> salir'
+      : tipo ? '<b>Mouse</b> apuntar · <b>Clic</b> disparar · <b>Esc</b> salir'
+        : online ? '<b>Esc</b> opciones del duelo' : '<b>M</b> medición · <b>V</b> plano · <b>T</b> bloqueo/estilo · <b>Esc</b> pausa');
+  }
+}
+
+function liberarJuego() {
+  desconectar?.();
+  desconectar = null;
+  juego?.detener();
+  juego?.renderer.dispose();
+  juego = null;
+  document.body.classList.remove('en-partida');
+  document.body.classList.remove('controles-tactiles');
+  document.body.removeAttribute('data-ejercicio');
+  entrada.reiniciar();
+  hud.estadoRed(null, null);
+  hud.mostrar(false);
+}
+
+async function empezar(escenario) {
+  audio.iniciar();
+  liberarJuego();
+  const tactil = usaTactil();
+  const situacion = typeof escenario === 'string' && Object.hasOwn(ESCENARIOS_BOT, escenario) ? escenario : null;
+  const mapa = MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = opciones.arma, personaje = opciones.personaje;
+  const carga = abrirCarga(mapa, arma, 'Entrenamiento', () => empezar(situacion));
+  try {
+    const modulo = await prepararModo(carga, () => import('./juego.js'), mapa, [personaje === 'vega' ? 'risco' : 'vega'], arma, tactil);
+    if (!modulo) return;
+    juego = new modulo.Juego(configuracionJuego(tactil));
+    juego.iniciar({ mapa, personaje, lado: opciones.lado, rival: opciones.rival, arma, situacion });
+    montarEntrada(tactil, false);
+    iniciarVistaJuego();
+  } catch (e) { console.error(e); errorCarga(carga); }
+}
+
+function iniciarVistaJuego() {
+  const partida = juego, carga = cargaActual;
+  if (partida && carga) {
+    const medir = medirRendimiento(partida, carga.inicio, nivelGrafico(opciones.calidad, partida.movil));
+    const tomar = (t) => { if (juego === partida && medir(t)) requestAnimationFrame(tomar); };
+    requestAnimationFrame(tomar);
+  }
+  cerrarCarga();
+  document.body.classList.add('en-partida');
+  document.body.classList.toggle('controles-tactiles', !!juego?.movil);
+  document.body.classList.toggle('mira-alto-contraste', opciones.colorMira === 'alto');
+  if (juego?.desafio) document.body.dataset.ejercicio = juego.desafio.tipo;
+  hud.mostrar(true);
+  actualizarEntradaOnline();
+}
+
+function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticion, escenario, situacion, segundos }) {
+  const abandono = ganador && ganador !== red.sala?.lado ? 'Abandonaste el duelo' : 'El rival abandonó';
+  const titulos = { victoria: 'Victoria', derrota: 'Derrota', sin_ganador: 'Duelo sin ganador', abandono, anulado: 'Duelo anulado' };
+  $('#fin-titulo').textContent = titulos[resultado] ?? 'Duelo terminado';
+  $('#fin-detalle').textContent = escenario ? `${escenario} · ${segundos} s en juego` : motivo || (resultado === 'sin_ganador'
+    ? 'Dos empates consecutivos cierran el duelo sin ganador.'
+    : puntos?.length === 2 ? `Marcador final ${puntos[0]} – ${puntos[1]}.` : '');
+  $('#estado-revancha').hidden = true;
+  $('#fin-academia').hidden = true;
+  $('#seguir-academia').hidden = true;
+  if (situacion && juego) {
+    const { anterior } = registrarAcademia(juego.movil ? 'tactil' : 'pc', `bot:${situacion}:${opciones.nivelBot}`,
+      { completo: true, victoria: resultado === 'victoria', tiempo: segundos }, juego.armaPrincipal);
+    $('#fin-academia').textContent = anterior ? `Intento anterior · ${anterior.victoria ? 'victoria' : 'sin victoria'} en ${anterior.tiempo} s` : 'Marca de referencia guardada para este escenario y nivel.';
+    $('#fin-academia').hidden = false;
+  }
+  const estadisticas = resumen?.jugadores[lado];
+  const indicadores = $('#fin-resumen');
+  indicadores.hidden = !estadisticas;
+  mostrarRepeticion(repeticion);
+  const detalle = $('#fin-estadisticas');
+  detalle.hidden = !estadisticas;
+  detalle.open = false;
+  if (estadisticas) {
+    const { tiros, impactos, dano } = estadisticas;
+    const precision = tiros ? `${Math.round(impactos * 100 / tiros)} % (${impactos}/${tiros})` : 'Sin tiros';
+    const otro = lado === 'A' ? 'B' : 'A';
+    const danado = resumen.jugadores[otro]?.dano ?? {};
+    const recibido = Object.values(danado).reduce((a, b) => a + b, 0);
+    const decisivo = resumen.rondas.at(-1)?.ultimoImpacto;
+    const tarjetas = [`Precisión · ${precision}`, `Daño recibido · ${recibido}`];
+    if (decisivo) tarjetas.push(`Último impacto · ${decisivo.zona}`);
+    indicadores.replaceChildren(...tarjetas.map((texto) => Object.assign(document.createElement('span'), { textContent: texto })));
+    $('#fin-dano').textContent = `Daño infligido: ${dano.cabeza} cabeza, ${dano.torso} torso, ${dano.brazos} brazos, ${dano.piernas} piernas.`;
+    $('#fin-rondas').replaceChildren(...resumen.rondas.map((ronda) => {
+      const item = document.createElement('li');
+      const tiempo = ronda.primerDanoMs === null ? 'Sin impactos' : `Primer impacto a los ${(ronda.primerDanoMs / 1000).toFixed(1)} s`;
+      const marcador = [ronda.puntos[lado], ronda.puntos[lado === 'A' ? 'B' : 'A']].join('–');
+      const danio = ronda.dano ? ` · daño ${ronda.dano[lado]} dado / ${ronda.dano[otro]} recibido` : '';
+      const lugar = ronda.encuentro?.origen ? ` · ${ronda.encuentro.origen}` : '';
+      item.textContent = `Ronda ${ronda.numero} · ${marcador} · ${tiempo}${lugar}${danio}`;
+      return item;
+    }));
+    if (resumen.rondas.length && !red.sala?.torneo) {
+      const siguiente = sugerenciaTrasDuelo(estadisticas, resumen.rondas, perfilAcademia(juego?.movil ? 'tactil' : 'pc', juego?.armaPrincipal));
+      $('#fin-academia').textContent = siguiente.texto;
+      $('#fin-academia').hidden = false;
+      const boton = $('#seguir-academia');
+      boton.textContent = 'Practicar este ejercicio';
+      boton.hidden = false;
+      boton.onclick = () => { volverAlMenu(); elegirModo('practica'); entrenar(siguiente.tipo); };
+    }
+  }
+  $('#revancha').disabled = false;
+  $('#revancha').hidden = resultado === 'abandono' || resultado === 'anulado' || Boolean(red.sala?.torneo);
+  if (red.sala?.torneo) {
+    $('#fin-detalle').textContent += resultado === 'sin_ganador' ? ' Vuelve al cuadro para repetir el cruce.' : ' Vuelve al cuadro para ver quién avanza.';
+  }
+  pintarLiquidacion();
+  $('#opciones-duelo').hidden = true;
+  $('#fin').hidden = false;
+  actualizarEntradaOnline();
+  if (document.pointerLockElement === lienzo) document.exitPointerLock();
+}
+
+function actualizarEntradaOnline() {
+  const sinPuntero = !!juego && !juego.movil && document.pointerLockElement !== lienzo;
+  const cubierto = !$('#opciones-duelo').hidden || !$('#fin').hidden || !$('#menu').hidden || !!cargaActual;
+  const bloqueada = sinPuntero || cubierto;
+  if (enLinea() && juego.entradaBloqueada !== bloqueada) juego.bloquearEntrada(bloqueada);
+  $('#capturar-puntero').hidden = !sinPuntero || cubierto || juego.pausado;
+}
+
+function mostrarSala() {
+  $('#menu').hidden = true;
+  $('#sala').hidden = false;
+  $('#titulo-sala').textContent = modo === 'torneos' ? 'Cruce del torneo' : modo === 'competitiva' ? 'Duelo competitivo' : 'Sala privada';
+  $('#codigo-sala').hidden = !red.sala || Boolean(red.sala.torneo);
+  $('#codigo-sala').textContent = red.sala?.codigo ?? '';
+  $('#compartir-sala').hidden = !red.sala || red.sala.publica || Boolean(red.sala.torneo);
+  $('#enlace-sala').hidden = true;
+  $('#compartir-sala').textContent = 'Copiar invitación';
+  $('#entrenar-en-cola').hidden = !enColaCompetitiva;
+}
+
+function entrarTorneo(codigo, cruce) {
+  audio.iniciar();
+  salaActiva = true;
+  listarSala([]);
+  mostrarSala();
+  $('#estado-sala').textContent = 'Esperando al otro jugador del cuadro…';
+  red.entrarTorneo({ codigo, cruce, personaje: opciones.personaje, control: usaTactil() ? 'tactil' : 'pc', sesion: tokenCuenta() });
+}
+
+function regresarCola() {
+  entrenandoCola = false;
+  cerrarCarga();
+  liberarJuego();
+  if (document.pointerLockElement === lienzo) document.exitPointerLock();
+  $('#fin').hidden = true;
+  mostrarSala();
+}
+
+$('#compartir-sala').onclick = async () => {
+  const sala = red.sala;
+  if (!sala || sala.publica) return;
+  const url = new URL(location.pathname, location.origin);
+  url.search = new URLSearchParams({ modo: 'linea', sala: sala.codigo, arma: sala.arma, mapa: sala.mapa, calidad: opciones.calidad });
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('#compartir-sala').textContent = 'Enlace copiado';
+  } catch {
+    const campo = $('#enlace-sala');
+    campo.value = url.href;
+    campo.hidden = false;
+    campo.select();
+  }
+};
+
+function listarSala(jugadores) {
+  const estados = { esperando: 'En la sala', descargando: 'Descargando recursos', preparando: 'Preparando arena', error: 'Puede reintentar la descarga', listo: 'Listo' };
+  const filas = jugadores.map((j) => {
+    const titulo = `${j.nombre} · ${ARMAS[j.armaPrincipal]?.nombre ?? 'M4A1'}`;
+    const estado = j.conectado === false ? 'Reconectando' : estados[j.cargaEstado] ?? (j.listo ? 'Listo' : 'En la sala');
+    return [titulo, `${estado} · ${j.control === 'tactil' ? 'Celular' : 'PC'}`];
+  });
+  for (const lista of [$('#jugadores-sala'), $('#carga-jugadores')]) {
+    if (lista.children.length === filas.length && filas.every(([a, b], i) => lista.children[i].textContent === a + b)) continue;
+    lista.replaceChildren(...filas.map(([titulo, estado]) => {
+      const fila = document.createElement('li'), nombre = document.createElement('strong'), detalle = document.createElement('small');
+      nombre.textContent = titulo; detalle.textContent = estado;
+      fila.append(nombre, detalle);
+      return fila;
+    }));
+  }
+}
+
+function solicitarSala(unirse) {
+  const alias = $('#alias');
+  const nombre = alias.value.trim() || cuentaActual()?.cuenta.perfil.alias || 'Invitado';
+  const codigo = $('#codigo').value.trim().toUpperCase();
+  if (unirse && !/^[A-Z2-9]{5}$/.test(codigo)) {
+    $('#codigo').focus();
+    $('#error-sala').textContent = 'Ingresa el código de cinco caracteres.';
+    return;
+  }
+  audio.iniciar();
+  liberarJuego();
+  opciones.alias = nombre;
+  guardar();
+  $('#error-sala').textContent = '';
+  $('#estado-sala').textContent = 'Conectando…';
+  listarSala([]);
+  salaActiva = true;
+  mostrarSala();
+  const jugador = { nombre, personaje: opciones.personaje, arma: opciones.arma, control: usaTactil() ? 'tactil' : 'pc', sesion: tokenCuenta() };
+  if (unirse) red.unir(codigo, jugador);
+  else red.crear({ ...jugador, mapa: opciones.mapa, apuesta: apuestaPedida, desempate: $('#desempate-sala').checked,
+    aparicionesCercanas: $('#apariciones-cercanas').checked });
+}
+
+// Quien crea una sala con apuesta confirma el desglose antes de crearla (una vez por duelo completo).
+let apuestaPedida = null;
+function crearSalaConApuesta() {
+  const v = $('#monto-apuesta').value.trim();
+  apuestaPedida = null;
+  if (!v) return solicitarSala(false);
+  const d = desglose(Number(v));
+  if (!d) { $('#error-sala').textContent = 'La apuesta debe ser un entero entre $100 y $20.000.'; return; }
+  if (!cuentaActual()) { $('#error-sala').textContent = 'Para apostar necesitas ingresar con tu cuenta.'; return; }
+  if (cuentaActual().billetera.disponible < d.aporte) { $('#error-sala').textContent = `Saldo disponible insuficiente (${clp(cuentaActual().billetera.disponible)}).`; return; }
+  mostrarConfirmacion(d, (acepto) => {
+    if (!acepto) return;
+    apuestaPedida = d.aporte;
+    solicitarSala(false);
+  });
+}
+
+let respuestaApuesta = null;
+function mostrarConfirmacion(d, responder) {
+  $('#ca-aporte').textContent = clp(d.aporte);
+  $('#ca-rival').textContent = clp(d.aporte);
+  $('#ca-pozo').textContent = clp(d.pozo);
+  $('#ca-comision').textContent = clp(d.comision);
+  $('#ca-pago').textContent = clp(d.pago);
+  $('#ca-regla').textContent = REGLA_REDONDEO;
+  respuestaApuesta = responder;
+  $('#confirmar-apuesta').hidden = false;
+}
+for (const [id, acepto] of [['ca-aceptar', true], ['ca-rechazar', false]]) {
+  $(`#${id}`).onclick = () => {
+    $('#confirmar-apuesta').hidden = true;
+    const r = respuestaApuesta;
+    respuestaApuesta = null;
+    r?.(acepto);
+  };
+}
+
+// El que se une ve el desglose al entrar y confirma (o sale de la sala sin cobro).
+let apuestaRespondida = false;
+function revisarApuesta() {
+  const a = red.sala?.apuesta;
+  if (!a || a.estado !== 'pendiente' || red.sala.lado !== 'B' || apuestaRespondida || respuestaApuesta) return;
+  mostrarConfirmacion(a, (acepto) => {
+    apuestaRespondida = true;
+    red.confirmarApuesta(acepto, a.aporte);
+    $('#estado-sala').textContent = acepto ? 'Reservando los aportes…' : 'Saliendo sin apostar…';
+  });
+}
+
+let liquidacion = null;
+function pintarLiquidacion() {
+  const p = $('#fin-cuenta');
+  const l = liquidacion;
+  if (!l) { p.hidden = true; return; }
+  const partes = [];
+  if (l.puntaje && l.competitivo) {
+    const cambio = l.puntaje.despues - l.puntaje.antes;
+    partes.push(`Puntaje ${l.puntaje.antes} → ${l.puntaje.despues} (${cambio >= 0 ? '+' : ''}${cambio}) · ${l.rango.nombre}`);
+  }
+  else if (l.rango) partes.push(`Rango: ${l.rango.nombre}${l.competitivo ? '' : ' (duelo privado: no cambia el puntaje)'}`);
+  if (l.apuesta) {
+    partes.push(l.apuesta.estado === 'pagada'
+      ? (l.apuesta.gane ? `Ganaste ${clp(l.apuesta.pago)} (pozo ${clp(l.apuesta.pozo)} − comisión ${clp(l.apuesta.comision)})` : `Perdiste tu aporte de ${clp(l.apuesta.aporte)}`)
+      : `Sin ganador: tu aporte de ${clp(l.apuesta.aporte)} volvió a tu billetera sin comisión`);
+  }
+  partes.push(`Disponible: ${clp(l.saldo.disponible)}`);
+  p.textContent = partes.join(' · ');
+  p.hidden = false;
+}
+
+async function medirLatencia() {
+  try {
+    const t0 = performance.now();
+    await fetch(urlServidor('/salud'), { cache: 'no-store' });
+    return Math.round(performance.now() - t0);
+  } catch { return null; }
+}
+
+async function buscarCompetitiva() {
+  const alias = $('#alias');
+  const nombre = alias.value.trim() || cuentaActual()?.cuenta.perfil.alias || 'Invitado';
+  audio.iniciar();
+  liberarJuego();
+  opciones.alias = nombre;
+  opciones.cruzado = $('#juego-cruzado').checked;
+  guardar();
+  $('#error-sala').textContent = '';
+  listarSala([]);
+  salaActiva = true;
+  mostrarSala();
+  $('#estado-sala').textContent = 'Midiendo tu conexión…';
+  const latencia = await medirLatencia();
+  if (!salaActiva) return;
+  $('#estado-sala').textContent = 'Buscando rival con habilidad, conexión y controles parecidos…';
+  red.buscar({ nombre, personaje: opciones.personaje, arma: opciones.arma, control: usaTactil() ? 'tactil' : 'pc', cruzado: opciones.cruzado, latencia, sesion: tokenCuenta() });
+}
+
+async function entrarDuelo() {
+  if (inicioEnLinea) return;
+  const estado = ultimoEstado;
+  const propio = estado?.jugadores.find((j) => j.id === red.sala?.id);
+  const rival = estado?.jugadores.find((j) => j.id !== propio?.id);
+  if (!propio || !rival || red.sala?.apuesta?.estado === 'pendiente') return;
+  const mapa = MAPAS[red.sala.mapa] ?? MAPAS.patio_ferroviario;
+  const arma = propio.armaPrincipal ?? red.sala.arma;
+  enColaCompetitiva = false;
+  entrenandoCola = false;
+  const inicio = (inicioEnLinea = { rival: rival.id });
+  liberarJuego();
+  $('#fin').hidden = true;
+  const carga = abrirCarga(mapa, arma, 'Duelo 1 vs. 1', entrarDuelo);
+  carga.rival = rival.id;
+  listarSala(estado.jugadores);
+  $('#carga-jugadores').hidden = false;
+  red.informarCarga(rival.id, 'descargando');
+  const tactil = propio.control === 'tactil';
+  try {
+    const modulo = await prepararModo(carga, () => import('./juegoEnLinea.js'), mapa, [rival.personaje], arma, tactil);
+    if (!modulo || inicio !== inicioEnLinea || !salaActiva) return;
+    montarEntrada(tactil, true);
+    const partida = new modulo.JuegoEnLinea({
+      ...configuracionJuego(tactil), red,
+      alReiniciarDuelo: () => {
+        liquidacion = null;
+        $('#fin').hidden = true;
+        $('#estado-revancha').hidden = true;
+        mostrarRepeticion(null);
+        actualizarEntradaOnline();
+      },
+    });
+    juego = partida;
+    partida.rivalDeCarga = rival.id;
+    partida.iniciar({ mapa, personaje: propio.personaje, personajeRival: rival.personaje, lado: propio.lado, id: propio.id, estado: ultimoEstado });
+    actualizarEntradaOnline();
+    partida.recibirEventos(eventosPendientes);
+    eventosPendientes = [];
+    if (juego !== partida || inicio !== inicioEnLinea) return;
+    partida.cargaTerminada = true;
+    if (ultimoEstado.fase === 'espera') {
+      $('#carga-progreso').value = $('#carga-progreso').max;
+      $('#carga-estado').textContent = 'Arena lista. Esperando al rival…';
+      confirmarCarga(partida, ultimoEstado);
+    } else iniciarVistaJuego();
+  } catch (e) {
+    console.error(e);
+    if (inicio === inicioEnLinea) liberarJuego();
+    errorCarga(carga);
+  } finally {
+    if (inicio === inicioEnLinea) inicioEnLinea = null;
+  }
+}
+
+function volverAlMenu() {
+  if (salaActiva) red.salir();
+  salaActiva = false;
+  enColaCompetitiva = false;
+  entrenandoCola = false;
+  inicioEnLinea = null;
+  cerrarCarga();
+  ultimoEstado = null;
+  eventosPendientes = [];
+  liquidacion = null;
+  apuestaRespondida = false;
+  apuestaPedida = null;
+  respuestaApuesta = null;
+  liberarJuego();
+  if (document.pointerLockElement === lienzo) document.exitPointerLock();
+  for (const id of ['sala', 'fin', 'opciones-duelo', 'capturar-puntero', 'confirmar-apuesta']) $(`#${id}`).hidden = true;
+  $('#fin-cuenta').hidden = true;
+  $('#fin-estadisticas').hidden = true;
+  mostrarRepeticion(null);
+  void refrescarCuenta();
+  $('#jugar').textContent = 'Jugar práctica';
+  $('#menu').hidden = false;
+  elegirModo(modo);
+}
+
+$('#jugar').onclick = empezar;
+$('#continuar').onclick = reanudar;
+$('#revancha').onclick = () => {
+  if (!juego) return;
+  if (enLinea()) {
+    if (!red.conectado) {
+      $('#estado-revancha').textContent = 'Recuperando la conexión…';
+      $('#estado-revancha').hidden = false;
+      return;
+    }
+    juego.revancha();
+    $('#revancha').disabled = true;
+    $('#estado-revancha').textContent = 'Esperando al rival…';
+    $('#estado-revancha').hidden = false;
+  } else {
+    $('#fin').hidden = true;
+    juego.revancha();
+    if (!usaTactil()) bloquearPuntero(lienzo);
+  }
+};
+for (const id of ['salir', 'cancelar-sala', 'abandonar-duelo', 'cancelar-carga']) {
+  $(`#${id}`).onclick = () => { if (entrenandoCola) regresarCola(); else volverAlMenu(); };
+}
+$('#reintentar-carga').onclick = () => cargaActual?.reintentar();
+for (const id of ['cerrar-panel', 'inicio-domo']) $(`#${id}`).onclick = mostrarPortada;
+$('#ajustes-listo').onclick = mostrarPortada;
+$('#abrir-ajustes').onclick = () => elegirModo('ajustes');
+$('#ver-intro').onclick = () => abrirIntro(true);
+$('#omitir-intro').onclick = cerrarIntro;
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#intro-2030').hidden) cerrarIntro();
+});
+$('#continuar-duelo').onclick = () => {
+  $('#opciones-duelo').hidden = true;
+  if (enLinea() && !juego.movil) bloquearPuntero(lienzo);
+  actualizarEntradaOnline();
+};
+$('#capturar-puntero').onclick = () => { audio.iniciar(); bloquearPuntero(lienzo); };
+document.addEventListener('pointerlockchange', actualizarEntradaOnline);
+for (const b of document.querySelectorAll('[data-modo]')) b.onclick = () => elegirModo(b.dataset.modo);
+for (const b of document.querySelectorAll('[data-abrir]')) b.onclick = () => elegirModo(b.dataset.abrir);
+$('#alias').value = opciones.alias ?? '';
+$('#crear-sala').onclick = crearSalaConApuesta;
+$('#buscar-rival').onclick = buscarCompetitiva;
+$('#entrenar-en-cola').onclick = () => {
+  if (!enColaCompetitiva) return;
+  entrenandoCola = true;
+  void entrenar('retroceso');
+};
+$('#juego-cruzado').checked = !!opciones.cruzado;
+conectarCuenta();
+alCambiarCuenta((c) => { if (c && !$('#alias').value) $('#alias').value = c.cuenta.perfil.alias; pintarRango(); });
+$('#entrada-sala').onsubmit = (e) => { e.preventDefault(); if (modo === 'competitiva') buscarCompetitiva(); else solicitarSala(true); };
+
+red.addEventListener('sala', () => {
+  enColaCompetitiva = false;
+  if (red.sala?.torneo) { modo = 'torneos'; $('#codigo-torneo').value = red.sala.torneo.codigo; }
+  if (salaActiva && !enLinea()) { if (!entrenandoCola) mostrarSala(); revisarApuesta(); }
+});
+red.addEventListener('apuesta', ({ detail: a }) => {
+  if (!salaActiva || enLinea()) return;
+  if (a.estado === 'reservada') {
+    $('#estado-sala').textContent = `Apuesta reservada: ${clp(a.aporte)} cada uno · pozo ${clp(a.pozo)}`;
+    void entrarDuelo();
+  }
+});
+red.addEventListener('liquidacion', ({ detail }) => {
+  liquidacion = detail;
+  if (!$('#fin').hidden) pintarLiquidacion();
+  void refrescarCuenta();
+});
+red.addEventListener('cola', () => {
+  if (!salaActiva) return;
+  enColaCompetitiva = true;
+  $('#entrenar-en-cola').hidden = false;
+  $('#estado-sala').textContent = `Buscando · ${ARMAS[opciones.arma].nombre} · ${usaTactil() ? 'Táctil' : 'PC'}${opciones.cruzado ? ' · cruzado' : ''}`;
+});
+red.addEventListener('estado', ({ detail: estado }) => {
+  if (!salaActiva) return;
+  ultimoEstado = estado;
+  listarSala(estado.jugadores);
+  const rival = estado.jugadores.find((j) => j.id !== red.sala?.id);
+  if (estado.fase === 'espera' && (inicioEnLinea || enLinea()) && (inicioEnLinea?.rival ?? juego.rivalDeCarga) !== rival?.id) {
+    inicioEnLinea = null;
+    cerrarCarga();
+    liberarJuego();
+    mostrarSala();
+  }
+  if (enLinea()) {
+    juego.recibirEstado(estado);
+    if (cargaActual) {
+      if (estado.fase === 'espera') confirmarCarga(juego, estado);
+      else iniciarVistaJuego();
+    }
+    const propio = estado.jugadores.find((j) => j.id === red.sala?.id);
+    if (estado.fase === 'fin_duelo' && propio?.revancha && $('#estado-revancha').hidden) {
+      $('#revancha').disabled = true;
+      $('#estado-revancha').textContent = 'Esperando al rival…';
+      $('#estado-revancha').hidden = false;
+    }
+    return;
+  }
+  const a = red.sala?.apuesta;
+  const mensaje = estado.fase !== 'espera' ? 'Preparando el duelo…'
+    : estado.jugadores.length < 2 ? `Esperando a otro jugador…${a ? ` (apuesta ${clp(a.aporte)} por jugador)` : ''}`
+    : a && a.estado === 'pendiente' ? 'Esperando que ambos confirmen la apuesta…' : 'Preparando el duelo…';
+  if ($('#estado-sala').textContent !== mensaje) $('#estado-sala').textContent = mensaje;
+  if (estado.jugadores.length === 2 && (!cargaActual || entrenandoCola)) void entrarDuelo();
+});
+red.addEventListener('eventos', ({ detail }) => {
+  if (!salaActiva) return;
+  if (enLinea()) juego.recibirEventos(detail);
+  else eventosPendientes = [...eventosPendientes, ...detail].slice(-50);
+});
+red.addEventListener('conexion', ({ detail }) => {
+  if (!salaActiva) return;
+  if (enLinea()) juego.recibirConexion(detail);
+  else if (detail.estado === 'reconectando') $('#estado-sala').textContent = 'Recuperando la conexión…';
+});
+red.addEventListener('error', ({ detail }) => {
+  if (!salaActiva) return;
+  volverAlMenu();
+  $(modo === 'torneos' ? '#estado-torneo' : '#error-sala').textContent = detail.mensaje;
+  // La sala usa otra arma: se elige esa para que baste con volver a unirse.
+  if (detail.motivo === 'arma_distinta' && esArma(detail.arma)) {
+    opciones.arma = detail.arma; guardar(); marcar();
+    $('#error-sala').textContent = `La sala usa ${ARMAS[detail.arma].nombre}: la elegimos por ti, vuelve a unirte.`;
+  }
+});
+red.addEventListener('cierre', ({ detail }) => {
+  if (!salaActiva) return;
+  const jugado = enLinea();
+  volverAlMenu();
+  if (jugado) {
+    $('#menu').hidden = true;
+    finDuelo({ resultado: 'anulado', motivo: detail.mensaje });
+  } else {
+    $('#error-sala').textContent = detail.mensaje;
+  }
+});
+
+// ----------------------------------------------------------------- minijuegos (modo gratuito)
+const textoResultado = (tipo, r) => !r ? 'pendiente'
+  : tipo === 'punteria' ? `${r.puntaje} pts (${r.aciertos}/30 dianas)`
+  : r.completo ? `${r.tiempo.toFixed(2)} s` : `sin terminar (${r.puntos} puntos de control)`;
+
+async function cargarClasificacion() {
+  const lista = $('#tabla-minijuego');
+  try {
+    const t = await api(`clasificacion?tipo=${opciones.minijuego}`);
+    lista.replaceChildren(...(t.tabla.length ? t.tabla : [null]).map((x, i) => {
+      const li = document.createElement('li');
+      li.textContent = x ? `${i + 1}. ${x.alias} · ${textoResultado(t.tipo, x.resultado)}` : 'Todavía no hay marcas con cuenta. ¡Sé el primero!';
+      return li;
+    }));
+  } catch (e) {
+    lista.replaceChildren(Object.assign(document.createElement('li'), { textContent: textoError(e.message) }));
+  }
+}
+
+async function cargarSemanal() {
+  const estado = $('#estado-semanal');
+  try {
+    const reto = await api('minijuego/semanal');
+    estado.textContent = `${MINIJUEGOS[reto.tipo].nombre} · Hasta el ${new Date(reto.vence).toLocaleString('es-CL')}${reto.insignia ? ' · Insignia ganada' : ''}.`;
+    $('#tabla-semanal').replaceChildren(...reto.tabla.map((x) => Object.assign(document.createElement('li'), {
+      textContent: `${x.alias} · ${textoResultado(reto.tipo, x.resultado)}${x.insignia ? ' · Insignia' : ''}`,
+    })));
+  } catch (e) { estado.textContent = textoError(e.message); }
+}
+
+let sondeo = null;
+async function pedirDesafio(ruta, cuerpo) {
+  $('#error-minijuego').textContent = '';
+  try {
+    const d = await api(ruta, { ...cuerpo, alias: $('#alias').value.trim() || opciones.alias || 'Invitado' });
+    await jugarMinijuego(d);
+  } catch (e) { $('#error-minijuego').textContent = textoError(e.message); }
+}
+
+async function jugarMinijuego(desafio) {
+  audio.iniciar();
+  const tactil = usaTactil();
+  liberarJuego();
+  const mapa = MAPAS[desafio.mapa], personaje = opciones.personaje, arma = desafio.arma ?? 'm4a1';
+  const tactico = Object.hasOwn(EJERCICIOS_ARENA, desafio.tipo);
+  const carga = abrirCarga(mapa, arma, 'Entrenamiento', () => jugarMinijuego(desafio));
+  try {
+    const modulo = await prepararModo(carga, () => tactico ? import('./ejercicioArena.js') : import('./minijuego.js'), mapa, [], arma, tactil);
+    if (!modulo) return;
+    const ejercicio = { mapa, personaje, desafio, alTerminar: (r) => enviarMinijuego(desafio, r) };
+    juego = new (tactico ? modulo.EjercicioArena : modulo.Minijuego)(configuracionJuego(tactil));
+    if (tactico) juego.iniciarEjercicio(ejercicio);
+    else juego.iniciarMinijuego(ejercicio);
+    montarEntrada(tactil, false);
+    iniciarVistaJuego();
+    if (desafio.codigo) hud.aviso(`Desafío ${desafio.codigo}: compártelo con tu rival (mismo desafío para ambos)`, 6);
+  } catch (e) { console.error(e); errorCarga(carga); }
+}
+
+async function enviarMinijuego(desafio, { local, registro }) {
+  const partida = juego;
+  const control = juego?.movil ? 'tactil' : 'pc';
+  const arma = desafio.arma ?? 'm4a1';
+  if (document.pointerLockElement === lienzo) document.exitPointerLock();
+  const retroceso = desafio.tipo === 'retroceso';
+  const tactico = EJERCICIOS_ARENA[desafio.tipo];
+  $('#fin-titulo').textContent = tactico?.nombre ?? (retroceso ? `Control de ${ARMAS[arma].nombre}` : MINIJUEGOS[desafio.tipo].nombre);
+  $('#fin-detalle').textContent = tactico ? `${local.completo ? 'Completado' : 'Tiempo agotado'} · ${local.tiempo} s · ${local.aciertos} impactos · ${local.exposicion} s de exposición · ${local.moviles} tiros en movimiento`
+    : retroceso ? resumenAcademia('retroceso', local) : `Tu resultado: ${textoResultado(desafio.tipo, local)} · validando en el servidor…`;
+  $('#revancha').hidden = true;
+  $('#estado-revancha').hidden = true;
+  $('#fin-cuenta').hidden = true;
+  $('#fin-estadisticas').hidden = true;
+  $('#fin-resumen').hidden = true;
+  mostrarRepeticion(null);
+  $('#fin-academia').hidden = true;
+  $('#seguir-academia').hidden = true;
+  $('#fin').hidden = false;
+  if (tactico) {
+    registrarAcademia(control, desafio.tipo, local, arma);
+    $('#seguir-academia').hidden = false;
+    $('#seguir-academia').textContent = 'Repetir ejercicio';
+    $('#seguir-academia').onclick = () => { volverAlMenu(); entrenar(desafio.tipo); };
+    return;
+  }
+  if (retroceso) {
+    const { mejora, anterior, guardado } = registrarAcademia(control, 'retroceso', local, arma);
+    const sugerencia = sugerenciaAcademia(perfilAcademia(control, arma));
+    $('#fin-academia').textContent = mejora ? 'Mejor marca personal.' : guardado && anterior ? `Marca anterior ${anterior.aciertos}/${anterior.disparos}.` : 'Completa el cargador para registrar tu marca.';
+    $('#fin-academia').hidden = false;
+    $('#seguir-academia').hidden = false;
+    $('#seguir-academia').textContent = entrenandoCola ? 'Volver a la búsqueda' : 'Siguiente ejercicio';
+    $('#seguir-academia').onclick = () => {
+      if (entrenandoCola) regresarCola();
+      else { volverAlMenu(); entrenar(guardado ? sugerencia.tipo : 'retroceso'); }
+    };
+    return;
+  }
+  if (!(registro.mira ?? registro.entradas).length) {
+    $('#fin-detalle').textContent = 'Saliste antes de empezar: no hay resultado que validar.';
+    return;
+  }
+  try {
+    const r = await api('minijuego/resultado', { id: desafio.id, participante: desafio.participante, registro });
+    if (partida !== juego) return;
+    $('#fin-detalle').textContent = `Validado por el servidor: ${textoResultado(desafio.tipo, r.resultado)}${r.mejora ? ' · ¡nueva mejor marca en la clasificación!' : ''}${r.insignia ? ' · Insignia semanal' : ''}`;
+    if (desafio.referencia) {
+      const { anterior, guardado, mejora } = registrarAcademia(control, desafio.tipo, r.resultado, arma);
+      const siguiente = sugerenciaAcademia(perfilAcademia(control, arma));
+      $('#fin-academia').textContent = `${resumenAcademia(desafio.tipo, r.resultado, anterior)}. ${mejora ? 'Mejor marca personal. ' : ''}${guardado ? siguiente.texto : 'Completa la prueba para registrar tu marca.'}`;
+      $('#fin-academia').hidden = false;
+      $('#seguir-academia').hidden = false;
+      $('#seguir-academia').textContent = 'Siguiente ejercicio';
+      $('#seguir-academia').onclick = () => { volverAlMenu(); entrenar(guardado ? siguiente.tipo : desafio.tipo); };
+    }
+    const mostrar = (d) => {
+      if (d.modo !== 'duelo') return true;
+      const p = $('#fin-cuenta');
+      p.hidden = false;
+      p.textContent = d.participantes.map((x) => `${x.alias}: ${textoResultado(d.tipo, x.resultado)}`).join(' · ')
+        + (d.listo ? ` · Ganador: ${d.ganador === 'empate' ? 'empate' : d.ganador}` : ` · Esperando al rival (código ${d.codigo})…`);
+      return d.listo;
+    };
+    if (!mostrar(r.desafio)) {
+      clearInterval(sondeo);
+      sondeo = setInterval(async () => {
+        if ($('#fin').hidden) { clearInterval(sondeo); return; }
+        try { if (mostrar(await api(`minijuego/estado?id=${desafio.id}`))) clearInterval(sondeo); } catch { clearInterval(sondeo); }
+      }, 2000);
+    }
+  } catch (e) {
+    if (partida !== juego) return;
+    $('#fin-detalle').textContent = `Resultado no validado: ${textoError(e.message)}`;
+  }
+}
+
+$('#minijuego-solo').onclick = () => pedirDesafio('minijuego/desafio', { tipo: opciones.minijuego, modo: 'solo' });
+$('#jugar-semanal').onclick = () => pedirDesafio('minijuego/semanal', {});
+$('#academia-punteria').onclick = () => entrenar('punteria');
+$('#academia-retroceso').onclick = () => entrenar('retroceso');
+$('#academia-recorrido').onclick = () => entrenar('recorrido');
+$('#academia-duelo').onclick = () => entrenar('practica');
+for (const tipo of Object.keys(EJERCICIOS_ARENA)) $(`#academia-${tipo}`).onclick = () => entrenar(tipo);
+$('#minijuego-crear').onclick = () => pedirDesafio('minijuego/desafio', { tipo: opciones.minijuego, modo: 'duelo' });
+$('#minijuego-unir').onclick = () => {
+  const codigo = $('#codigo-desafio').value.trim().toUpperCase();
+  if (!/^[A-Z2-9]{5}$/.test(codigo)) { $('#error-minijuego').textContent = 'Ingresa el código de cinco caracteres.'; return; }
+  pedirDesafio('minijuego/unir', { codigo });
+};
+
+// ?auto inicia directo (útil para pruebas y para abrir el prototipo desde un enlace).
+if (params.has('minijuego')) {
+  opciones.minijuego = params.get('minijuego') === 'recorrido' ? 'recorrido' : 'punteria';
+  elegirModo('minijuegos');
+  pedirDesafio('minijuego/desafio', { tipo: opciones.minijuego, modo: 'solo' });
+} else if (params.has('auto')) {
+  if (['A', 'B'].includes(params.get('lado'))) opciones.lado = params.get('lado');
+  if (['reactivo', 'patrulla', 'quieto'].includes(params.get('rival'))) opciones.rival = params.get('rival');
+  empezar();
+} else {
+  const invitacion = params.get('sala')?.toUpperCase();
+  const tieneCodigo = /^[A-Z2-9]{5}$/.test(invitacion ?? '');
+  salaActiva = true;
+  if (!tieneCodigo && red.restaurar()) {
+    elegirModo('linea');
+    mostrarSala();
+  } else {
+    salaActiva = false;
+    if (tieneCodigo || params.get('modo') === 'linea') elegirModo('linea');
+    if (tieneCodigo) $('#codigo').value = invitacion;
+    const torneo = params.get('torneo')?.toUpperCase();
+    if (!tieneCodigo && /^[0-9A-F]{8}$/.test(torneo ?? '')) { elegirModo('torneos'); actualizarTorneo(torneo); }
+    if (!tieneCodigo && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      try { if (!localStorage.getItem('domo.intro2030')) abrirIntro(); } catch { /* almacenamiento opcional */ }
+    }
+  }
+}

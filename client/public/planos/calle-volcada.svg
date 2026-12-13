@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="848" height="816" viewBox="0 0 848 816" font-family="Tahoma, Verdana, sans-serif">
+<rect width="100%" height="100%" fill="#1e1c1a"/>
+<text x="40" y="30" fill="#f0e6d2" font-size="20" font-weight="bold">Calle Volcada — vista superior</text>
+<rect x="40" y="80" width="408" height="696" fill="#3b3128"/>
+<line x1="64" y1="80" x2="64" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="124" y1="80" x2="124" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="184" y1="80" x2="184" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="244" y1="80" x2="244" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="304" y1="80" x2="304" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="364" y1="80" x2="364" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="424" y1="80" x2="424" y2="776" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="128" x2="448" y2="128" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="188" x2="448" y2="188" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="248" x2="448" y2="248" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="308" x2="448" y2="308" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="368" x2="448" y2="368" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="428" x2="448" y2="428" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="488" x2="448" y2="488" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="548" x2="448" y2="548" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="608" x2="448" y2="608" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="668" x2="448" y2="668" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="728" x2="448" y2="728" stroke="#ffffff" stroke-opacity="0.06"/>
+<polygon points="40,80 448,80 448,776 40,776" fill="#b49a74" fill-opacity="0.55"/>
+<rect transform="translate(244,428) rotate(0)" x="-20.4" y="-20.4" width="40.8" height="40.8" fill="#6f6a62" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(362.79999999999995,632) rotate(-3.437746770784939)" x="-13.200000000000001" y="-22.799999999999997" width="26.400000000000002" height="45.599999999999994" fill="#6f6a62" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(125.19999999999999,224) rotate(-183.43774677078494)" x="-13.200000000000001" y="-22.799999999999997" width="26.400000000000002" height="45.599999999999994" fill="#6f6a62" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(439.90000000000003,428) rotate(0)" x="-8.100000000000001" y="-348" width="16.200000000000003" height="696" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(48.10000000000001,428) rotate(-180)" x="-8.100000000000001" y="-348" width="16.200000000000003" height="696" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(244,767.9000000000001) rotate(0)" x="-204" y="-8.100000000000001" width="408" height="16.200000000000003" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(244,88.10000000000001) rotate(-180)" x="-204" y="-8.100000000000001" width="408" height="16.200000000000003" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(174.39999999999998,539.5999999999999) rotate(-32.65859432245692)" x="-11.459999999999999" y="-27.299999999999997" width="22.919999999999998" height="54.599999999999994" fill="#f2c94c" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="174.39999999999998" y="543.5999999999999" fill="#1a1a1a" font-size="10" text-anchor="middle">1,5</text>
+<rect transform="translate(100,314) rotate(-60.16056848873644)" x="-11.16" y="-25.799999999999997" width="22.32" height="51.599999999999994" fill="#f2c94c" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="100" y="318" fill="#1a1a1a" font-size="10" text-anchor="middle">1,5</text>
+<rect transform="translate(313.6,316.4) rotate(-212.6585943224569)" x="-11.459999999999999" y="-27.299999999999997" width="22.919999999999998" height="54.599999999999994" fill="#f2c94c" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="313.6" y="320.4" fill="#1a1a1a" font-size="10" text-anchor="middle">1,5</text>
+<rect transform="translate(388,542) rotate(-240.16056848873643)" x="-11.16" y="-25.799999999999997" width="22.32" height="51.599999999999994" fill="#f2c94c" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="388" y="546" fill="#1a1a1a" font-size="10" text-anchor="middle">1,5</text>
+<rect transform="translate(325.6,474.79999999999995) rotate(22.345354010102106)" x="-9.78" y="-28.5" width="19.56" height="57" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="325.6" y="478.79999999999995" fill="#1a1a1a" font-size="10" text-anchor="middle">1,9</text>
+<rect transform="translate(244,634.4000000000001) rotate(0)" x="-38.400000000000006" y="-1.8599999999999999" width="76.80000000000001" height="3.7199999999999998" fill="#aa7648" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="244" y="638.4000000000001" fill="#1a1a1a" font-size="10" text-anchor="middle">2,6</text>
+<rect transform="translate(162.39999999999998,381.20000000000005) rotate(-157.6546459898979)" x="-9.78" y="-28.5" width="19.56" height="57" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="162.39999999999998" y="385.20000000000005" fill="#1a1a1a" font-size="10" text-anchor="middle">1,9</text>
+<rect transform="translate(244,221.60000000000002) rotate(-180)" x="-38.400000000000006" y="-1.8599999999999999" width="76.80000000000001" height="3.7199999999999998" fill="#aa7648" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="244" y="225.60000000000002" fill="#1a1a1a" font-size="10" text-anchor="middle">2,6</text>
+<polyline points="245.5,723.5 83.5,429.5 245.5,135.5" fill="none" stroke="#57bbed" stroke-width="2.5" stroke-opacity="0.9"/>
+<polyline points="245.5,135.5 404.5,429.5 245.5,723.5" fill="none" stroke="#57bbed" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+<polyline points="245.5,723.5 200.5,639.5 203.5,480.5 200.5,429.5 200.5,180.5 245.5,135.5" fill="none" stroke="#ff865e" stroke-width="2.5" stroke-opacity="0.9"/>
+<polyline points="245.5,135.5 287.5,216.5 284.5,375.5 287.5,429.5 287.5,681.5 245.5,723.5" fill="none" stroke="#ff865e" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+<polyline points="245.5,723.5 404.5,429.5 245.5,135.5" fill="none" stroke="#88d3a5" stroke-width="2.5" stroke-opacity="0.9"/>
+<polyline points="245.5,135.5 83.5,429.5 245.5,723.5" fill="none" stroke="#88d3a5" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+<circle cx="244" cy="722" r="13" fill="#2f80ed" stroke="#fff" stroke-width="2"/>
+<line x1="244" y1="722" x2="244" y2="690.8" stroke="#fff" stroke-width="3"/>
+<text x="244" y="727" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">A</text>
+<circle cx="244" cy="134" r="13" fill="#eb5757" stroke="#fff" stroke-width="2"/>
+<line x1="244" y1="134" x2="244" y2="165.20000000000002" stroke="#fff" stroke-width="3"/>
+<text x="244" y="139" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">B</text>
+<text x="83.19999999999999" y="458" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Vereda oeste</text>
+<text x="200.2" y="458" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Calzada</text>
+<text x="404.79999999999995" y="458" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Vereda este</text>
+<text x="244" y="740" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Cruce Sur</text>
+<text x="244" y="80" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Cruce Norte</text>
+<g transform="translate(426,110)"><polygon points="0,-18 7,4 0,0 -7,4" fill="#fff"/><text y="18" fill="#fff" font-size="12" text-anchor="middle">N</text></g>
+<line x1="50" y1="762" x2="170" y2="762" stroke="#fff" stroke-width="3"/><text x="50" y="756" fill="#fff" font-size="11">10 m</text>
+<text x="488" y="76" fill="#f0e6d2" font-size="14" font-weight="bold">Leyenda</text>
+<rect x="488" y="90" width="14" height="14" fill="#d9822b" stroke="#000"/><text x="510" y="101" fill="#ddd" font-size="11">Cobertura alta (bloquea de pie)</text>
+<rect x="488" y="110" width="14" height="14" fill="#f2c94c" stroke="#000"/><text x="510" y="121" fill="#ddd" font-size="11">Cobertura baja (agachado)</text>
+<rect x="488" y="130" width="14" height="14" fill="#6f6a62" stroke="#000"/><text x="510" y="141" fill="#ddd" font-size="11">Edificio / galpón</text>
+<rect x="488" y="150" width="14" height="14" fill="#4a4640" stroke="#000"/><text x="510" y="161" fill="#ddd" font-size="11">Muro perimetral</text>
+<rect x="488" y="170" width="14" height="14" fill="#aa7648" stroke="#000"/><text x="510" y="181" fill="#ddd" font-size="11">Madera (penetrable con daño reducido)</text>
+<rect x="488" y="196" width="14" height="14" fill="none" stroke="#fff" stroke-dasharray="4 3"/><text x="510" y="207" fill="#ddd" font-size="11">Techo (no bloquea el paso)</text>
+<text x="488" y="230" fill="#f0e6d2" font-size="14" font-weight="bold">Rutas A → B (a 5,2 m/s)</text>
+<line x1="488" y1="254" x2="504" y2="254" stroke="#57bbed" stroke-width="3"/><text x="510" y="258" fill="#ddd" font-size="11">Vereda oeste: 55,9 m · 10,8 s</text>
+<line x1="488" y1="274" x2="504" y2="274" stroke="#ff865e" stroke-width="3"/><text x="510" y="278" fill="#ddd" font-size="11">Calzada: 51,5 m · 9,9 s</text>
+<line x1="488" y1="294" x2="504" y2="294" stroke="#88d3a5" stroke-width="3"/><text x="510" y="298" fill="#ddd" font-size="11">Vereda este: 55,7 m · 10,7 s</text>
+<text x="488" y="316" fill="#aaa" font-size="10">Línea continua: desde A. Punteada: desde B.</text>
+<text x="488" y="342" fill="#f0e6d2" font-size="14" font-weight="bold">Comprobaciones</text>
+<text x="488" y="358" fill="#ddd" font-size="11">Simetría puntual: 15/15 cajas</text>
+<text x="488" y="374" fill="#ddd" font-size="11">Visión entre apariciones: bloqueada ✔</text>
+<text x="488" y="390" fill="#ddd" font-size="11">Rutas A y B: diferencia máx. 0,2 m</text>
+</svg>

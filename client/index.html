@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="es-CL" class="pagina-juego">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1b1323" />
+  <title>DOMO · Duelo táctico</title>
+  <link rel="stylesheet" href="./src/estilos.css" />
+  <link rel="stylesheet" href="./src/portada.css" />
+  <link rel="stylesheet" href="./src/arena.css" />
+</head>
+<body class="juego">
+  <canvas id="lienzo-juego"></canvas>
+  <div id="hud" hidden></div>
+  <div id="tactil" hidden></div>
+  <button id="capturar-puntero" class="primario" type="button" hidden>Haz clic para jugar</button>
+  <p id="estado-pantalla-completa" role="status" hidden></p>
+
+  <div class="pantalla" id="intro-2030" role="dialog" aria-modal="true" aria-label="Introducción de DOMO" hidden>
+    <div class="intro-fondo" aria-hidden="true"></div>
+    <div class="intro-titulo"><p>Patio Sur · 2030</p><b>DOMO</b></div>
+    <button type="button" id="omitir-intro">Omitir intro <kbd>Esc</kbd></button>
+  </div>
+
+  <div class="pantalla" id="menu">
+    <div class="menu-imagen" aria-hidden="true"></div>
+    <header class="cabecera-domo">
+      <button type="button" id="inicio-domo" class="marca-domo" aria-label="Inicio de DOMO"><span aria-hidden="true"></span> DOMO</button>
+      <nav aria-label="Opciones de DOMO">
+        <button type="button" id="alternar-pantalla-completa" data-pantalla-completa><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa">Pantalla completa</span></button>
+        <button type="button" id="abrir-ajustes">Ajustes</button>
+        <button type="button" id="abrir-cuenta" title="Invitado">Cuenta</button>
+      </nav>
+      <span id="resumen-cuenta" hidden>Invitado</span>
+    </header>
+    <main class="portada-domo" id="portada-domo">
+      <div class="portada-texto">
+        <p class="etiqueta-domo">Duelo táctico <span>1 vs. 1</span></p>
+        <h1>DOMO</h1>
+        <p class="portada-descripcion">Elige tu arma. Tu rival juega con la misma.</p>
+        <div class="acciones-portada">
+          <button type="button" class="primario" data-abrir="competitiva">Jugar 1 vs. 1 <span aria-hidden="true">→</span></button>
+          <button type="button" data-abrir="linea">Sala privada</button>
+          <button type="button" data-abrir="practica">Entrenar</button>
+        </div>
+      </div>
+      <div class="portada-mapa"><span>Patio Ferroviario</span><strong>Patio Sur</strong></div>
+    </main>
+    <div class="menu panel-domo" id="panel-domo" hidden>
+      <div class="panel-cabecera">
+        <div><p class="etiqueta-domo" id="panel-contexto">Duelo · 1 vs. 1</p><h2 id="panel-titulo" tabindex="-1">Sala privada</h2><p id="panel-descripcion"></p></div>
+        <button type="button" id="cerrar-panel">Volver <span aria-hidden="true">↵</span></button>
+      </div>
+
+      <div class="fila modos-domo" aria-label="Modo de juego" id="pestanas-modo">
+        <button class="tarjeta" data-modo="practica" aria-pressed="true"><b>Práctica</b></button>
+        <button class="tarjeta" data-modo="linea" aria-pressed="false"><b>Sala privada</b></button>
+        <button class="tarjeta" data-modo="competitiva" aria-pressed="false"><b>Competitivo</b></button>
+        <button class="tarjeta" data-modo="minijuegos" aria-pressed="false"><b>Minijuegos</b></button>
+        <button class="tarjeta" data-modo="torneos" aria-pressed="false"><b>Torneos</b></button>
+      </div>
+
+      <details id="selector-partida">
+      <summary>Editar equipamiento <span id="equipo-elegido"></span></summary>
+      <h3>Mapa</h3>
+      <div class="fila" id="mapas"></div>
+
+      <h3>Personaje</h3>
+      <div class="fila" id="personajes"></div>
+
+      <h3>Arma</h3>
+      <div class="fila" id="armas"></div>
+      </details>
+
+      <section id="academia" class="academia-domo" aria-labelledby="academia-titulo" hidden>
+        <h3 id="academia-titulo">Academia</h3>
+        <p id="academia-marcas"></p>
+        <p id="academia-tendencia" hidden></p>
+        <p id="academia-recomendacion"></p>
+        <div class="acciones">
+          <button id="academia-inicio" type="button">Primer intercambio</button>
+          <button id="academia-punteria" type="button">Puntería y reacción</button>
+          <button id="academia-retroceso" type="button">Control del arma</button>
+          <button id="academia-frenada" type="button">Frenada y disparo</button>
+          <button id="academia-asomo" type="button">Asomo y retirada</button>
+          <button id="academia-recorrido" type="button">Recorrido</button>
+          <button id="academia-duelo" type="button">Rival reactivo</button>
+        </div>
+        <label class="opcion">Situación del rival
+          <select id="escenario-bot"><option value="patio">Duelo libre</option><option value="esquina">Cruzar la esquina</option><option value="defensa">Defender la entrada</option><option value="retirada">Volver a cobertura</option></select>
+        </label>
+      </section>
+
+      <details id="ajustes-practica">
+      <summary>Aparición y rival de práctica</summary>
+      <div class="fila">
+        <button class="tarjeta" data-lado="A"><b>Lado A</b><small>Bodega Sur</small></button>
+        <button class="tarjeta" data-lado="B"><b>Lado B</b><small>Bodega Norte</small></button>
+      </div>
+      <div class="fila" style="margin-top:8px">
+        <button class="tarjeta" data-rival="reactivo"><b>Rival reactivo</b><small>Patrulla, dispara y retrocede a cobertura</small></button>
+        <button class="tarjeta" data-rival="patrulla"><b>Rival patrullando</b><small>Recorre las rutas del mapa</small></button>
+        <button class="tarjeta" data-rival="quieto"><b>Rival quieto</b><small>Espera en su aparición</small></button>
+      </div>
+      <label class="opcion">Nivel del rival reactivo
+        <select id="nivel-bot"><option value="inicial">Inicial</option><option value="intermedio">Intermedio</option><option value="avanzado">Avanzado</option></select>
+      </label>
+      </details>
+
+      <form id="entrada-sala" hidden>
+        <div class="fila campos-sala">
+          <label>Alias <input id="alias" maxlength="16" autocomplete="nickname" placeholder="Invitado" /></label>
+          <label id="campo-codigo">Código de sala <input id="codigo" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" /></label>
+        </div>
+        <div id="entrada-privada">
+        <label class="opcion"><input type="checkbox" id="desempate-sala" /> Zona neutral al agotarse el tiempo en salas gratuitas</label>
+        <label class="opcion"><input type="checkbox" id="apariciones-cercanas" /> Probar apariciones 2 m más cerca en salas gratuitas</label>
+        <details>
+          <summary>Apuesta de prueba</summary>
+        <label class="opcion">Apuesta opcional por jugador (CLP de prueba, $100 a $20.000)
+          <input id="monto-apuesta" type="number" min="100" max="20000" step="100" inputmode="numeric" placeholder="Sin apuesta" />
+        </label>
+        <p class="ayuda" id="desglose-apuesta" hidden></p>
+        </details>
+        <div class="acciones">
+          <button class="primario" type="button" id="crear-sala">Crear sala</button>
+          <button id="unirse-sala" type="submit" form="entrada-sala">Unirse</button>
+        </div>
+        </div>
+        <div id="entrada-competitiva" hidden>
+        <p class="ayuda">Rival con habilidad, latencia y tipo de control parecidos. Cambia tu puntaje y tu rango (requiere cuenta para guardarlo).</p>
+        <p id="estado-rango" class="ayuda"></p>
+        <label class="opcion"><input type="checkbox" id="juego-cruzado" /> Aceptar juego cruzado (PC contra celular)</label>
+        <div class="acciones">
+          <button class="primario" type="button" id="buscar-rival">Buscar rival competitivo</button>
+        </div>
+        </div>
+        <p id="error-sala" role="status" class="aviso-sala"></p>
+      </form>
+
+      <div id="ajustes-minijuegos" hidden>
+        <h3>Minijuego (modo gratuito)</h3>
+        <div class="fila">
+          <button class="tarjeta" data-minijuego="punteria"><b>Puntería contra dianas</b><small>30 dianas, 1,4 s cada una</small></button>
+          <button class="tarjeta" data-minijuego="recorrido"><b>Recorrido contrarreloj</b><small>Bodega, entrepiso y andenes</small></button>
+        </div>
+        <div class="fila campos-sala">
+          <label>Código de desafío <input id="codigo-desafio" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" /></label>
+        </div>
+        <div class="acciones">
+          <button class="primario" type="button" id="minijuego-solo">Jugar solo</button>
+          <button type="button" id="minijuego-crear">Crear desafío 1 contra 1</button>
+          <button type="button" id="minijuego-unir">Unirse al desafío</button>
+        </div>
+        <p id="error-minijuego" role="status" class="aviso-sala"></p>
+        <h3>Clasificación</h3>
+        <ol id="tabla-minijuego" class="tabla"></ol>
+        <details>
+          <summary>Reto semanal gratuito</summary>
+          <p id="estado-semanal" role="status"></p>
+          <button id="jugar-semanal" type="button">Jugar el reto de esta semana</button>
+          <ol id="tabla-semanal" class="tabla"></ol>
+        </details>
+      </div>
+
+      <section id="panel-torneo" hidden aria-labelledby="torneo-titulo">
+        <details id="panel-liga">
+          <summary>Clasificación de temporada y ritmo de mapas</summary>
+          <p id="temporada-liga" class="ayuda" role="status"></p>
+          <ol id="tabla-liga" class="tabla"></ol>
+          <ul id="ritmo-arenas" class="tabla"></ul>
+        </details>
+        <h3 id="torneo-titulo">Copa de ocho jugadores</h3>
+        <div class="fila campos-sala">
+          <label>Nombre <input id="nombre-torneo" maxlength="48" /></label>
+          <label>Código <input id="codigo-torneo" maxlength="8" autocapitalize="characters" /></label>
+          <label>Inicio local opcional <input id="horario-torneo" type="datetime-local" /></label>
+        </div>
+        <p class="ayuda">En copas programadas, confirma presencia dentro de los primeros 15 minutos de cada cruce. Si solo uno confirma, puede reclamar el avance.</p>
+        <div class="acciones">
+          <button type="button" id="crear-torneo">Crear con el mapa y arma elegidos</button>
+          <button type="button" id="ver-torneo">Ver o actualizar cuadro</button>
+          <button type="button" id="inscribir-torneo">Inscribirme</button>
+        </div>
+        <p id="estado-torneo" role="status"></p>
+        <ol id="cuadro-torneo" class="tabla"></ol>
+      </section>
+
+      <div id="panel-ajustes" hidden>
+      <fieldset class="arena-ajustes"><legend>Teclado y mouse</legend>
+      <label class="opcion">Sensibilidad del mouse <input type="range" id="sensibilidad" min="0.2" max="3" step="0.05" /><output></output></label>
+      <label class="opcion"><input type="checkbox" id="invertirY" /> Invertir eje vertical en PC</label>
+      <label class="opcion">Mira en PC <select id="miraPC"><option value="mantener">Mantener</option><option value="alternar">Alternar</option></select></label>
+      <details class="ajuste-detalle"><summary>Teclas de combate</summary><div id="ajustes-teclas"></div></details>
+      </fieldset>
+      <fieldset class="arena-ajustes"><legend>Celular</legend>
+      <label class="opcion">Sensibilidad táctil <input type="range" id="sensibilidadTactil" min="0.2" max="3" step="0.05" /><output></output></label>
+      <label class="opcion">Zona muerta táctil <input type="range" id="zonaMuerta" min="0" max="0.35" step="0.01" /><output></output></label>
+      <label class="opcion"><input type="checkbox" id="invertirTactil" /> Invertir eje vertical en celular</label>
+      <label class="opcion">Mira táctil <select id="miraTactil"><option value="alternar">Alternar</option><option value="mantener">Mantener</option></select></label>
+      <details class="ajuste-detalle"><summary>Posición de botones táctiles</summary>
+        <label class="opcion">Botón <select id="boton-tactil-editar"></select></label>
+        <label class="opcion">Horizontal <input id="tactil-x" type="range" min="6" max="95" /><output></output></label>
+        <label class="opcion">Vertical <input id="tactil-y" type="range" min="10" max="92" /><output></output></label>
+        <div class="previsualizar-tactil" aria-hidden="true"><i></i></div>
+        <button type="button" id="restaurar-tactil">Restaurar posiciones</button>
+      </details>
+      </fieldset>
+      <fieldset class="arena-ajustes"><legend>Pantalla y audio</legend>
+      <p class="opcion">Campo de visión · 50°</p>
+      <label class="opcion">Volumen <input type="range" id="volumen" min="0" max="1" step="0.05" /><output></output></label>
+      <label class="opcion">Radio <input type="range" id="volumenRadio" min="0" max="1" step="0.05" /><output></output></label>
+      <label class="opcion">Efectos <input type="range" id="volumenEfectos" min="0" max="1" step="0.05" /><output></output></label>
+      <label class="opcion">Música de espera <input type="range" id="volumenMusica" min="0" max="1" step="0.01" /><output></output></label>
+      <button type="button" id="probar-audio">Probar radio y pasos</button>
+      <p class="ayuda" id="audio-prueba-estado" role="status"></p>
+      <label class="opcion">Controles
+        <select id="controles"><option value="auto">Automático</option><option value="pc">Teclado y mouse</option><option value="tactil">Táctiles</option></select>
+      </label>
+      <label class="opcion">Color de mira <select id="colorMira"><option value="normal">Original</option><option value="alto">Cian de alto contraste</option></select></label>
+      <label class="opcion">Calidad gráfica
+        <select id="calidad">
+          <option value="auto">Automática</option>
+          <option value="minima">Mínima · Sin sombras ni reflejos</option>
+          <option value="media">Media · Sombras y reflejos reducidos</option>
+          <option value="completa">Completa · Máximo detalle</option>
+        </select>
+      </label>
+      </fieldset>
+      <details id="ajuste-rendimiento">
+        <summary>Mediciones de rendimiento</summary>
+        <ul id="mediciones-rendimiento" class="tabla"></ul>
+      </details>
+      <div class="acciones">
+        <button type="button" id="ver-intro">Ver intro</button>
+        <a href="./fichas.html">Fichas de personajes</a>
+        <a href="./planos.html">Planos de mapas</a>
+      </div>
+      <p class="ayuda" id="ayuda">
+        <kbd>W A S D</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic izq.</kbd> disparar · <kbd>Clic der.</kbd> apuntar ·
+        <kbd>Q</kbd> alternar arma y cuchillo · <kbd>R</kbd> recargar · <kbd>B</kbd> comprar chaleco ($20, al inicio de la ronda) · <kbd>Espacio</kbd> saltar · <kbd>Ctrl</kbd>/<kbd>C</kbd> agacharse · <kbd>P</kbd> arrastrarse y levantarse · <kbd>Shift</kbd> caminar en silencio ·
+        <kbd>M</kbd> medición · <kbd>V</kbd> vista de plano · <kbd>T</kbd> bloqueo/estilo · <kbd>N</kbd> reiniciar duelo · <kbd>Esc</kbd> pausa
+      </p>
+      </div>
+      <div class="acciones" id="acciones-practica">
+        <button class="primario" id="jugar" type="button">Jugar práctica</button>
+        <button id="continuar" type="button" hidden>Continuar</button>
+      </div>
+      <footer class="arena-pie" aria-label="Acciones del panel">
+        <p id="resumen-arena" aria-label="Configuración de la próxima partida"></p>
+        <div id="acciones-arena" class="acciones"></div>
+      </footer>
+      <button id="ajustes-listo" class="primario" type="button" hidden>Listo</button>
+    </div>
+  </div>
+
+  <div class="pantalla" id="sala" hidden>
+    <div class="menu menu-sala">
+      <h2 id="titulo-sala">Sala privada</h2>
+      <p id="codigo-sala" aria-label="Código de sala" hidden></p>
+      <ul id="jugadores-sala" class="arena-jugadores" aria-label="Jugadores en la sala"></ul>
+      <p id="estado-sala" role="status">Conectando…</p>
+      <div class="acciones">
+        <button id="compartir-sala" type="button" hidden>Copiar invitación</button>
+        <button id="entrenar-en-cola" type="button" hidden>Entrenar durante la búsqueda</button>
+        <button data-pantalla-completa type="button">Pantalla completa</button>
+        <button id="cancelar-sala" type="button">Cancelar</button>
+      </div>
+      <input id="enlace-sala" aria-label="Enlace de invitación" readonly hidden />
+    </div>
+  </div>
+
+  <div class="pantalla" id="carga-duelo" role="dialog" aria-modal="true" aria-labelledby="carga-mapa" hidden>
+    <div class="carga-contenido">
+      <p class="etiqueta-domo" id="carga-modo">Duelo 1 vs. 1</p>
+      <h2 id="carga-mapa">Patio Sur</h2>
+      <p id="carga-detalle"></p>
+      <progress id="carga-progreso" aria-label="Recursos preparados"></progress>
+      <p id="carga-estado" role="status"></p>
+      <ul id="carga-jugadores" class="arena-jugadores" aria-label="Estado de carga de los jugadores" hidden></ul>
+      <div class="acciones">
+        <button id="reintentar-carga" class="primario" type="button" hidden>Reintentar</button>
+        <button data-pantalla-completa type="button">Pantalla completa</button>
+        <button id="cancelar-carga" type="button">Volver</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pantalla" id="opciones-duelo" hidden>
+    <div class="menu menu-sala">
+      <h2>Duelo en línea</h2>
+      <p class="lema">La ronda sigue en curso.</p>
+      <div class="acciones">
+        <button class="primario" id="continuar-duelo" type="button">Continuar</button>
+        <button data-pantalla-completa type="button">Pantalla completa</button>
+        <button id="abandonar-duelo" type="button">Abandonar duelo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pantalla" id="fin" hidden>
+    <div class="menu">
+      <h1 id="fin-titulo">Victoria</h1>
+      <p class="lema" id="fin-detalle"></p>
+      <div id="fin-resumen" class="arena-resumen" hidden></div>
+      <details id="fin-estadisticas" hidden><summary>Estadísticas del duelo</summary><p id="fin-dano"></p><ol id="fin-rondas"></ol></details>
+      <details id="fin-repeticion" hidden>
+        <summary>Último intercambio</summary>
+        <canvas id="repeticion-plano" width="540" height="288" aria-label="Posiciones de ambos jugadores en la última ronda"></canvas>
+        <div class="acciones"><button id="reproducir-repeticion" type="button">Reproducir</button><button id="guardar-repeticion" type="button" hidden>Guardar clip</button></div>
+        <p id="estado-repeticion" role="status" hidden></p>
+      </details>
+      <p id="fin-cuenta" class="fin-cuenta" hidden></p>
+      <p id="fin-academia" class="fin-cuenta" hidden></p>
+      <p id="estado-revancha" role="status" hidden></p>
+      <div class="acciones">
+        <button class="primario" id="revancha">Pedir revancha</button>
+        <button class="primario" id="seguir-academia" type="button" hidden>Continuar entrenamiento</button>
+        <button id="salir">Volver al menú</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pantalla" id="confirmar-apuesta" hidden>
+    <div class="menu menu-sala">
+      <h2>Confirmar apuesta</h2>
+      <table class="desglose">
+        <tr><td>Tu aporte</td><td id="ca-aporte"></td></tr>
+        <tr><td>Aporte del rival</td><td id="ca-rival"></td></tr>
+        <tr><td>Pozo total</td><td id="ca-pozo"></td></tr>
+        <tr><td>Comisión de la plataforma (8 %)</td><td id="ca-comision"></td></tr>
+        <tr><th>Pago bruto al ganador</th><th id="ca-pago"></th></tr>
+      </table>
+      <p class="ayuda" id="ca-regla"></p>
+      <p class="ayuda">Se confirma una sola vez por duelo completo. Los dos aportes quedan reservados antes de empezar. Si el duelo se anula o termina sin ganador, cada aporte vuelve a su origen sin comisión. CLP de prueba: no es dinero real.</p>
+      <div class="acciones">
+        <button class="primario" type="button" id="ca-aceptar">Confirmar y reservar</button>
+        <button type="button" id="ca-rechazar">No apostar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pantalla" id="pantalla-cuenta" hidden>
+    <div class="menu menu-cuenta">
+      <h2>Cuenta</h2>
+      <div id="cuenta-fuera">
+        <div class="fila" role="tablist">
+          <button class="tarjeta activo" data-form="ingresar" type="button"><b>Ingresar</b></button>
+          <button class="tarjeta" data-form="registro" type="button"><b>Crear cuenta</b></button>
+          <button class="tarjeta" data-form="recuperar" type="button"><b>Recuperar acceso</b></button>
+        </div>
+        <form id="form-ingresar" class="form-cuenta">
+          <label>Correo o alias <input name="usuario" autocomplete="username" required /></label>
+          <label>Clave <input name="clave" type="password" autocomplete="current-password" required /></label>
+          <button class="primario" type="submit">Ingresar</button>
+        </form>
+        <form id="form-registro" class="form-cuenta" hidden>
+          <label>Alias público (3 a 16) <input name="alias" maxlength="16" autocomplete="nickname" required /></label>
+          <label>Correo (privado) <input name="correo" type="email" autocomplete="email" required /></label>
+          <label>Clave (mínimo 8) <input name="clave" type="password" minlength="8" autocomplete="new-password" required /></label>
+          <p class="ayuda">Una sola cuenta por persona. Tu perfil público muestra solo el alias y los datos competitivos.</p>
+          <button class="primario" type="submit">Crear cuenta</button>
+        </form>
+        <form id="form-recuperar" class="form-cuenta" hidden>
+          <label>Correo <input name="correo" type="email" autocomplete="email" required /></label>
+          <button type="button" id="pedir-codigo">Enviar código</button>
+          <label>Código de 6 dígitos <input name="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>
+          <label>Nueva clave <input name="clave" type="password" minlength="8" autocomplete="new-password" /></label>
+          <button class="primario" type="submit">Cambiar clave</button>
+        </form>
+      </div>
+      <div id="cuenta-dentro" hidden>
+        <section class="perfil" id="perfil"></section>
+        <h3>Billetera (CLP de prueba)</h3>
+        <div class="saldos">
+          <div><small>Recargas</small><b id="saldo-recargas">$0</b></div>
+          <div><small>Ganancias</small><b id="saldo-ganancias">$0</b></div>
+          <div><small>Reservado en duelos</small><b id="saldo-reservado">$0</b></div>
+        </div>
+        <div class="acciones">
+          <button type="button" data-recarga="5000">Recarga de prueba $5.000</button>
+          <button type="button" data-recarga="20000">Recarga de prueba $20.000</button>
+          <button type="button" id="retiro-prueba">Retiro simulado de ganancias</button>
+        </div>
+        <details>
+          <summary>Reglas de la billetera</summary>
+          <ul class="ayuda" id="reglas-billetera"></ul>
+        </details>
+        <h3>Movimientos</h3>
+        <ol class="tabla historial" id="historial-billetera"></ol>
+        <h3>Duelos</h3>
+        <ol class="tabla historial" id="historial-duelos"></ol>
+        <details>
+          <summary>Verificar edad e identidad (necesario antes de dinero real)</summary>
+          <form id="form-verificar" class="form-cuenta">
+            <label>RUT o documento <input name="documento" autocomplete="off" required /></label>
+            <label>Fecha de nacimiento <input name="nacimiento" type="date" required /></label>
+            <p class="ayuda">Proveedor simulado en esta entrega. Solo se guarda una huella del documento para que la misma persona no verifique dos cuentas.</p>
+            <button type="submit">Verificar</button>
+          </form>
+        </details>
+        <div class="acciones"><button type="button" id="cerrar-sesion">Cerrar sesión</button></div>
+      </div>
+      <p id="aviso-cuenta" role="status" class="aviso-sala"></p>
+      <div class="acciones"><button type="button" id="volver-cuenta">Volver</button></div>
+    </div>
+  </div>
+
+  <div class="giro-celular">Gira tu celular a horizontal para jugar.</div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

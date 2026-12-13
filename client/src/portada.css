@@ -1,0 +1,125 @@
+/* Inicio y carga. La partida conserva sus propios colores y controles. */
+#menu, #intro-2030, #carga-duelo {
+  --fondo-domo: #11130f;
+  --marfil-domo: #f7f1e5;
+  --ambar-domo: #efb548;
+  --linea-domo: #f4e7cf42;
+  --borde-pagina: clamp(22px, 6vw, 100px);
+  color: var(--marfil-domo);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--fondo-domo);
+}
+#menu { display: grid; grid-template-rows: auto 1fr; align-items: stretch; justify-content: stretch; padding: 0; isolation: isolate; }
+#menu[hidden], #intro-2030[hidden], #carga-duelo[hidden], #menu [hidden], #carga-duelo [hidden] { display: none; }
+.menu-imagen, .intro-fondo { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.menu-imagen {
+  background: linear-gradient(90deg, #10120ffd 1%, #10120fe8 24%, #10120f69 55%, #10120f10 82%),
+    linear-gradient(0deg, #10120ff0, transparent 26%, transparent 72%, #10120fb3),
+    url('/portada/domo-2030.webp') 65% center / cover, url('/portada/patio-sur.webp') center / cover;
+}
+.cabecera-domo {
+  margin-inline: var(--borde-pagina); min-height: clamp(59px, 10vh, 102px); z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  border-bottom: 1px solid var(--linea-domo);
+}
+.cabecera-domo nav { display: flex; gap: 8px; }
+#menu .cabecera-domo button { background: #12151080; color: #f4ead7; border: 1px solid transparent; padding: 9px 12px; }
+#menu .cabecera-domo button:hover, #menu .cabecera-domo button:focus-visible { background: #29291d; border-color: var(--linea-domo); }
+#menu .cabecera-domo .marca-domo { display: flex; gap: 10px; align-items: center; padding-left: 0; font-size: 18px; font-weight: 800; letter-spacing: .14em; background: transparent; }
+.marca-domo span { width: 13px; height: 17px; display: inline-block; border: 2px solid var(--ambar-domo); transform: skew(-20deg); }
+.portada-domo {
+  display: grid; grid-template-rows: 1fr auto; padding: 0 var(--borde-pagina) clamp(19px, 4.7vh, 53px);
+  align-items: center;
+}
+.portada-texto { width: min(570px, 100%); padding-block: clamp(20px, 7vh, 86px); }
+.etiqueta-domo { margin: 0; color: #eec77d; text-transform: uppercase; font-size: 12px; letter-spacing: .2em; font-weight: 700; }
+.etiqueta-domo span { border-left: 1px solid #eec77d75; margin-left: 9px; padding-left: 9px; }
+.portada-domo h1, .intro-titulo b {
+  margin: 10px 0 0 -0.045em; font-family: Bahnschrift, 'Arial Black', 'Segoe UI', sans-serif;
+  font-weight: 900; font-size: clamp(80px, 14vw, 198px); line-height: .83; letter-spacing: -.09em;
+  color: var(--marfil-domo); text-shadow: 0 6px 55px #0b0c08aa;
+}
+.portada-descripcion { font-size: clamp(15px, 2vw, 22px); color: #e4ddce; margin: clamp(17px, 3.2vh, 36px) 0 0; }
+.acciones-portada { display: flex; flex-wrap: wrap; gap: 10px; margin-top: clamp(19px, 4vh, 42px); }
+#menu .acciones-portada button, #menu .panel-domo button.primario, #carga-duelo button.primario {
+  background: #1a1d16e8; border: 1px solid #f4e7cf5c; color: #f7f1e5; min-height: 49px;
+  padding: 0 16px; font-size: 12px; font-weight: 750; letter-spacing: .07em;
+}
+#menu .acciones-portada .primario, #menu .panel-domo button.primario, #carga-duelo button.primario { background: var(--ambar-domo); border-color: var(--ambar-domo); color: #21190b; }
+#menu .acciones-portada button:hover, #menu .panel-domo button.primario:hover { filter: brightness(1.18); }
+.acciones-portada span { margin-left: 9px; font-size: 15px; }
+.portada-mapa { margin-left: auto; display: grid; min-width: 175px; border-left: 2px solid var(--ambar-domo); padding: 3px 0 3px 14px; text-shadow: 0 2px 9px #000; }
+.portada-mapa span { font-size: 12px; color: #e6d6bb; }
+.portada-mapa strong { font-size: 23px; letter-spacing: -.04em; }
+#menu.panel-abierto .menu-imagen { filter: brightness(.58); }
+.panel-domo.menu {
+  align-self: start; width: min(910px, 94vw); margin: clamp(14px, 3vh, 33px) auto 22px; padding: clamp(15px, 3vw, 32px);
+  background: #151914f5; border-color: var(--linea-domo); box-shadow: 0 24px 64px #0008;
+}
+.panel-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 15px; }
+.panel-cabecera h2 { font-size: clamp(25px, 5vw, 43px); margin: 3px 0 0; letter-spacing: -.045em; line-height: 1; }
+.panel-domo .tarjeta { flex: 1 1 124px; background: #20231b; border-color: #f1e2c742; }
+.panel-domo .tarjeta.activo { border-color: var(--ambar-domo); background-color: #40321c; }
+.panel-domo .modos-domo .tarjeta { padding: 6px 10px; }
+.panel-domo .modos-domo b { font-size: 13px; }
+.panel-domo .campos-sala { margin-top: 14px; }
+.panel-domo details { margin-top: 13px; color: #d3c4a9; }
+.panel-domo summary { cursor: pointer; font-size: 13px; }
+.panel-domo #ajustes-practica .fila { margin-top: 8px; }
+.academia-domo { margin-top: 16px; background: #20241b; border: 1px solid var(--linea-domo); padding: 13px 16px; }
+.academia-domo h3 { margin-top: 0; }
+.academia-domo p { margin: 7px 0; font-size: 14px; color: #d9d0bd; }
+.academia-domo .acciones { margin-top: 12px; }
+.panel-domo #mapas .tarjeta { min-height: 77px; background-position: center; background-size: cover; text-shadow: 0 1px 5px #000; }
+#enlace-sala { width: 100%; margin-top: 10px; padding: 7px; background: #141812; color: #fff; user-select: text; -webkit-user-select: text; }
+
+#intro-2030 { z-index: 40; overflow: hidden; isolation: isolate; background: #0d100d; align-items: center; padding: 0; }
+.intro-fondo {
+  background: radial-gradient(ellipse at center, #090d09d4 5%, #10130f52 70%), url('/portada/domo-2030.webp') 62% center / cover;
+  animation: intro-camara 4s both ease-out;
+}
+.intro-fondo::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(0deg, #0b100de0, transparent 70%), url('/portada/patio-sur.webp') center / cover;
+  animation: intro-arena 4s both ease-out;
+}
+.intro-titulo { text-align: center; animation: intro-titulo 4s both ease-out; }
+.intro-titulo p { text-transform: uppercase; font-size: 12px; letter-spacing: .35em; color: var(--ambar-domo); margin: 0 0 13px; }
+.intro-titulo b { margin-left: -.075em; font-size: clamp(89px, 22vw, 240px); }
+#omitir-intro { position: absolute; bottom: clamp(18px, 5vh, 46px); right: var(--borde-pagina); background: #121611c9; border-color: var(--linea-domo); }
+#omitir-intro kbd { opacity: .7; margin-left: 5px; }
+@keyframes intro-camara { from { transform: scale(1.14); opacity: .38; } 35% { opacity: 1; } to { transform: scale(1.025); opacity: .9; } }
+@keyframes intro-arena { from { opacity: 1; } 18% { opacity: .95; } 44%, 100% { opacity: 0; } }
+@keyframes intro-titulo { 0%, 10% { opacity: 0; transform: translateY(15px); } 35%, 87% { opacity: 1; transform: translateY(0); } 100% { opacity: .65; } }
+
+#carga-duelo {
+  z-index: 25; align-items: end; justify-content: start; padding: 22px var(--borde-pagina) clamp(22px, 9vh, 95px);
+  background-image: linear-gradient(0deg, #10130ffe 0%, #10130f9e 47%, #10130f28 88%),
+    linear-gradient(90deg, #10130fc4, #10130f03), var(--imagen-carga, url('/portada/patio-sur.webp'));
+  background-position: center; background-size: cover;
+}
+.carga-contenido { width: min(540px, 100%); }
+.carga-contenido h2 { margin: 5px 0; font-size: clamp(44px, 9vw, 102px); line-height: .95; letter-spacing: -.068em; }
+#carga-detalle { color: #f3e9d6; margin: 9px 0 20px; }
+#carga-estado { margin: 8px 0; font-size: 13px; color: #f4deb6; }
+#carga-progreso { display: block; width: 100%; height: 6px; accent-color: var(--ambar-domo); }
+.carga-contenido .acciones { margin-top: 12px; }
+body:not(.en-partida) .giro-celular { display: none; }
+
+@media (max-width: 650px) {
+  .menu-imagen { background-position: 68% center; }
+  .portada-texto { align-self: end; }
+  .portada-mapa { margin-left: 0; }
+  #menu .acciones-portada button { padding: 0 12px; }
+  .panel-domo .modos-domo .tarjeta { flex-basis: 40%; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .cabecera-domo { min-height: 48px; }
+  .portada-texto { padding-block: 12px; }
+  .portada-domo h1 { font-size: clamp(70px, 22vh, 108px); }
+  .portada-descripcion { margin-top: 15px; }
+  .portada-mapa { margin-top: 6px; }
+  .portada-mapa strong { font-size: 18px; }
+  #menu .acciones-portada button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .intro-fondo, .intro-fondo::before, .intro-titulo { animation: none; } .intro-fondo::before { display: none; } }

@@ -1,0 +1,169 @@
+// Movimiento determinista del jugador. El cliente lo usa para predecir y el servidor (entrega 2) para decidir.
+import { JUGADOR } from './constantes.js';
+import { circuloVsCaja, huellaToca } from './geometria.js';
+
+const EPS = 1e-4;
+
+export function crearEstadoJugador(x, y, z, yaw = 0) {
+  return {
+    x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0,
+    enSuelo: true, agachado: false, tendido: false, frenado: 0,
+  };
+}
+
+export function alturaActual(s) {
+  return s.tendido ? JUGADOR.alturaTendido : s.agachado ? JUGADOR.alturaAgachado : JUGADOR.alturaDePie;
+}
+
+export function alturaOjos(s) {
+  return s.tendido ? JUGADOR.ojosTendido : s.agachado ? JUGADOR.ojosAgachado : JUGADOR.ojosDePie;
+}
+
+// Vectores de dirección según yaw (mirando hacia -z con yaw = 0).
+export function adelante(yaw) { return [-Math.sin(yaw), -Math.cos(yaw)]; }
+export function derecha(yaw) { return [Math.cos(yaw), -Math.sin(yaw)]; }
+
+export function puntoOjos(s) {
+  const [x, z] = adelante(s.yaw);
+  const avance = s.tendido ? .68 : 0;
+  return [s.x + x * avance, s.y + alturaOjos(s), s.z + z * avance];
+}
+
+function espacioLibre(s, cajas, altura, apoyos = [0]) {
+  const desde = s.y + JUGADOR.alturaPaso;
+  const hasta = s.y + altura;
+  const [fx, fz] = adelante(s.yaw);
+  for (const b of cajas) {
+    if (!b.colision) continue;
+    if (b.y0 >= hasta || b.y1 <= desde) continue;
+    if (apoyos.some((d) => huellaToca(b, s.x + fx * d, s.z + fz * d, JUGADOR.radio))) return false;
+  }
+  return true;
+}
+
+const APOYOS_TENDIDO = [0, .54, -.55];
+
+function resolverHorizontal(s, cajas) {
+  const alt = alturaActual(s);
+  const escalon = s.tendido ? .20 : JUGADOR.alturaPaso;
+  const [fx, fz] = s.tendido ? adelante(s.yaw) : [0, 0];
+  const apoyos = s.tendido ? APOYOS_TENDIDO : [0];
+  for (let it = 0; it < 3; it++) {
+    let movido = false;
+    for (const b of cajas) {
+      if (!b.colision) continue;
+      if (b.y1 <= s.y + escalon + EPS) continue; // se puede subir o pasar por encima
+      if (b.y0 >= s.y + alt) continue;
+      for (const d of apoyos) {
+        const p = circuloVsCaja(b, s.x + fx * d, s.z + fz * d, JUGADOR.radio);
+        if (!p) continue;
+        s.x += p.x; s.z += p.z;
+        const vn = s.vx * p.nx + s.vz * p.nz;
+        if (vn < 0) { s.vx -= vn * p.nx; s.vz -= vn * p.nz; }
+        movido = true;
+      }
+    }
+    if (!movido) break;
+  }
+}
+
+function alturaSuelo(s, cajas, yRef, margenSubida) {
+  let suelo = 0;
+  for (const b of cajas) {
+    if (!b.colision) continue;
+    if (b.y1 > yRef + margenSubida + EPS) continue;
+    if (b.y1 <= suelo) continue;
+    if (huellaToca(b, s.x, s.z, JUGADOR.radio * 0.6)) suelo = b.y1;
+  }
+  return suelo;
+}
+
+// ent: { adelante, derecha (-1..1), saltar, agachar, caminar, arrastrarse }
+export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
+  const cajas = mundo.cajas;
+  const estabaEnSuelo = s.enSuelo;
+
+  if (!s.tendido && ent.arrastrarse && s.enSuelo && espacioLibre(s, cajas, JUGADOR.alturaTendido, APOYOS_TENDIDO)) s.tendido = true;
+  if (s.tendido && !ent.arrastrarse) {
+    if (espacioLibre(s, cajas, JUGADOR.alturaAgachado)) { s.tendido = false; s.agachado = true; }
+  }
+  if (ent.agachar) s.agachado = true;
+  else if (!s.tendido && s.agachado && espacioLibre(s, cajas, JUGADOR.alturaDePie)) s.agachado = false;
+
+  const postura = s.agachado ? JUGADOR.velocidadAgachado : ent.caminar ? JUGADOR.velocidadCaminar : JUGADOR.velocidadCorrer;
+  s.frenado = Math.max(0, (s.frenado || 0) - JUGADOR.recuperaFrenado * dt);
+  const vel = (s.tendido ? JUGADOR.velocidadTendido : postura * factorVelocidad) * (1 - s.frenado);
+  let mf = ent.adelante || 0, md = ent.derecha || 0;
+  const len = Math.hypot(mf, md);
+  if (len > 1) { mf /= len; md /= len; }
+  const [fx, fz] = adelante(s.yaw);
+  const [rx, rz] = derecha(s.yaw);
+  const dx = (fx * mf + rx * md) * vel;
+  const dz = (fz * mf + rz * md) * vel;
+
+  if (s.enSuelo) {
+    // Fricción: pierde una fracción de la velocidad (constante bajo la velocidad de parada).
+    const rapidez = Math.hypot(s.vx, s.vz);
+    if (rapidez > 0) {
+      const control = Math.max(rapidez, Math.min(JUGADOR.velocidadParada, vel));
+      const k = Math.max(0, rapidez - control * JUGADOR.friccion * dt) / rapidez;
+      s.vx *= k; s.vz *= k;
+    }
+    // Aceleración hacia la dirección deseada, sin pasar la velocidad deseada en esa dirección.
+    const deseada = Math.hypot(dx, dz);
+    if (deseada > 0) {
+      const wx = dx / deseada, wz = dz / deseada;
+      const falta = deseada - (s.vx * wx + s.vz * wz);
+      if (falta > 0) {
+        const suma = Math.min(falta, JUGADOR.acelerar * Math.max(deseada, JUGADOR.velocidadParada) * dt);
+        s.vx += wx * suma; s.vz += wz * suma;
+      }
+    }
+  } else {
+    const acc = JUGADOR.aceleracionAire * dt;
+    let ex = dx - s.vx, ez = dz - s.vz;
+    const el = Math.hypot(ex, ez);
+    if (el > acc) { ex *= acc / el; ez *= acc / el; }
+    s.vx += ex; s.vz += ez;
+  }
+
+  if (ent.saltar && s.enSuelo && !s.agachado && !s.tendido) {
+    s.vy = Math.sqrt(2 * JUGADOR.gravedad * JUGADOR.alturaSalto);
+    s.enSuelo = false;
+  }
+
+  // Desplazamiento horizontal en subpasos cortos para no atravesar cajas delgadas.
+  const dist = Math.hypot(s.vx, s.vz) * dt;
+  const n = Math.max(1, Math.ceil(dist / 0.1));
+  for (let i = 0; i < n; i++) {
+    s.x += (s.vx * dt) / n;
+    s.z += (s.vz * dt) / n;
+    resolverHorizontal(s, cajas);
+  }
+
+  // Vertical.
+  const yPrev = s.y;
+  s.vy -= JUGADOR.gravedad * dt;
+  s.y += s.vy * dt;
+  const alt = alturaActual(s);
+
+  if (s.vy > 0) {
+    for (const b of cajas) {
+      if (!b.colision) continue;
+      if (b.y0 < yPrev + alt - EPS || b.y0 >= s.y + alt) continue;
+      if (huellaToca(b, s.x, s.z, JUGADOR.radio * 0.9)) { s.y = b.y0 - alt; s.vy = 0; }
+    }
+  }
+
+  // En el suelo o cayendo se permite subir un borde bajo (escalones, bordillos); subiendo en un salto, no.
+  const escalon = s.tendido ? .2 : JUGADOR.alturaPaso;
+  const suelo = alturaSuelo(s, cajas, yPrev, estabaEnSuelo || s.vy <= 0 ? escalon : 0.02);
+  if (s.y <= suelo) {
+    s.y = suelo; s.vy = 0; s.enSuelo = true;
+  } else if (estabaEnSuelo && s.vy <= 0 && yPrev - suelo <= escalon + EPS) {
+    s.y = suelo; s.vy = 0; s.enSuelo = true; // bajar escalones sin "despegar"
+  } else {
+    s.enSuelo = false;
+  }
+  return s;
+}

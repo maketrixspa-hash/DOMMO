@@ -1,0 +1,25 @@
+{
+  "name": "dommo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DOMMO (nombre provisional) - shooter táctico 1 contra 1. Entrega 2: duelo privado en línea con servidor autoritativo.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "servidor": "node server/servidor.js",
+    "jugar": "vite build && node server/servidor.js",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "analizar": "node tools/analizar-mapas.js",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

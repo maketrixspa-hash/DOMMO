@@ -1,0 +1,57 @@
+// Dinero del duelo y compra del chaleco antibalas. Es plata del juego (pesos ficticios por duelo), no la billetera
+// de la entrega 3. Lo usan el servidor (duelo autoritativo) y la práctica, así las reglas son las mismas.
+
+// Chaleco: protege solo el torso. Sin chaleco el fusil M4 mata con 1 bala a la cabeza o 3 al cuerpo;
+// con chaleco el torso necesita 4. La cabeza sigue siendo mortal de un tiro.
+export const CHALECO = { precio: 20, factorTorso: 0.75 };
+
+export const ECONOMIA = {
+  inicial: 20, // alcanza para el chaleco de la primera ronda
+  ganarRonda: 15,
+  perderRonda: 10, // también el empate
+  maximo: 60,
+  tiempoCompra: 10, // segundos de ronda (después de la cuenta regresiva) en que todavía se puede comprar
+};
+
+export const ARTICULOS = { chaleco: CHALECO };
+
+export function danoConChaleco(dano, zona, chaleco) {
+  return chaleco && zona === 'torso' ? Math.round(dano * CHALECO.factorTorso) : dano;
+}
+
+// fase: 'previa' (cuenta regresiva) o 'jugando'; transcurrido: segundos de ronda ya jugados.
+export function enTiempoDeCompra(fase, transcurrido) {
+  return fase === 'previa' || (fase === 'jugando' && transcurrido <= ECONOMIA.tiempoCompra);
+}
+
+// Devuelve el motivo del rechazo o null si se puede comprar. cuenta: { dinero, chaleco, vivo }
+export function motivoRechazo(cuenta, articulo, fase, transcurrido) {
+  if (!ARTICULOS[articulo]) return 'articulo';
+  if (!enTiempoDeCompra(fase, transcurrido)) return 'tiempo';
+  if (cuenta.vivo === false) return 'muerto';
+  if (articulo === 'chaleco' && cuenta.chaleco) return 'ya_tiene';
+  if (cuenta.dinero < ARTICULOS[articulo].precio) return 'dinero';
+  return null;
+}
+
+export function comprar(cuenta, articulo, fase, transcurrido) {
+  const motivo = motivoRechazo(cuenta, articulo, fase, transcurrido);
+  if (motivo) return motivo;
+  cuenta.dinero -= ARTICULOS[articulo].precio;
+  if (articulo === 'chaleco') cuenta.chaleco = true;
+  return null;
+}
+
+// Pago al cerrar la ronda. Quien muere pierde el chaleco; quien sigue vivo lo conserva para la siguiente.
+export function pagarRonda(cuenta, { gano, murio }) {
+  cuenta.dinero = Math.min(ECONOMIA.maximo, cuenta.dinero + (gano ? ECONOMIA.ganarRonda : ECONOMIA.perderRonda));
+  if (murio) cuenta.chaleco = false;
+}
+
+export const TEXTO_RECHAZO = {
+  tiempo: 'Ya pasó el tiempo de compra',
+  dinero: 'No te alcanza',
+  ya_tiene: 'Ya tienes chaleco',
+  muerto: 'No puedes comprar ahora',
+  articulo: 'Artículo desconocido',
+};

@@ -1,0 +1,347 @@
+// Construye la escena 3D a partir de los datos compartidos del mapa.
+// Modo "estilo": modelos detallados (props.js) con materiales físicos, luz de tarde y sombras de contacto.
+// Modo "bloqueo": colores por categoría + cuadrícula de 1 m, para medir.
+// Cada modelo se arma dentro de su caja de colisión; luego todo se fusiona por material (pocas llamadas de dibujo).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cajaUV } from './geo.js';
+import { texturaBloqueo } from './texturas.js';
+import { texturaSombraRect, material } from './materiales.js';
+import { crearLuzTarde } from './iluminacion.js';
+import { ambienteArena, decoracionArena, modeloArena } from './arenas.js';
+import { BODEGA_ABIERTA } from '../../../shared/mapas/patioFerroviario.js';
+import {
+  materialesMapa, pilaCajas, bloqueHormigon, contenedor, barreraJersey, vagon, bodega, losaBahia, galpon, techoAnden,
+  pilar, baranda, torre, muroPerimetral, anden, peldano, via, entrepiso, peldanoBodega, turbina, naveNevada } from './props.js';
+
+const BLOQUEO = {
+  estructura: 0x8a8378, muro: 0x6d675e, anden: 0x7f97b2, escalera: 0xa9bfd6, techo: 0x77746e, vagon: 0xa0473a,
+  cobertura_alta: 0xd9822b, cobertura_baja: 0xf2c94c, barrera: 0xbab4a4, torre: 0x3d3a35, pilar: 0x3d3a35,
+  baranda: 0xe0b000, riel: 0x5a5550, turbina: 0x5d7f99, muro_bodega: 0x8a8378, entrepiso: 0x9a9286,
+};
+
+const cacheBloqueo = new Map();
+const placas = new Map();
+
+function referencias(mapa) {
+  const grupo = new THREE.Group();
+  const nieve = mapa.ambiente === 'nieve';
+  const lugares = mapa.carteles ?? (nieve ? [
+    ['TURBINAS', 0, 3.8, 18.34, 0, '#7099c4'], ['TURBINAS', 0, 3.8, -18.34, Math.PI, '#7099c4'],
+    ['PASARELA OESTE', -19.4, 3.4, 12, 0, '#b59e67'], ['PASARELA ESTE', 19.4, 3.4, -12, Math.PI, '#b59e67'],
+  ] : [
+    ['BODEGA SUR', 0, 3.4, 36.48, Math.PI, '#bfa35f'], ['BODEGA NORTE', 0, 3.4, -36.48, 0, '#bfa35f'],
+    ['ANDÉN OESTE', -17.4, 3.1, 12.8, 0, '#91abb3'], ['ANDÉN ESTE', 17.4, 3.1, -12.8, Math.PI, '#91abb3'],
+    ['VAGÓN', -1.71, 2.65, 3, -Math.PI / 2, '#d2a17d'], ['VAGÓN', 1.71, 2.65, -3, Math.PI / 2, '#d2a17d'],
+  ]);
+  for (const [texto, x, y, z, giro, banda = '#bf9d64'] of lugares) {
+    if (!placas.has(texto)) {
+      const lienzo = document.createElement('canvas');
+      lienzo.width = 256; lienzo.height = 52;
+      const ctx = lienzo.getContext('2d');
+      ctx.fillStyle = '#302b27'; ctx.fillRect(0, 0, 256, 52);
+      ctx.fillStyle = banda; ctx.fillRect(0, 0, 14, 52);
+      ctx.font = 'bold 23px sans-serif'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#faf0d7'; ctx.fillText(texto, 27, 27, 211);
+      const textura = new THREE.CanvasTexture(lienzo); textura.colorSpace = THREE.SRGBColorSpace;
+      placas.set(texto, new THREE.MeshBasicMaterial({ map: textura, side: THREE.DoubleSide }));
+    }
+    const cartel = new THREE.Mesh(new THREE.PlaneGeometry(2.15, .44), placas.get(texto));
+    cartel.position.set(x, y, z); cartel.rotation.y = giro; grupo.add(cartel);
+  }
+  return grupo;
+}
+function matBloqueo(color) {
+  if (!cacheBloqueo.has(color)) cacheBloqueo.set(color, new THREE.MeshLambertMaterial({ map: texturaBloqueo(color) }));
+  return cacheBloqueo.get(color);
+}
+
+const hashId = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+
+// Puertas y ventanas de cada bloque de bodega, en el marco de la Bodega Sur (la Norte es la misma girada 180°).
+// Las bodegas laterales están abiertas (portón, puerta y ventanas del frente): medidas en BODEGA_ABIERTA (mapa).
+function carasBodega(cxSur, w) {
+  if (w < 8) return { '-z': { porton: [{ x: 0, an: 4.2, al: 3.6 }] } }; // fondo de la bahía
+  const oeste = cxSur < 0, B = BODEGA_ABIERTA;
+  return {
+    interior: true,
+    '-z': { porton: [{ x: oeste ? -B.porton.desplazamiento : B.porton.desplazamiento, an: B.porton.ancho, al: B.porton.alto }], ventanas: 3, abierta: true },
+    [oeste ? '+x' : '-x']: { porton: [{ x: oeste ? -B.puerta.z : B.puerta.z, an: B.puerta.ancho, al: B.puerta.alto, tipo: 'puerta' }], ventanas: 2, luces: true, abierta: true },
+    [oeste ? '-x' : '+x']: { ventanas: 2, luces: true },
+  };
+}
+
+// Modelo visible de una caja del mapa (o null si otra pieza ya lo dibuja).
+function modeloDe(b, mapa) {
+  const w = b.hw * 2, d = b.hd * 2, h = b.y1 - b.y0;
+  let extraRot = 0, g = modeloArena(b, mapa);
+  const sur = b.cz >= 0, oeste = b.cx < 0;
+  if (!g) switch (b.visual ?? b.tipo) {
+    case 'ninguno': case 'riel': return null;
+    case 'caja': case 'cajas': g = pilaCajas(w, h, d, hashId(b.id)); break;
+    case 'bloque': g = bloqueHormigon(w, h, d); break;
+    case 'contenedor': g = contenedor(w, h, d, hashId(b.id) % 2 ? 'aceroAzul' : 'aceroVerde'); break;
+    case 'barrera': g = barreraJersey(Math.max(w, d), 1.1); if (d > w) extraRot = Math.PI / 2; break;
+    case 'torre': g = torre(9.3); break;
+    case 'galpon': g = galpon(w, h, d); if (!oeste) extraRot = Math.PI; break;
+    case 'techo_anden': g = techoAnden(w, h, d, [-9, -3, 3, 9], (oeste ? -14.6 - b.cx : b.cx - 14.6)); if (!oeste) extraRot = Math.PI; break;
+    case 'estructura':
+      if (String(b.nombre).startsWith('Bodega')) { g = bodega(w, h, d, carasBodega(sur ? b.cx : -b.cx, w)); if (!sur) extraRot = Math.PI; }
+      break;
+    case 'techo':
+      if (String(b.nombre).startsWith('Bodega')) { g = losaBahia(w, h, d); if (!sur) extraRot = Math.PI; }
+      break;
+    case 'anden': g = anden(w, h, d, oeste ? 1 : -1); break;
+    case 'escalera': g = peldano(w, h, d); break;
+    case 'entrepiso': g = entrepiso(w, h, d); if (!sur) extraRot = Math.PI; break;
+    case 'peldano_bodega': g = peldanoBodega(w, h, d); break;
+    case 'vagon': g = vagon(w, h, d); break;
+    case 'turbina': g = turbina(w, h, d); break;
+    case 'nave_nevada': g = naveNevada(w, h, d); break;
+    case 'pilar': g = pilar(h); break;
+    case 'baranda': g = baranda(Math.max(w, d), h); if (w > d) extraRot = Math.PI / 2; break;
+    case 'muro': g = muroPerimetral(w, h, d); break;
+    default: break;
+  }
+  if (!g) {
+    // Respaldo genérico (mapas en concepto): caja con hormigón.
+    g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materialesMapa().hormigon);
+    m.position.y = h / 2;
+    g.add(m);
+  }
+  g.position.set(b.cx, b.y0, b.cz);
+  g.rotation.y = b.rot + extraRot;
+  g.userData.base = b.y0;
+  return g;
+}
+
+// UV a escala de mundo por proyección según la normal de cada triángulo.
+function proyectarUV(g, metros) {
+  const p = g.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    n.subVectors(c, b).cross(a.clone().sub(b));
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    for (let k = 0; k < 3; k++) {
+      const v = [a, b, c][k];
+      let u, w;
+      if (ay >= ax && ay >= az) { u = v.x; w = v.z; } else if (ax >= az) { u = v.z; w = v.y; } else { u = v.x; w = v.y; }
+      uv[(i + k) * 2] = u / metros; uv[(i + k) * 2 + 1] = w / metros;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+// Fusiona todas las mallas por material. Calcula "altura" (metros sobre el apoyo de cada objeto) para la suciedad.
+function hornear(raiz, { sombras, tipo }) {
+  raiz.updateMatrixWorld(true);
+  const porMat = new Map();
+  raiz.traverse((o) => {
+    if (!o.isMesh) return;
+    let base = 0;
+    for (let a = o; a; a = a.parent) if (a.userData.base !== undefined) { base = a.userData.base; break; }
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrixWorld);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (o.material.userData.uvMundo) proyectarUV(g, o.material.userData.uvMundo);
+    else if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const p = g.attributes.position, alt = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) alt[i] = p.getY(i) - base;
+    g.setAttribute('altura', new THREE.BufferAttribute(alt, 1));
+    const atributos = ['position', 'normal', 'uv', 'altura'];
+    if (o.material.vertexColors) atributos.push('color');
+    for (const k of Object.keys(g.attributes)) if (!atributos.includes(k)) g.deleteAttribute(k);
+    g.clearGroups();
+    if (!porMat.has(o.material)) porMat.set(o.material, []);
+    porMat.get(o.material).push(g);
+  });
+  const salida = [];
+  for (const [mat, geos] of porMat) {
+    const malla = new THREE.Mesh(mergeGeometries(geos, false), mat);
+    const esSombra = mat === materialesMapa().sombra;
+    malla.castShadow = sombras && !esSombra && mat !== materialesMapa().lampara;
+    malla.receiveShadow = sombras && !esSombra;
+    malla.userData.tipo = tipo;
+    if (esSombra) malla.renderOrder = 1;
+    salida.push(malla);
+    for (const g of geos) g.dispose();
+  }
+  return salida;
+}
+
+export function construirEscenario(mapa, { sombras = true, ligero = false } = {}) {
+  const M = materialesMapa();
+  M.sombra.map = texturaSombraRect();
+  for (const k of ['chapa', 'chapaVerde']) { M[k].side = THREE.DoubleSide; M[k].shadowSide = THREE.DoubleSide; }
+  const grupo = new THREE.Group();
+  const nieve = mapa.ambiente === 'nieve';
+  const ambiente = ambienteArena(mapa, ligero);
+
+  // ---------------------------------------------------------------- estilo
+  const crudo = new THREE.Group(), crudoTechos = new THREE.Group();
+  for (const b of mapa.cajas) {
+    const g = modeloDe(b, mapa);
+    if (g) (b.tipo === 'techo' ? crudoTechos : crudo).add(g);
+  }
+  // Vía central con balasto, durmientes y rieles con perfil.
+  if (mapa.id === 'patio_ferroviario') crudo.add(via(70));
+  if (ambiente) crudo.add(decoracionArena(mapa, ligero));
+  else if (!ligero) crudo.add(construirDecoracion(mapa));
+  const estilo = hornear(crudo, { sombras, tipo: 'estilo' });
+  const techos = hornear(crudoTechos, { sombras, tipo: 'techo' });
+  for (const m of [...estilo, ...techos]) grupo.add(m);
+
+  // Suelo del patio y terreno exterior (tierra compactada con su rugosidad).
+  const sueloForma = new THREE.Shape(mapa.suelo.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const sueloGeo = new THREE.ShapeGeometry(sueloForma);
+  sueloGeo.rotateX(-Math.PI / 2);
+  const uv = sueloGeo.attributes.uv, pos = sueloGeo.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 3.2, pos.getZ(i) / 3.2);
+  const pisoEstilo = ambiente?.piso ?? (nieve ? M.nieve : M.tierra);
+  const pisoExterior = ambiente?.exterior ?? pisoEstilo;
+  const suelo = new THREE.Mesh(sueloGeo, pisoEstilo);
+  suelo.receiveShadow = sombras;
+  suelo.userData.tipo = 'suelo';
+  grupo.add(suelo);
+
+  const exterior = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), pisoExterior);
+  exterior.rotation.x = -Math.PI / 2;
+  exterior.position.y = -0.02;
+  const uvE = exterior.geometry.attributes.uv;
+  for (let i = 0; i < uvE.count; i++) uvE.setXY(i, uvE.getX(i) * 900 / 3.2, uvE.getY(i) * 900 / 3.2);
+  exterior.receiveShadow = sombras;
+  grupo.add(exterior);
+
+  // ---------------------------------------------------------------- bloqueo
+  const bloqueo = [];
+  for (const b of mapa.cajas) {
+    if (b.abierta) continue; // las bodegas abiertas se ven por sus muros
+    const w = b.hw * 2, d = b.hd * 2, h = b.y1 - b.y0;
+    const m = new THREE.Mesh(cajaUV(w, h, d, 1), matBloqueo(BLOQUEO[b.tipo] ?? 0x888888));
+    m.position.set(b.cx, b.y0 + h / 2, b.cz);
+    m.rotation.y = b.rot;
+    m.userData.tipo = b.tipo === 'techo' ? 'techo' : 'bloqueo';
+    m.visible = false;
+    bloqueo.push(m);
+    grupo.add(m);
+  }
+
+  // ---------------------------------------------------------------- luz
+  const luz = crearLuzTarde({ sombras, nieve, ligero, ambiente });
+  grupo.add(luz.grupo);
+  if (mapa.id === 'patio_ferroviario' && !ligero) {
+    for (const lado of [-1, 1]) {
+      const anden = new THREE.PointLight(0xffc17b, 25, 8);
+      anden.position.set(lado * 17, 3.78, 0);
+      const entrada = new THREE.PointLight(0xffc17b, 32, 8);
+      entrada.position.set(0, 4.05, lado * 31.5);
+      luz.grupo.add(anden, entrada);
+    }
+  }
+
+  let modo = 'estilo';
+  const senales = referencias(mapa);
+  grupo.add(senales);
+  function aplicarModo(nuevo) {
+    modo = nuevo;
+    const est = modo === 'estilo';
+    for (const m of [...estilo, ...techos]) m.visible = est;
+    for (const m of bloqueo) m.visible = !est;
+    senales.visible = est;
+    suelo.material = est ? pisoEstilo : matBloqueo(nieve ? 0xc9d2da : 0xa8977a);
+    exterior.material = est ? pisoExterior : matBloqueo(0x5e5346);
+  }
+  aplicarModo('estilo');
+
+  return {
+    grupo,
+    sol: luz.sol,
+    cambiarModo: aplicarModo,
+    get modo() { return modo; },
+    niebla: luz.niebla,
+  };
+}
+
+// Elementos fuera del área de juego: solo ambiente (sin colisión).
+function construirDecoracion(mapa) {
+  const g = new THREE.Group();
+  g.userData.base = 0;
+  if (mapa.ambiente === 'nieve') return g;
+  const M = materialesMapa();
+
+  // Vagones estacionados fuera del muro.
+  for (const [x, z] of [[-34, -12], [-34, 4], [36, 18]]) {
+    const v = vagon(3.2, 3.8, 14.5, { sombra: true });
+    v.position.set(x, 0, z);
+    g.add(v);
+    const vv = via(40);
+    vv.position.set(x, 0, z);
+    g.add(vv);
+  }
+  // Bodegas del fondo (silueta industrial).
+  for (const [x, z, w, d, h, r] of [[-30, 52, 22, 12, 8, 0], [26, 54, 18, 14, 9, 0], [30, -52, 22, 12, 8, Math.PI], [-26, -55, 18, 14, 9, Math.PI], [52, -4, 30, 14, 10, Math.PI / 2], [-54, 6, 26, 12, 9, -Math.PI / 2]]) {
+    const b = bodega(w, h, d, { '-z': { porton: [-w / 4, w / 4], ventanas: 5 }, '+z': { ventanas: 5 }, '+x': { ventanas: 3 }, '-x': { ventanas: 3 } });
+    b.position.set(x, 0, z);
+    b.rotation.y = r;
+    g.add(b);
+  }
+  // Estanque de agua elevado.
+  const est = new THREE.Group();
+  est.position.set(21, 0, -38);
+  const tanque = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 4, 24), M.aceroRojo);
+  tanque.position.y = 11;
+  const tapa = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.2, 24), M.aceroGris);
+  tapa.position.y = 13.6;
+  est.add(tanque, tapa);
+  for (const [x, z] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) {
+    const pata = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 9, 8), M.aceroGris);
+    pata.position.set(x, 4.5, z);
+    est.add(pata);
+    for (const y of [3, 6]) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.6, 6).rotateZ(Math.PI / 2), M.aceroOscuro);
+      t.position.set(0, y, z);
+      if (x < 0) est.add(t);
+    }
+  }
+  g.add(est);
+  // Postes de tendido eléctrico con cables combados.
+  const madera = M.durmiente;
+  for (const sx of [-1, 1]) {
+    const xs = sx * 29;
+    const puntas = [];
+    for (let z = -64; z <= 64; z += 16) {
+      const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 9, 8), madera);
+      poste.position.set(xs, 4.5, z);
+      const cruceta = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), madera);
+      cruceta.position.set(xs, 8.6, z);
+      g.add(poste, cruceta);
+      puntas.push(z);
+    }
+    for (const dx of [-0.8, 0, 0.8]) {
+      for (let i = 0; i < puntas.length - 1; i++) {
+        const a = new THREE.Vector3(xs + dx, 8.7, puntas[i]), b = new THREE.Vector3(xs + dx, 8.7, puntas[i + 1]);
+        const medio = a.clone().lerp(b, 0.5); medio.y -= 0.7;
+        const curva = new THREE.QuadraticBezierCurve3(a, medio, b);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(curva, 10, 0.012, 3), M.goma));
+      }
+    }
+  }
+  // Mesetas en el horizonte.
+  const roca = M.roca.clone();
+  roca.color = new THREE.Color(0xc89a7a);
+  roca.flatShading = true;
+  roca.userData.uvMundo = 14;
+  const r = (s) => { s = Math.sin(s * 127.1) * 43758.5453; return s - Math.floor(s); };
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + r(i) * 0.2;
+    const dist = 170 + r(i + 7) * 90;
+    const alto = 14 + r(i + 3) * 30;
+    const meseta = new THREE.Mesh(new THREE.CylinderGeometry(16 + r(i + 1) * 20, 26 + r(i + 2) * 26, alto, 7, 2), roca);
+    meseta.position.set(Math.cos(a) * dist, alto / 2 - 1, Math.sin(a) * dist);
+    meseta.rotation.y = r(i + 5) * 3;
+    g.add(meseta);
+  }
+  return g;
+}

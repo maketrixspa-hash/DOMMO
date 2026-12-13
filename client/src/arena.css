@@ -1,0 +1,160 @@
+:root {
+  color-scheme: dark;
+  --arena-fondo: #1b1323;
+  --arena-tinta: #201426;
+  --arena-superficie: #2b1b31;
+  --arena-control: #38263e;
+  --arena-borde: #765469;
+  --arena-coral: #ff8077;
+  --arena-texto: #fff5f5;
+  --arena-secundario: #ddcbda;
+  --arena-titulos: 'Arial Black', Arial, sans-serif;
+  --fuente: 'Trebuchet MS', 'Segoe UI', sans-serif;
+  --texto: var(--arena-texto);
+  --tenue: var(--arena-secundario);
+  --ocre: var(--arena-coral);
+  --ocre-claro: #ffc6bd;
+  --borde: var(--arena-borde);
+  --panel: #23172be8;
+}
+
+:where(button, input, select, summary, a):focus-visible { outline: 2px solid #ffe69e; outline-offset: 3px; }
+html, body { background: var(--arena-fondo); }
+body.juego:not(.en-partida) { touch-action: pan-y; }
+.pantalla { background: radial-gradient(ellipse at 72% 0%, #533044, var(--arena-fondo) 74%); }
+#menu, #intro-2030, #carga-duelo {
+  --ambar-domo: var(--arena-coral);
+  --marfil-domo: var(--arena-texto);
+  --linea-domo: var(--arena-borde);
+  --fondo-domo: var(--arena-fondo);
+  font-family: var(--fuente);
+}
+.marca-domo, .intro-titulo b, .portada-domo h1, .panel-cabecera h2, .menu h1, .menu h2, .carga-contenido h2, .logo {
+  font-family: var(--arena-titulos);
+  color: var(--arena-texto);
+  font-weight: 900;
+  letter-spacing: -.05em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+.marca-domo span { transform: none; border-radius: 55% 55% 5px 5px; box-shadow: inset 0 -4px var(--arena-coral); }
+.cabecera-domo { background: linear-gradient(110deg, #27172de8, #573246c9); }
+#menu .cabecera-domo {
+  margin-inline: max(var(--borde-pagina), env(safe-area-inset-left, 0px)) max(var(--borde-pagina), env(safe-area-inset-right, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+#menu .cabecera-domo #alternar-pantalla-completa { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; }
+.icono-pantalla-completa { font: 22px/1 'Segoe UI Symbol', sans-serif; }
+#estado-pantalla-completa {
+  position: fixed; z-index: 40; top: calc(env(safe-area-inset-top, 0px) + 64px); inset-inline: 0; margin: 0 auto;
+  width: min(460px, calc(100% - 36px)); padding: 10px 14px; pointer-events: none;
+  color: var(--arena-texto); background: var(--arena-tinta); border: 1px solid var(--arena-borde); font-size: 14px;
+}
+@media (max-width: 510px) {
+  #alternar-pantalla-completa .texto-pantalla-completa { display: none; }
+  #menu .cabecera-domo #alternar-pantalla-completa { padding-inline: 6px; }
+  #menu .cabecera-domo nav { gap: 4px; }
+}
+.menu-imagen { background: linear-gradient(90deg, #241128f9 0%, #26112c9e 45%, #55274418 86%), url('/portada/domo-2030.webp') 62% 20% / cover; }
+.etiqueta-domo, .portada-mapa span { color: #ffaba1; }
+.portada-mapa { background: #29162ae8; padding: 8px 14px; border: 0; border-right: 4px solid var(--arena-coral); }
+
+.pantalla .menu, .panel-domo.menu {
+  background: var(--arena-superficie); border: 1px solid var(--arena-borde);
+  border-top: 4px solid var(--arena-coral); color: var(--arena-texto);
+}
+.panel-domo.menu { width: min(1240px, 94vw); padding: 0 0 86px; display: grid; grid-template-columns: 1fr; }
+.panel-domo > :not(.panel-cabecera, .arena-pie) { margin-inline: clamp(12px, 3vw, 28px); }
+.panel-cabecera {
+  align-items: end; padding: clamp(21px, 5vw, 58px) clamp(14px, 3vw, 28px) 20px;
+  min-height: 200px; margin: 0 0 13px; border-bottom: 5px solid var(--arena-coral);
+  background: linear-gradient(90deg, #240e2af5, #27162ab0 53%, #3e20392e), url('/portada/domo-2030.webp') 65% 13% / cover;
+}
+.panel-cabecera h2 { max-width: 760px; font-size: clamp(35px, 6.9vw, 86px); line-height: .95; }
+#panel-descripcion { margin: 9px 0 0; color: var(--arena-texto); font-size: clamp(13px, 1.5vw, 18px); }
+#menu.panel-abierto .menu-imagen { background: radial-gradient(ellipse at 75% 0%, #492c41, var(--arena-fondo) 75%); filter: none; }
+.panel-cabecera h2:focus { outline: none; }
+.panel-domo #entrada-sala .campos-sala { max-width: 64ch; }
+.menu h3, .menu legend { text-transform: uppercase; color: #ffb5ac; font-weight: 800; }
+.menu button, .pantalla button, .barra button, #capturar-puntero {
+  background: var(--arena-tinta); color: var(--arena-texto); border: 1px solid var(--arena-borde);
+  min-height: 44px; font-family: var(--fuente); font-weight: 700; letter-spacing: .015em; text-transform: none;
+}
+.pantalla button.marca-domo { font-family: var(--arena-titulos); font-weight: 900; letter-spacing: -.06em; }
+.menu button:hover:not(:disabled), .pantalla button:hover:not(:disabled) { background: var(--arena-control); }
+.menu .tarjeta, .panel-domo .tarjeta { background: var(--arena-control); border-color: var(--arena-borde); }
+.menu .tarjeta.activo, .panel-domo .tarjeta.activo { background: #60344d; border-color: var(--arena-coral); }
+.panel-domo .modos-domo .tarjeta.activo { background: var(--arena-coral); color: var(--arena-tinta); border-radius: 2px 2px 11px 2px; }
+.panel-domo #mapas .tarjeta {
+  min-height: 96px;
+  background-image: linear-gradient(90deg,#24182cf5,#24182c66), var(--imagen-mapa, none);
+  background-position: center;
+  background-size: cover;
+}
+.panel-domo details, .academia-domo p { color: var(--arena-secundario); }
+.academia-domo, .arena-ajustes { color: var(--arena-texto); background: var(--arena-tinta); border: 1px solid var(--arena-borde); padding: 14px; }
+.arena-ajustes { min-width: 0; margin: 13px 0; }
+.arena-ajustes .opcion { flex-wrap: wrap; }
+.arena-ajustes input[type='range'] { min-width: 70px; }
+input, select, textarea, #enlace-sala { font-family: inherit; accent-color: var(--arena-coral); }
+.menu input:not([type='checkbox'], [type='radio'], [type='range']), .menu select, .menu textarea {
+  min-height: 44px; background: var(--arena-tinta); border: 1px solid var(--arena-borde); color: var(--arena-texto);
+  user-select: text; -webkit-user-select: text;
+}
+.pantalla button.primario, #menu .acciones-portada .primario, #menu .panel-domo button.primario, #carga-duelo button.primario, #capturar-puntero {
+  background: var(--arena-coral); color: #281625; border: 1px solid var(--arena-coral);
+  border-radius: 3px 3px 15px 3px; min-height: 48px; font-size: 15px; font-weight: 800; letter-spacing: 0;
+}
+.pantalla button.primario:hover:not(:disabled), #carga-duelo button.primario:hover:not(:disabled) { background: #ffaca3; }
+button:disabled { opacity: .48; }
+.arena-pie { position: fixed; left: 50%; bottom: max(0px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(1240px, 94vw); z-index: 4; background: #211626; display: flex; justify-content: space-between;
+  align-items: center; gap: 14px; padding: 12px clamp(12px, 3vw, 28px); border: 1px solid var(--arena-borde); }
+.arena-pie p { font-size: 14px; margin: 0; color: var(--arena-secundario); }
+.arena-pie .acciones { margin: 0; }
+#selector-partida > summary { padding: 12px; min-height: 44px; background: var(--arena-tinta); border: 1px solid var(--arena-borde); font-weight: 700; }
+#equipo-elegido { margin-inline-start: 12px; color: #ffb5ac; }
+.arena-ajustes > legend { padding: 0 6px; }
+#carga-duelo { background-image: linear-gradient(0deg, #241128fb 3%, #26112cb3 44%, #55274422), var(--imagen-carga, url('/portada/patio-sur.webp')); }
+#carga-detalle, #carga-estado { color: var(--arena-texto); }
+#intro-2030 { background: var(--arena-tinta); }
+.intro-fondo { background-image: radial-gradient(ellipse at center, #27152ad4, #3b18364f 70%), url('/portada/domo-2030.webp'); }
+.arena-jugadores { list-style: none; padding: 0; display: grid; gap: 5px; max-width: 560px; }
+.arena-jugadores li { display: grid; gap: 2px; background: #2b1b31de; border-left: 3px solid var(--arena-coral); padding: 5px 10px; }
+.arena-jugadores small { color: var(--arena-secundario); }
+.arena-resumen { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.arena-resumen span { border: 1px solid var(--arena-borde); padding: 7px 11px; }
+.hud-caja { border-color: #e4a3b153; }
+.hud-red { padding: 1px 5px; color: #edcbd6; font-variant-numeric: tabular-nums; }
+.hud-recarga { top: auto; bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px)); color: #ffe1db; text-align: center; }
+.hud-recarga.recargando::after { display: block; content: ''; width: 104px; height: 3px; margin: 3px auto 0; background: linear-gradient(90deg, var(--arena-coral) var(--recarga), #312530 var(--recarga)); }
+.controles-tactiles .hud-municion { bottom: max(8px, env(safe-area-inset-bottom)); right: auto; left: 50%; transform: translateX(-50%); min-width: 85px; }
+.controles-tactiles .hud-salud { left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
+.controles-tactiles .hud-superior { top: max(5px, env(safe-area-inset-top)); }
+.controles-tactiles .hud-marcador { min-width: 52px; }
+.controles-tactiles .hud-superior > div { padding: 2px 8px; }
+.controles-tactiles .hud-tiempo { min-width: 63px; }
+.controles-tactiles .hud-lugar { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); max-width: 25vw; font-size: 11px; }
+.boton-tactil.disparar { background: #873247bc; }
+.barra { background: var(--arena-tinta); }
+.textos { background: var(--arena-superficie); }
+
+@media (max-width: 650px), (max-width: 960px) and (max-height: 540px), (pointer: coarse) and (max-height: 600px) {
+  .panel-domo.menu { width: calc(100% - 20px); margin: 10px auto; padding-bottom: 88px; }
+  .panel-cabecera { min-height: 125px; padding: 16px 13px; }
+  .panel-cabecera h2 { font-size: clamp(25px, 6vw, 49px); }
+  .arena-pie {
+    bottom: 0; left: 0; right: 0; width: auto; transform: none;
+    padding: 7px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    flex-wrap: wrap; gap: 5px 12px;
+  }
+  #menu.panel-abierto { scroll-padding-bottom: 100px; }
+  .arena-pie p { font-size: 12px; }
+  .arena-pie .acciones { flex: 1 0 auto; justify-content: end; gap: 6px; }
+  .arena-pie .acciones button { flex: 0 1 auto; padding-inline: 10px; min-height: 44px; }
+  #fin .menu, #opciones-duelo .menu, #sala .menu { width: min(530px, 96vw); }
+  :is(#fin, #opciones-duelo, #sala, #confirmar-apuesta, #pantalla-cuenta) .menu > .acciones { position: sticky; bottom: 0; padding: 6px; background: var(--arena-tinta); border-top: 1px solid var(--arena-borde); }
+  #carga-duelo { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
+  #carga-duelo h2 { font-size: clamp(31px, 10vh, 60px); }
+  #carga-duelo .acciones { margin-top: 6px; }
+}

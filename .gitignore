@@ -1,0 +1,11 @@
+node_modules/
+dist/
+datos/
+.claude/
+.claude-launch-tmp
+.qa-*
+.verificar-blender.mjs
+docs/capturas/
+/*.png
+/*.jpg
+.env*

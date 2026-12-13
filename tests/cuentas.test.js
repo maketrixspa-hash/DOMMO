@@ -1,0 +1,116 @@
+// Entrega 3: cuentas, recuperación de acceso, verificación de identidad, puntaje, rangos y emparejamiento.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { crearAlmacen } from '../server/almacen.js';
+import { Cuentas } from '../server/cuentas.js';
+import { rangoDe, actualizarPuntajes, HABILIDAD } from '../shared/habilidad.js';
+import { costo, elegirRival, margenes } from '../shared/emparejamiento.js';
+
+function nuevas() {
+  let t = Date.UTC(2026, 0, 1);
+  const enviados = [];
+  const c = new Cuentas(crearAlmacen(), { ahora: () => t, entregarCodigo: (cuenta, codigo) => enviados.push({ alias: cuenta.alias, codigo }) });
+  return { c, enviados, avanzar: (ms) => { t += ms; } };
+}
+const motivo = (fn) => { try { fn(); } catch (e) { return e.motivo; } return null; };
+
+test('registro: una cuenta por correo y por alias; la clave nunca se guarda en claro', () => {
+  const { c } = nuevas();
+  const r = c.registrar({ alias: 'Vega_1', correo: 'Ana@Correo.cl', clave: 'secreta123' });
+  assert.ok(r.token);
+  assert.equal(r.cuenta.correo, 'ana@correo.cl');
+  assert.equal(motivo(() => c.registrar({ alias: 'Otro', correo: 'ana@correo.cl', clave: 'secreta123' })), 'correo_usado');
+  assert.equal(motivo(() => c.registrar({ alias: 'vega_1', correo: 'b@correo.cl', clave: 'secreta123' })), 'alias_usado');
+  assert.equal(motivo(() => c.registrar({ alias: 'ab', correo: 'c@correo.cl', clave: 'secreta123' })), 'alias_invalido');
+  assert.equal(motivo(() => c.registrar({ alias: 'Bueno', correo: 'c@correo.cl', clave: 'corta' })), 'clave_corta');
+  assert.ok(!JSON.stringify(c.d.cuentas).includes('secreta123'));
+});
+
+test('inicio de sesión con correo o alias; 5 fallos bloquean un minuto', () => {
+  const { c, avanzar } = nuevas();
+  c.registrar({ alias: 'Risco', correo: 'r@correo.cl', clave: 'secreta123' });
+  assert.ok(c.sesion(c.iniciarSesion({ usuario: 'RISCO', clave: 'secreta123' }).token));
+  assert.ok(c.iniciarSesion({ usuario: 'r@correo.cl', clave: 'secreta123' }).token);
+  for (let i = 0; i < 5; i++) assert.equal(motivo(() => c.iniciarSesion({ usuario: 'Risco', clave: 'mala-clave' })), 'credenciales');
+  assert.equal(motivo(() => c.iniciarSesion({ usuario: 'Risco', clave: 'secreta123' })), 'bloqueada');
+  avanzar(61_000);
+  assert.ok(c.iniciarSesion({ usuario: 'Risco', clave: 'secreta123' }).token);
+});
+
+test('recuperación: código de 6 dígitos, 15 minutos, cierra sesiones viejas', () => {
+  const { c, enviados, avanzar } = nuevas();
+  const { token } = c.registrar({ alias: 'Ana', correo: 'ana@correo.cl', clave: 'secreta123' });
+  assert.equal(c.pedirRecuperacion('nadie@correo.cl'), null);
+  c.pedirRecuperacion('ana@correo.cl');
+  const { codigo } = enviados.at(-1);
+  assert.match(codigo, /^\d{6}$/);
+  assert.equal(motivo(() => c.restablecer({ correo: 'ana@correo.cl', codigo: '000000' === codigo ? '111111' : '000000', clave: 'nueva-clave' })), 'codigo_invalido');
+  const r = c.restablecer({ correo: 'ana@correo.cl', codigo, clave: 'nueva-clave' });
+  assert.equal(c.sesion(token), null, 'la sesión anterior se cerró');
+  assert.ok(c.sesion(r.token));
+  assert.ok(c.iniciarSesion({ usuario: 'Ana', clave: 'nueva-clave' }));
+  c.pedirRecuperacion('ana@correo.cl');
+  avanzar(16 * 60_000);
+  assert.equal(motivo(() => c.restablecer({ correo: 'ana@correo.cl', codigo: enviados.at(-1).codigo, clave: 'otra-clave1' })), 'codigo_invalido');
+});
+
+test('verificación de identidad: mayor de edad y una identidad para una sola cuenta', () => {
+  const { c } = nuevas();
+  const a = c.registrar({ alias: 'Ana', correo: 'a@correo.cl', clave: 'secreta123' }).cuenta.id;
+  const b = c.registrar({ alias: 'Beto', correo: 'b@correo.cl', clave: 'secreta123' }).cuenta.id;
+  assert.equal(motivo(() => c.verificarIdentidad(a, { documento: '12.345.678-5', nacimiento: '2010-05-01' })), 'menor_de_edad');
+  assert.equal(c.verificarIdentidad(a, { documento: '12.345.678-5', nacimiento: '1990-05-01' }).estado, 'verificada');
+  assert.equal(motivo(() => c.verificarIdentidad(b, { documento: '12345678-5', nacimiento: '1990-05-01' })), 'identidad_usada');
+  assert.ok(!JSON.stringify(c.d).includes('12345678'), 'el documento solo se guarda como huella');
+});
+
+test('perfil público: solo alias y datos competitivos; antigüedad y partidas como estadística', () => {
+  const { c } = nuevas();
+  const id = c.registrar({ alias: 'Ana', correo: 'a@correo.cl', clave: 'secreta123' }).cuenta.id;
+  const p = c.publico(id);
+  assert.deepEqual(Object.keys(p).sort(), ['abandonos', 'alias', 'competitivas', 'derrotas', 'desde', 'empates', 'privadas', 'puntaje', 'rango', 'victorias']);
+  assert.equal(p.rango.id, 'calibrando');
+  assert.ok(!JSON.stringify(p).includes('a@correo.cl'));
+});
+
+test('puntaje: calibración en las 5 primeras partidas, luego rangos Bronce, Plata, Oro y Élite', () => {
+  assert.equal(rangoDe(1400, 4).id, 'calibrando');
+  assert.equal(rangoDe(900, 5).nombre, 'Bronce');
+  assert.equal(rangoDe(1000, 5).nombre, 'Plata');
+  assert.equal(rangoDe(1150, 9).nombre, 'Oro');
+  assert.equal(rangoDe(1300, 9).nombre, 'Élite');
+  const cal = actualizarPuntajes({ puntaje: 1000, partidas: 0 }, { puntaje: 1000, partidas: 20 }, 1);
+  assert.equal(cal.a - 1000, HABILIDAD.kCalibracion / 2, 'quien calibra se mueve el doble');
+  assert.equal(1000 - cal.b, HABILIDAD.kNormal / 2);
+  const empate = actualizarPuntajes({ puntaje: 1200, partidas: 9 }, { puntaje: 1000, partidas: 9 }, 0.5);
+  assert.ok(empate.a < 1200 && empate.b > 1000, 'empatar con alguien peor baja');
+});
+
+test('registrar duelos: competitivo mueve puntaje; privado solo suma estadísticas', () => {
+  const { c } = nuevas();
+  const A = c.registrar({ alias: 'Ana', correo: 'a@correo.cl', clave: 'secreta123' }).cuenta.id;
+  const B = c.registrar({ alias: 'Beto', correo: 'b@correo.cl', clave: 'secreta123' }).cuenta.id;
+  c.registrarDuelo({ A, B, resultado: 'A', competitivo: false });
+  assert.equal(c.publico(A).puntaje, 1000);
+  assert.equal(c.publico(A).privadas, 1);
+  c.registrarDuelo({ A, B, resultado: 'B', competitivo: true, abandono: 'A' });
+  assert.ok(c.publico(B).puntaje > 1000);
+  assert.equal(c.publico(A).abandonos, 1);
+  assert.equal(c.publico(A).derrotas, 1);
+  assert.equal(c.publico(A).victorias, 1);
+});
+
+test('emparejamiento: mismo control primero, cruzado solo si ambos aceptan, márgenes que crecen con la espera', () => {
+  const t0 = 1_000_000;
+  const pc = (puntaje, extra = {}) => ({ control: 'pc', cruzado: false, puntaje, latencia: 40, desde: t0, ...extra });
+  assert.equal(costo(pc(1000), pc(1000, { control: 'tactil' }), t0), null);
+  assert.equal(costo(pc(1000, { cruzado: true }), pc(1000, { control: 'tactil' }), t0), null);
+  assert.notEqual(costo(pc(1000, { cruzado: true }), pc(1000, { control: 'tactil', cruzado: true }), t0), null);
+  assert.equal(costo(pc(1000), pc(1400), t0), null, 'muy distintos al empezar');
+  assert.notEqual(costo(pc(1000), pc(1400), t0 + 20_000), null, 'tras 20 s el margen alcanza');
+  assert.equal(costo(pc(1000), pc(1000, { latencia: 300 }), t0), null, 'latencia muy distinta');
+  assert.ok(margenes(600_000).habilidad <= 800);
+  const yo = pc(1000);
+  const elegido = elegirRival(yo, [pc(1090), pc(1010), pc(1000, { control: 'tactil', cruzado: true })], t0 + 1000);
+  assert.equal(elegido.puntaje, 1010);
+});

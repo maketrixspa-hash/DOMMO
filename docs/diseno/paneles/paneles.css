@@ -1,0 +1,200 @@
+:root {
+  color-scheme: dark;
+  --patio: url('../../../client/public/portada/patio-sur.webp');
+  --central: url('../../../client/public/portada/central-invernal.webp');
+  --operador: url('../../../client/public/portada/domo-2030.webp');
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 500 16px/1.4 var(--fuente); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, label:has(:focus-visible) { outline: 2px solid var(--acento); outline-offset: 4px; }
+button, label { -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+h1, h2, p, fieldset { margin: 0; }
+fieldset { padding: 0; min-width: 0; border: 0; }
+legend { padding: 0; }
+.comparador { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; background: #111716; color: #f4f7f6; padding: 12px 16px; font: 600 13px/1.4 'Segoe UI', sans-serif; }
+.comparador span { margin-right: 8px; }
+.comparador button { border: 1px solid #47524e; background: #1f2825; padding: 8px 12px; border-radius: 6px; }
+.comparador button[aria-pressed="true"] { background: #e6f1ea; color: #101613; }
+.app { width: min(1280px, calc(100% - 88px)); margin: 0 auto; --foto: var(--patio); }
+[data-mapa="central"] .app { --foto: var(--central); }
+.cabecera { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; min-height: 82px; }
+.marca { display: flex; align-items: center; gap: 13px; font-weight: 800; font-size: 28px; line-height: 1; letter-spacing: -.045em; }
+.marca i { width: 22px; height: 22px; border: 3px solid var(--acento); border-radius: 50% 50% 4px 4px; box-shadow: inset 0 -5px var(--acento); }
+.modos { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }
+.modos button { border: 0; background: transparent; color: var(--tenue); min-height: 46px; padding: 0 16px; white-space: nowrap; }
+.modos button[aria-pressed="true"] { color: var(--texto); border-bottom: 2px solid var(--acento); }
+.perfil { display: flex; align-items: center; gap: 10px; justify-self: end; }
+.perfil>span { width: 39px; height: 39px; border: 1px solid var(--borde); display: grid; place-items: center; background: var(--placa); color: var(--acento); }
+.perfil strong, .perfil small { display: block; }
+.perfil small { color: var(--tenue); font-size: 11px; }
+.escena { min-width: 0; position: relative; overflow: hidden; isolation: isolate; background-color: var(--placa); }
+.fotografia { position: absolute; inset: 0; z-index: -1; background: var(--foto) center / cover; }
+.intro-panel { position: relative; }
+.tipo, .ubicacion span, .resumen span { font-size: 12px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+h1 { font-size: clamp(52px, 7.6vw, 113px); line-height: .94; letter-spacing: -.055em; text-wrap: balance; }
+#bajada { font-size: clamp(15px, 1.5vw, 21px); }
+.tipo { margin-bottom: 14px; }
+.ubicacion { display: grid; gap: 2px; }
+.ubicacion strong { font-size: clamp(22px, 2.5vw, 36px); letter-spacing: -.035em; }
+.equipo { display: grid; align-content: start; gap: 22px; min-width: 0; }
+.equipo h2 { font-size: 29px; line-height: 1.05; letter-spacing: -.025em; }
+legend { margin-bottom: 9px; color: var(--tenue); font-weight: 700; }
+.mapas-opciones, .armas-opciones { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.equipo label { position: relative; display: flex; align-items: center; border: 1px solid var(--borde); min-width: 0; cursor: pointer; }
+.equipo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.equipo label:has(:checked) { border-color: var(--acento); }
+.mapa { min-height: 112px; align-items: end !important; padding: 10px 12px; isolation: isolate; color: white; overflow: hidden; }
+.mapa::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg,#101317 0%,#1013170d 80%), var(--mini) center / cover; z-index: -1; }
+.mapa-patio { --mini: var(--patio); }.mapa-central { --mini: var(--central); }
+.mapa span { font-weight: 750; }
+.mapa:has(:checked) span::after { content: '✓'; margin-left: 7px; color: var(--acento-foto,var(--acento)); }
+.armas label { min-height: 46px; padding: 0 11px; background: var(--placa); }
+.armas label:has(:checked) { background: var(--activo); font-weight: 750; }
+.jugar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 13px 24px; }
+.resumen { display: flex; flex-wrap: wrap; gap: 12px clamp(22px,4vw,64px); }
+.resumen div { display: grid; gap: 3px; }
+.resumen span { color: var(--tenue); }
+.resumen strong { font-size: 18px; }
+.confirmar { border: 1px solid transparent; background: var(--acento); color: var(--boton); min-height: 60px; min-width: 228px; padding: 10px 19px; display: flex; font-size: 20px; font-weight: 800; align-items: center; justify-content: space-between; gap: 26px; }
+.confirmar:hover { filter: brightness(1.11); }
+.confirmacion { grid-column: 1 / -1; color: var(--tenue); }
+
+/* Ámbar: composición asimétrica de bodega y mandos. */
+[data-panel="1"] { --fuente: Bahnschrift, 'Arial Narrow', sans-serif; --fondo:#141713; --texto:#f8f2e3; --tenue:#c2bdb0; --acento:#ffba4d; --activo:#382d1a; --boton:#21170b; --borde:#4a4b40; --placa:#22251e; }
+[data-panel="1"] .app { display: grid; grid-template-columns: 1.64fr 1fr; gap: 17px; }
+[data-panel="1"] .cabecera, [data-panel="1"] .jugar { grid-column: 1 / -1; border-bottom: 1px solid var(--borde); }
+[data-panel="1"] .escena { min-height: 590px; border: 1px solid #6e6144; display: grid; align-content: end; gap: 38px; padding: 38px; }
+[data-panel="1"] .fotografia { background-image: linear-gradient(0deg,#0d130ff5 0%,#13140e8e 43%,transparent 80%), var(--operador); background-position: 60% center; }
+[data-panel="1"][data-mapa="central"] .fotografia { background-image: linear-gradient(0deg,#0d130ff5 0%,transparent 85%),var(--foto); }
+[data-panel="1"] h1 { max-width: 590px; text-transform: uppercase; font-stretch: condensed; font-weight: 800; }
+[data-panel="1"] .tipo { color: var(--acento); }
+[data-panel="1"] #bajada { margin-top: 16px; }
+[data-panel="1"] .ubicacion { border-left: 3px solid var(--acento); padding-left: 13px; }
+[data-panel="1"] .equipo { border: 1px solid var(--borde); padding: 29px; background: #1e211a; align-content: center; gap: 30px; }
+[data-panel="1"] .jugar { padding: 12px 0 25px; }
+
+/* Hielo: interfaz fría, espacial y abierta. */
+[data-panel="2"] { --fuente:'Segoe UI Variable','Segoe UI',sans-serif; --fondo:#091521; --texto:#f1f7ff; --tenue:#b8cada; --acento:#8deaff; --activo:#244458; --boton:#0b2c40; --borde:#385468; --placa:#16283a; background-image: radial-gradient(ellipse at 50% 0%,#24445d,transparent 62%); }
+[data-panel="2"] .app { width:min(1240px,calc(100% - 88px)); }
+[data-panel="2"] .cabecera { min-height: 86px; }
+[data-panel="2"] .marca i, [data-panel="2"] .perfil>span { border-radius: 50%; }
+[data-panel="2"] .modos { border: 1px solid var(--borde); border-radius: 30px; padding: 4px; background: #102236; }
+[data-panel="2"] .modos button { min-height: 38px; border-radius: 22px; }
+[data-panel="2"] .modos button[aria-pressed="true"] { border: 0; background: #24445b; color: #d5f6ff; }
+[data-panel="2"] .escena { min-height: 365px; border-radius: 26px; border: 1px solid #668fa6; padding: 35px; display: flex; flex-direction: column; align-items: start; justify-content: end; }
+[data-panel="2"] .fotografia { background-image: linear-gradient(90deg,#0d2339f5 0%,#172f4a84 49%,#5e9ebf22 100%),var(--foto); background-position: 60% 46%; }
+[data-panel="2"] h1 { font-weight: 700; font-size: clamp(49px,6.9vw,99px); }
+[data-panel="2"] .tipo { color: #a5eeff; }
+[data-panel="2"] #bajada { margin-top: 13px; }
+[data-panel="2"] .ubicacion { position: absolute; right: 27px; bottom: 27px; padding: 10px 17px; border: 1px solid #a1c3d77d; background: #0c1e30e5; border-radius: 12px; }
+[data-panel="2"] .ubicacion strong { font-size: 23px; }
+[data-panel="2"] .equipo { grid-template-columns: 1fr 1fr; gap: 14px 22px; margin: 20px 0; }
+[data-panel="2"] .equipo-titulo { grid-column: 1 / -1; }
+[data-panel="2"] .mapas, [data-panel="2"] .armas { border: 1px solid var(--borde); padding: 10px 14px 14px; background: #101e2e; border-radius: 15px; }
+[data-panel="2"] .equipo label { border-radius: 8px; }
+[data-panel="2"] .mapa { min-height: 96px; }
+[data-panel="2"] .jugar { padding: 6px 13px 24px; }
+[data-panel="2"] .confirmar { border-radius: 30px; }
+
+/* Expediente: papel, serif y fotografía de archivo. */
+[data-panel="3"] { color-scheme: light; --fuente:Georgia,serif; --fondo:#f2ebdb; --texto:#202621; --tenue:#504f42; --acento:#9e3524; --acento-foto:#ffb778; --activo:#e7d1bd; --boton:#fff8ec; --borde:#a19782; --placa:#ebe2d2; background-image: repeating-linear-gradient(0deg,transparent 0 5px,#d0be9b20 5px 6px); }
+[data-panel="3"] .app { width:min(1230px,calc(100% - 88px)); }
+[data-panel="3"] .cabecera { min-height: 80px; border-bottom: 2px solid #242a22; }
+[data-panel="3"] .escena { margin-top: 22px; background:none; min-height: 383px; overflow: visible; display: grid; grid-template-columns: .86fr 1fr; grid-template-areas:'intro foto' 'intro pie'; gap: 0 32px; }
+[data-panel="3"] .intro-panel { grid-area: intro; align-self: center; padding-bottom: 20px; }
+[data-panel="3"] .fotografia { position: static; grid-area: foto; min-height: 320px; border: 5px solid #292e26; background-image: linear-gradient(0deg,#251c105c,transparent),var(--foto); background-position: 50% 55%; }
+[data-panel="3"] h1 { font-weight: 500; letter-spacing: -.085em; }
+[data-panel="3"] #bajada { margin-top: 19px; max-width: 430px; color: var(--tenue); }
+[data-panel="3"] .tipo { font-size: 13px; color: var(--acento); }
+[data-panel="3"] .ubicacion { grid-area: pie; justify-self: stretch; display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--borde); padding: 9px 0; }
+[data-panel="3"] .ubicacion strong { font-size: 24px; }
+[data-panel="3"] .equipo { grid-template-columns: .63fr 1fr 1fr; gap: 20px; border-top: 1px solid var(--borde); margin: 24px 0 14px; padding: 17px 0 6px; }
+[data-panel="3"] .equipo h2 { font-size: clamp(24px,3.2vw,43px); }
+[data-panel="3"] .mapa { min-height: 86px; }
+[data-panel="3"] .armas label { min-height: 40px; }
+[data-panel="3"] .jugar { border-top: 2px solid #242a22; padding: 16px 0 25px; }
+[data-panel="3"] .confirmar { background: #963a29; }
+
+/* Frecuencia: radio táctica y controles monoespaciados. */
+[data-panel="4"] { --fuente:Consolas,'Courier New',monospace; --fondo:#0a1311; --texto:#e0f3e8; --tenue:#a0bcb2; --acento:#74f3ab; --activo:#173f2f; --boton:#09271b; --borde:#396154; --placa:#11231e; background-image:linear-gradient(90deg,#1d3f3522 1px,transparent 1px),linear-gradient(#1d3f3522 1px,transparent 1px); background-size:28px 28px; }
+[data-panel="4"] .app { display:grid; grid-template-columns:1.38fr 1fr; gap: 15px; }
+[data-panel="4"] .cabecera, [data-panel="4"] .jugar { grid-column:1 / -1; }
+[data-panel="4"] .cabecera { border-bottom: 1px dashed var(--borde); }
+[data-panel="4"] .modos button[aria-pressed="true"] { color:var(--acento); background:#102b22; }
+[data-panel="4"] .escena { display:grid; grid-template-areas:'intro' 'foto' 'pie'; grid-template-rows:auto minmax(285px,1fr) auto; background:#101e19; padding:21px; min-height:585px; border:1px solid var(--borde); }
+[data-panel="4"] .intro-panel { grid-area:intro; padding:5px 0 22px; }
+[data-panel="4"] h1 { font-size:clamp(40px,5.1vw,70px); letter-spacing:-.08em; }
+[data-panel="4"] #bajada { margin-top:10px; color:var(--tenue); font-size:16px; }
+[data-panel="4"] .tipo { color:var(--acento); }
+[data-panel="4"] .fotografia { position:relative; grid-area:foto; z-index:0; border:1px solid #639a7a; background-image:linear-gradient(0deg,#06190d82,transparent),var(--foto); }
+[data-panel="4"] .fotografia::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(0deg,transparent 0 3px,#06302143 3px 4px); pointer-events:none; }
+[data-panel="4"] .ubicacion { grid-area:pie; border-top:1px dashed var(--borde); padding-top:10px; margin-top:13px; }
+[data-panel="4"] .ubicacion strong { font-size:24px; }
+[data-panel="4"] .equipo { align-content:center; padding:27px; border:1px solid var(--borde); background:#0d1916; }
+[data-panel="4"] .equipo-titulo { display:grid; border-bottom:1px dashed var(--borde); padding-bottom:16px; }
+[data-panel="4"] .mapas-opciones { grid-template-columns:1fr; }
+[data-panel="4"] .mapa { min-height:72px; }
+[data-panel="4"] .mapa::before { background-image:linear-gradient(90deg,#0b1919ef,#1523204d),var(--mini); }
+[data-panel="4"] .jugar { padding:12px 18px; background:#101e19; border:1px solid var(--borde); }
+[data-panel="4"] .confirmar { text-transform:uppercase; }
+
+/* Arena: gran titular, color coral y equipos en una banda inferior. */
+[data-panel="5"] { --fuente:'Trebuchet MS','Segoe UI',sans-serif; --display:'Arial Black','Arial Bold',sans-serif; --fondo:#1b1323; --texto:#fff5f5; --tenue:#d9c5d4; --acento:#ff766d; --activo:#572d42; --boton:#200f22; --borde:#6e4961; --placa:#302037; background-image:radial-gradient(ellipse at 73% 5%,#59334a,transparent 70%); }
+[data-panel="5"] .app { width:min(1340px,calc(100% - 70px)); }
+[data-panel="5"] .cabecera { min-height:74px; }
+[data-panel="5"] .marca, [data-panel="5"] h1, [data-panel="5"] .equipo h2 { font-family:var(--display); }
+[data-panel="5"] .modos button[aria-pressed="true"] { border:0; background:var(--acento); color:var(--boton); transform:skew(-6deg); }
+[data-panel="5"] .escena { min-height:438px; display:grid; grid-template-columns:1fr auto; align-items:end; padding:32px 36px; border-bottom:6px solid var(--acento); }
+[data-panel="5"] .fotografia { background-image:linear-gradient(90deg,#241128f5 0%,#26112c9e 46%,#5527440a 83%),var(--operador); background-position:62% 13%; }
+[data-panel="5"][data-mapa="central"] .fotografia { background-image:linear-gradient(90deg,#241128f5 0%,#26112c5e 58%,transparent 90%),var(--foto); }
+[data-panel="5"] h1 { font-size:clamp(56px,8vw,115px); max-width:790px; font-weight:900; text-transform:uppercase; letter-spacing:-.052em; }
+[data-panel="5"] .tipo { color:#ff9f93; }
+[data-panel="5"] #bajada { margin-top:15px; }
+[data-panel="5"] .ubicacion { padding:7px 15px; background:#29162ae8; border-right:4px solid var(--acento); text-align:right; }
+[data-panel="5"] .ubicacion strong { font-size:24px; }
+[data-panel="5"] .equipo { grid-template-columns:.74fr 1fr 1.02fr; gap:16px 20px; align-items:center; padding:19px 23px; background:#2b1b31; }
+[data-panel="5"] .equipo h2 { font-size:clamp(25px,2.8vw,40px); text-transform:uppercase; letter-spacing:-.07em; }
+[data-panel="5"] legend { color:#f5b4ad; }
+[data-panel="5"] .mapa { min-height:78px; }
+[data-panel="5"] .armas label { min-height:35px; }
+[data-panel="5"] .jugar { padding:17px 23px 19px; border:1px solid var(--borde); }
+[data-panel="5"] .confirmar { border-radius:4px 4px 15px 4px; }
+
+@media (max-width: 920px) {
+  body .app { width:calc(100% - 38px) !important; }
+  .cabecera { gap:12px; }
+  [data-panel="1"] .escena, [data-panel="4"] .escena { min-height: 500px; }
+  [data-panel="1"] .equipo, [data-panel="4"] .equipo { padding:16px; }
+  [data-panel="3"] .equipo, [data-panel="5"] .equipo { grid-template-columns:1fr 1fr; }
+  [data-panel="3"] .equipo-titulo, [data-panel="5"] .equipo-titulo { grid-column:1 / -1; }
+}
+@media (max-width: 650px) {
+  body .app { width:calc(100% - 24px) !important; display:block !important; }
+  .cabecera { grid-template-columns:1fr auto; margin-bottom:12px; padding-top:12px; }
+  .modos { grid-row:2; grid-column:1 / -1; gap:3px; }
+  .modos button { padding:0 10px; min-height:44px; font-size:14px; }
+  body .app .escena { min-height:auto; margin:0; padding:19px; min-width:0; }
+  body .app .intro-panel { padding:0; }
+  h1 { font-size:clamp(45px,11.5vw,62px) !important; }
+  body .app .ubicacion { position:static; text-align:left; padding:7px 10px; }
+  [data-panel="1"] .escena { gap:14px; }
+  [data-panel="2"] .escena { gap:16px; }
+  [data-panel="3"] .escena { grid-template-areas:'intro' 'foto' 'pie'; grid-template-columns:1fr; gap:12px; }
+  [data-panel="3"] .fotografia { min-height:140px; }
+  [data-panel="4"] .escena { grid-template-rows:auto 142px auto; gap:13px; }
+  [data-panel="5"] .escena { grid-template-columns:1fr; gap:15px; }
+  body .app .equipo { margin:12px 0; padding:15px 12px; gap:14px; grid-template-columns:1fr; }
+  body .app .mapas-opciones { grid-template-columns:1fr 1fr; }
+  .app .mapa { min-height:71px; }
+  body .app .armas label { min-height:44px; }
+  .app .jugar { grid-template-columns:1fr; padding:12px; }
+  .confirmar { min-height:50px; }
+}
+@media (max-width: 650px), (max-width: 960px) and (max-height: 540px) {
+  .app { padding-bottom:75px; }
+  .confirmar { position:fixed; z-index:5; left:12px; right:12px; bottom:max(10px,env(safe-area-inset-bottom)); box-shadow:0 5px 22px #0006; }
+  .confirmacion { position:fixed; z-index:6; bottom:calc(max(10px,env(safe-area-inset-bottom)) + 67px); left:12px; right:12px; padding:10px; background:var(--placa); border:1px solid var(--borde); }
+}

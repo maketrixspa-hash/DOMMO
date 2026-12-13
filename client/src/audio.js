@@ -1,0 +1,285 @@
+// Mezcla espacial con muestras locales y efectos sintetizados en Web Audio.
+import { crearMusica } from './musica.js';
+
+const ARCHIVOS = {
+  disparo: 'm4a1.wav',
+  inicio: 'radio-inicio.wav',
+  headshot: 'radio-headshot.wav',
+};
+
+const DISPAROS = {
+  m4a1: { brillo: 3800, chasquido: 7000, grave: 140, caida: 0.16, cola: 0.35, cuerpo: 0.75 },
+  pistola: { brillo: 5200, chasquido: 8250, grave: 205, caida: 0.08, cola: 0.17, cuerpo: 0.40 },
+  ak47: { brillo: 3300, chasquido: 6300, grave: 102, caida: 0.19, cola: 0.40, cuerpo: 0.94 },
+  sniper: { brillo: 4200, chasquido: 7800, grave: 86, caida: 0.24, cola: 0.58, cuerpo: 1.05 },
+};
+
+// Cuánto se oye cada tipo de sonido según la distancia (metros; el patio mide unos 48 × 60 m).
+// Pasos: claros a pocos metros, cada vez más suaves y mudos desde ~22 m. Disparos: se oyen en todo el mapa,
+// más bajos y apagados (sin agudos) mientras más lejos, como en la vida real.
+export const ALCANCE = {
+  paso: { lleno: 2, max: 22, curva: 1.6, filtro: 260 },
+  impacto: { lleno: 2, max: 35, curva: 1.2, filtro: 160 },
+  cuchillo: { lleno: 1.5, max: 12, curva: 1.5, filtro: 300 },
+  disparo: { referencia: 7, filtro: 0 }, // el disparo trae su propio filtro por distancia
+};
+
+export function gananciaPorDistancia(tipo, d) {
+  const a = ALCANCE[tipo];
+  if (!a || d <= 0) return 1;
+  if (a.referencia) return a.referencia / (a.referencia + d);
+  if (d <= a.lleno) return 1;
+  return Math.max(0, 1 - (d - a.lleno) / (a.max - a.lleno)) ** a.curva;
+}
+
+export class Audio {
+  constructor() {
+    this.ctx = null;
+    this.volumen = 0.7;
+    this.volumenRadio = this.volumenEfectos = 1;
+    this.volumenMusica = .48;
+    this.cerrarMusica = null;
+    this.ruido = null;
+    this.muestras = {};
+    this.cargas = {};
+  }
+
+  iniciar() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.maestro = this.ctx.createGain();
+    this.maestro.gain.value = this.volumen;
+    this.maestro.connect(this.ctx.destination);
+    this.radio = this.ctx.createGain();
+    this.efectos = this.ctx.createGain();
+    this.musica = this.ctx.createGain();
+    this.radio.connect(this.maestro);
+    this.efectos.connect(this.maestro);
+    this.musica.connect(this.maestro);
+    this.fijarMezcla(this.volumenRadio, this.volumenEfectos);
+    this.fijarVolumenMusica(this.volumenMusica);
+    const n = this.ctx.sampleRate;
+    this.ruido = this.ctx.createBuffer(1, n, n);
+    const d = this.ruido.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const base = import.meta.env?.BASE_URL ?? '/';
+    for (const [tipo, archivo] of Object.entries(ARCHIVOS)) {
+      this.cargas[tipo] = fetch(`${base}audio/${archivo}`).then((respuesta) => {
+        if (!respuesta.ok) throw new Error('No se pudo cargar el audio');
+        return respuesta.arrayBuffer();
+      }).then((datos) => this.ctx.decodeAudioData(datos)).then((muestra) => {
+        this.muestras[tipo] = muestra;
+        return muestra;
+      }).catch(() => null);
+    }
+  }
+
+  fijarVolumen(v) { this.volumen = v; if (this.maestro) this.maestro.gain.value = v; }
+
+  fijarVolumenMusica(v) { this.volumenMusica = v; if (this.musica) this.musica.gain.value = v; }
+
+  musicaDeEspera(activa) {
+    if (!this.ctx || activa === !!this.cerrarMusica) return;
+    if (activa) this.cerrarMusica = crearMusica(this, this.musica);
+    else { this.cerrarMusica(); this.cerrarMusica = null; }
+  }
+
+  fijarMezcla(radio, efectos) {
+    this.volumenRadio = radio;
+    this.volumenEfectos = efectos;
+    if (this.radio) this.radio.gain.value = radio;
+    if (this.efectos) this.efectos.gain.value = efectos;
+  }
+
+  async probar(mostrar) {
+    this.iniciar();
+    if (!this.ctx) { mostrar('Audio no disponible en este navegador.'); return; }
+    const prueba = (this.prueba = Symbol());
+    this.aviso('inicio');
+    mostrar('Radio · inicio de ronda');
+    const pasos = [
+      ['Tierra · izquierda despejada', 'tierra', 5, -.8, false],
+      ['Hormigón · derecha detrás del muro', 'hormigon', 6, .8, true],
+      ['Metal · entrepiso', 'metal', 7, .1, true],
+    ];
+    for (const [texto, ...paso] of pasos) {
+      await new Promise((ok) => setTimeout(ok, 1050));
+      if (this.prueba !== prueba) return;
+      mostrar(texto);
+      this.paso(...paso);
+    }
+  }
+
+  firmaIntro() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + .05;
+    this.tono(this.maestro, t, { frec: 98, hasta: 49, dur: .44, ganancia: .21 });
+    this.tono(this.maestro, t + .21, { frec: 196, dur: .28, tipo: 'triangle', ganancia: .14 });
+    this.tono(this.maestro, t + .43, { frec: 294, hasta: 392, dur: .42, tipo: 'triangle', ganancia: .13 });
+    this.rafaga(this.maestro, t + .44, .18, { frec: 1900, tipo: 'bandpass', ganancia: .08, caida: .15 });
+  }
+
+  // Ganancia con paneo, atenuación y pérdida de agudos según la distancia y el tipo de sonido.
+  // Devuelve null si a esa distancia ya no se oye.
+  salida(distancia = 0, pan = 0, tipo = 'impacto', tapado = false) {
+    const ganancia = gananciaPorDistancia(tipo, distancia) * (tapado ? .42 : 1);
+    if (ganancia < 0.01) return null;
+    const g = this.ctx.createGain();
+    g.gain.value = ganancia;
+    let salidaG = g;
+    const filtro = ALCANCE[tipo]?.filtro;
+    if (tapado || (filtro && distancia > 2)) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = tapado ? Math.max(550, 1600 - distancia * 26) : Math.max(700, 12000 - distancia * filtro * 18);
+      g.connect(f); salidaG = f;
+    }
+    if (this.ctx.createStereoPanner) {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, pan)) * Math.min(1, distancia / 3); // muy cerca suena centrado
+      salidaG.connect(p); p.connect(this.efectos);
+    } else salidaG.connect(this.efectos);
+    return g;
+  }
+
+  rafaga(destino, t, dur, { frec = 1200, q = 0.8, tipo = 'lowpass', ganancia = 1, caida = 0.06 }) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.ruido;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const f = this.ctx.createBiquadFilter();
+    f.type = tipo; f.frequency.value = frec; f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(ganancia, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + caida);
+    src.connect(f); f.connect(g); g.connect(destino);
+    src.start(t, Math.random() * 0.5, dur);
+  }
+
+  tono(destino, t, { frec = 440, hasta = null, dur = 0.1, tipo = 'sine', ganancia = 0.5 }) {
+    const o = this.ctx.createOscillator();
+    o.type = tipo;
+    o.frequency.setValueAtTime(frec, t);
+    if (hasta) o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(ganancia, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(destino);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  reproducir(muestra, destino, { ganancia = 1, frecuencia = null, velocidad = 1 } = {}) {
+    const fuente = this.ctx.createBufferSource();
+    fuente.buffer = muestra;
+    fuente.playbackRate.value = velocidad;
+    const nivel = this.ctx.createGain();
+    nivel.gain.value = ganancia;
+    fuente.connect(nivel);
+    if (frecuencia) {
+      const filtro = this.ctx.createBiquadFilter();
+      filtro.type = 'lowpass';
+      filtro.frequency.value = frecuencia;
+      nivel.connect(filtro);
+      filtro.connect(destino);
+    } else nivel.connect(destino);
+    fuente.start();
+  }
+
+  disparo(distancia = 0, pan = 0, id = 'm4a1', tapado = false) {
+    if (!this.ctx) return;
+    const s = this.salida(distancia, pan, 'disparo', tapado);
+    if (!s) return;
+    const lejos = Math.min(1, distancia / 50);
+    if (id === 'm4a1' && this.muestras.disparo) {
+      this.reproducir(this.muestras.disparo, s, {
+        ganancia: 0.82,
+        frecuencia: distancia > 2 ? 10000 - lejos * 8200 : null,
+        velocidad: 0.975 + Math.random() * 0.05,
+      });
+      return;
+    }
+    const t = this.ctx.currentTime;
+    const perfil = DISPAROS[id] ?? DISPAROS.m4a1;
+    this.rafaga(s, t, perfil.caida + 0.08, { frec: perfil.brillo * (1 - lejos * 0.68), ganancia: 0.85, caida: perfil.caida + lejos * 0.08 });
+    this.rafaga(s, t, 0.05, { frec: perfil.chasquido, tipo: 'highpass', ganancia: 0.45 * (1 - lejos), caida: 0.026 });
+    this.tono(s, t, { frec: perfil.grave, hasta: perfil.grave * 0.37, dur: perfil.caida, ganancia: perfil.cuerpo });
+    // Reflexión corta del patio, con distinta duración por arma.
+    this.rafaga(s, t + perfil.caida * 0.52, perfil.cola, { frec: 1050 - lejos * 400, ganancia: 0.16, caida: perfil.cola });
+  }
+
+  cuchillo(distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'cuchillo');
+    if (!s) return;
+    this.rafaga(s, t, 0.16, { frec: 1400, tipo: 'bandpass', q: 0.7, ganancia: 0.42, caida: 0.12 });
+    this.rafaga(s, t + 0.015, 0.10, { frec: 3400, tipo: 'bandpass', q: 1.4, ganancia: 0.13, caida: 0.08 });
+  }
+
+  vacio() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida();
+    this.rafaga(s, t, 0.03, { frec: 3000, tipo: 'bandpass', q: 4, ganancia: 0.6, caida: 0.02 });
+  }
+
+  recarga(duracion = 2.3) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida();
+    const clic = (dt, f, g = 0.7) => this.rafaga(s, t + dt, 0.04, { frec: f, tipo: 'bandpass', q: 3, ganancia: g, caida: 0.04 });
+    clic(duracion * 0.2, 1800); clic(duracion * 0.24, 1200);
+    clic(duracion * 0.7, 2200); clic(duracion * 0.74, 1500, 0.9);
+    clic(duracion * 0.88, 2600); clic(duracion * 0.92, 1900, 0.9);
+  }
+
+  paso(superficie, distancia = 0, pan = 0, tapado = false) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'paso', tapado);
+    if (!s) return;
+    if (superficie === 'metal') {
+      this.tono(s, t, { frec: 380 + Math.random() * 60, dur: .08, ganancia: .12, tipo: 'square' });
+      this.rafaga(s, t, .06, { frec: 2500, tipo: 'bandpass', q: 2, ganancia: .25, caida: .06 });
+    } else if (superficie === 'hormigon') {
+      this.tono(s, t, { frec: 125, hasta: 65, dur: .06, ganancia: .13 });
+      this.rafaga(s, t, .06, { frec: 1500, tipo: 'bandpass', ganancia: .25, caida: .045 });
+    } else this.rafaga(s, t, .085, { frec: 710 + Math.random() * 320, ganancia: .30, caida: .075 });
+  }
+
+  impacto(cabeza = false) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida();
+    this.tono(s, t, { frec: cabeza ? 1800 : 1200, hasta: cabeza ? 900 : 700, dur: 0.08, ganancia: 0.35, tipo: 'triangle' });
+    if (cabeza) this.tono(s, t + 0.04, { frec: 2600, dur: 0.07, ganancia: 0.2 });
+  }
+
+  impactoPared(distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'impacto');
+    if (!s) return;
+    this.rafaga(s, t, 0.06, { frec: 2400, tipo: 'bandpass', q: 1.5, ganancia: 0.3, caida: 0.05 });
+  }
+
+  dolor() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida();
+    this.tono(s, t, { frec: 90, hasta: 50, dur: 0.2, ganancia: 0.8 });
+    this.rafaga(s, t, 0.1, { frec: 400, ganancia: 0.4, caida: 0.1 });
+  }
+
+  aviso(tipo = 'inicio') {
+    if (!this.ctx) return;
+    if (tipo === 'inicio' || tipo === 'headshot') {
+      const reproducirVoz = (muestra) => this.reproducir(muestra, this.radio, { ganancia: 0.9 });
+      if (this.muestras[tipo]) reproducirVoz(this.muestras[tipo]);
+      else {
+        const pedido = performance.now();
+        this.cargas[tipo]?.then((muestra) => {
+          if (muestra && performance.now() - pedido < 1500) reproducirVoz(muestra);
+        });
+      }
+      return;
+    }
+    const t = this.ctx.currentTime, s = this.salida();
+    const notas = { fin: [880, 660, 440], tic: [1000], victoria: [523, 659, 784, 1046], compra: [740, 988] }[tipo] || [660];
+    notas.forEach((f, i) => this.tono(s, t + i * 0.13, { frec: f, dur: 0.12, ganancia: 0.25, tipo: 'square' }));
+  }
+}

@@ -1,0 +1,16 @@
+# Render: servidor autoritativo del duelo (WebSocket /ws, API /api, /salud).
+# La página del juego se publica aparte en Vercel con VITE_SERVIDOR apuntando a este servicio.
+# Plan gratis: se duerme tras ~15 min sin uso y su disco no es permanente (cuentas de prueba se reinician).
+services:
+  - type: web
+    name: dommo-servidor
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server/servidor.js
+    healthCheckPath: /salud
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DOMMO_ORIGENES
+        value: "*"

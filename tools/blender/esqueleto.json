@@ -1,0 +1,167 @@
+{
+  "nota": "Pose de enlace del esqueleto del juego (client/src/render/personaje.js), en metros, sistema del juego: x a la derecha del personaje, y arriba, frente hacia -z. Igual para Vega y Risco. clavicula_*: hueso de apoyo en el mismo punto que el hombro; el juego lo desliza hacia adelante cuando el brazo va adelante (omóplato), para que la espalda del hombro no se infle.",
+  "huesos": [
+    {
+      "n": "cadera",
+      "padre": null,
+      "p": [
+        0,
+        0.95,
+        0
+      ]
+    },
+    {
+      "n": "columna",
+      "padre": "cadera",
+      "p": [
+        0,
+        1.02,
+        0
+      ]
+    },
+    {
+      "n": "cuello",
+      "padre": "columna",
+      "p": [
+        0,
+        1.47,
+        0
+      ]
+    },
+    {
+      "n": "cabeza",
+      "padre": "cuello",
+      "p": [
+        0,
+        1.53,
+        0
+      ]
+    },
+    {
+      "n": "hombro_izq",
+      "padre": "columna",
+      "p": [
+        -0.23,
+        1.43,
+        0
+      ]
+    },
+    {
+      "n": "codo_izq",
+      "padre": "hombro_izq",
+      "p": [
+        -0.23,
+        1.14,
+        0
+      ]
+    },
+    {
+      "n": "mano_izq",
+      "padre": "codo_izq",
+      "p": [
+        -0.23,
+        0.89,
+        0
+      ]
+    },
+    {
+      "n": "hombro_der",
+      "padre": "columna",
+      "p": [
+        0.23,
+        1.43,
+        0
+      ]
+    },
+    {
+      "n": "codo_der",
+      "padre": "hombro_der",
+      "p": [
+        0.23,
+        1.14,
+        0
+      ]
+    },
+    {
+      "n": "mano_der",
+      "padre": "codo_der",
+      "p": [
+        0.23,
+        0.89,
+        0
+      ]
+    },
+    {
+      "n": "muslo_izq",
+      "padre": "cadera",
+      "p": [
+        -0.1,
+        0.91,
+        0
+      ]
+    },
+    {
+      "n": "rodilla_izq",
+      "padre": "muslo_izq",
+      "p": [
+        -0.1,
+        0.54,
+        0
+      ]
+    },
+    {
+      "n": "tobillo_izq",
+      "padre": "rodilla_izq",
+      "p": [
+        -0.1,
+        0.16,
+        0
+      ]
+    },
+    {
+      "n": "muslo_der",
+      "padre": "cadera",
+      "p": [
+        0.1,
+        0.91,
+        0
+      ]
+    },
+    {
+      "n": "rodilla_der",
+      "padre": "muslo_der",
+      "p": [
+        0.1,
+        0.54,
+        0
+      ]
+    },
+    {
+      "n": "tobillo_der",
+      "padre": "rodilla_der",
+      "p": [
+        0.1,
+        0.16,
+        0
+      ]
+    },
+    {
+      "n": "clavicula_izq",
+      "padre": "columna",
+      "p": [
+        -0.23,
+        1.43,
+        0
+      ]
+    },
+    {
+      "n": "clavicula_der",
+      "padre": "columna",
+      "p": [
+        0.23,
+        1.43,
+        0
+      ]
+    }
+  ]
+}

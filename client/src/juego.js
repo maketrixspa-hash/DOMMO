@@ -1,0 +1,824 @@
+// Prototipo jugable (entrega 1): recorrido del Patio Ferroviario con rival de práctica, rondas locales y medición.
+// La lógica de movimiento e impactos viene de /shared: la misma que usará el servidor autoritativo en la entrega 2.
+import * as THREE from 'three';
+import { JUGADOR, DUELO, CUCHILLO, armaPorId } from '../../shared/constantes.js';
+import { pasoFisico, alturaOjos, puntoOjos } from '../../shared/fisica.js';
+import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, frenarPorImpacto } from '../../shared/jugador.js';
+import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
+import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
+import { zonaEn } from '../../shared/mapas/construir.js';
+import { ECONOMIA, CHALECO, comprar, pagarRonda, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
+import { construirRejilla, buscarRuta, puntoEnRuta } from '../../shared/nav.js';
+import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara, perfilRetroceso } from '../../shared/retroceso.js';
+import { construirEscenario } from './render/escenario.js';
+import { Personaje } from './render/personaje.js';
+import { BrazosPrimeraPersona } from './render/brazos.js';
+import { texturaPolvo, texturaAgujero, texturaDestello } from './render/texturas.js';
+import { Particulas, superficieDe } from './render/particulas.js';
+import { enviarCaptura } from './captura.js';
+import { fijarCalidad, calidadActual } from './render/materiales.js';
+import { nivelGrafico } from './calidades.js';
+import { ESCENARIOS_BOT } from '../../shared/academia.js';
+import { entornoCielo } from './render/iluminacion.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const PASO = 1 / 60;
+const f1 = (n) => n.toFixed(1).replace('.', ',');
+const PERFILES_RIVAL = {
+  inicial: { reaccion: .56, giro: 3.0, error: .054, intervalo: .62, alcance: 29 },
+  intermedio: { reaccion: .33, giro: 4.5, error: .032, intervalo: .52, alcance: 36 },
+  avanzado: { reaccion: .20, giro: 5.8, error: .016, intervalo: .43, alcance: 44 },
+};
+const giroCorto = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const acercar = (a, b, paso) => a + Math.max(-paso, Math.min(paso, b - a));
+const sumar = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+const _arriba = new THREE.Vector3(0, 1, 0);
+// Trazadora visual (no cambia el tiro, que es instantáneo): metros sin dibujar junto al arma, velocidad, largo, grosor y opacidad.
+// angulo: grosor mínimo en pantalla (radianes de la vista), para que de lejos no quede bajo un píxel.
+const TRAZADORA = { inicio: 1.2, velocidad: 320, trazo: 5, radio: 0.011, angulo: 0.0032, opacidad: 0.85, geo: null };
+// Trazo afinado hacia atrás: punta casi blanca y cola anaranjada que se vuelve transparente. Mezcla normal (no aditiva)
+// para que se vea también contra el cielo claro de día.
+function geometriaTrazadora() {
+  const g = new THREE.CylinderGeometry(1, 0.35, 1, 6, 1, true);
+  const pos = g.attributes.position, col = [];
+  for (let i = 0; i < pos.count; i++) { const k = pos.getY(i) + 0.5; col.push(1, 0.6 + 0.3 * k, 0.2 + 0.4 * k, 0.15 + 0.85 * k); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  return g;
+}
+
+
+export class Juego {
+  constructor({ lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo }) {
+    Object.assign(this, { lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo });
+    // Calidad: en celular se bajan texturas, reflejos, sombras y la oclusión ambiental, nunca las siluetas.
+    this.movilCreado = movil;
+    this.renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: nivelGrafico(opciones.calidad, movil) !== 'minima',
+      powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    this.renderer.autoClear = false;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.62;
+    this.sombras = true;
+    this.renderer.shadowMap.enabled = this.sombras;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.camara = new THREE.PerspectiveCamera(opciones.fov, 1, 0.05, 900);
+    this.camara.rotation.order = 'YXZ';
+    this.camaraPlano = new THREE.OrthographicCamera(-30, 30, 42, -42, 1, 200);
+    this.corriendo = false;
+    window.__dommo = this;
+  }
+
+  iniciar({ mapa, personaje, personajeRival, lado, rival, arma, armaRival, situacion }) {
+    const calidad = nivelGrafico(this.opciones.calidad, this.movil);
+    fijarCalidad(calidad);
+    this.calidad = calidadActual();
+    const sombrasPrevias = this.renderer.shadowMap.enabled;
+    this.sombras = this.calidad.sombras > 0;
+    this.renderer.shadowMap.enabled = this.sombras;
+    if (sombrasPrevias !== this.sombras) this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.calidad.pixeles));
+    this.composer?.passes.forEach((pass) => pass.dispose());
+    this.composer?.dispose();
+    this.mapa = mapa;
+    this.idPersonaje = personaje;
+    this.idRival = personajeRival ?? (personaje === 'vega' ? 'risco' : 'vega');
+    this.armaPrincipal = armaPorId(arma).id;
+    this.armaRival = armaPorId(armaRival ?? arma).id;
+    this.lado = lado;
+    this.modoRival = rival;
+    this.escenarioBot = ESCENARIOS_BOT[situacion] ?? null;
+    this.escenarioBotId = this.escenarioBot ? situacion : null;
+
+    this.escena = new THREE.Scene();
+    this.escenario = construirEscenario(mapa, { sombras: this.sombras, ligero: calidad === 'minima' });
+    this.escena.add(this.escenario.grupo);
+    this.escena.fog = this.escenario.niebla;
+    this.escena.add(this.camara);
+    this.escena.environment = this.calidad.reflejos > 0 ? entornoCielo(this.renderer) : null;
+    this.escena.environmentIntensity = 0.65 * this.calidad.reflejos;
+    this.composer = null;
+    if (this.calidad.oclusion) {
+      // Oclusión ambiental (sombras de contacto entre objetos y suelo) solo en PC.
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.escena, this.camara));
+      const ao = new GTAOPass(this.escena, this.camara, 512, 512);
+      ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.5, scale: 1.1, samples: 12 });
+      ao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 });
+      ao.blendIntensity = 0.85;
+      // Efectos transparentes (polvo, destellos, trazadoras, marcas) no son sólidos: sin esto la oclusión los
+      // trataba como cuadrados opacos y dejaba un recuadro oscuro alrededor de cada impacto.
+      ao._overrideVisibility = function () {
+        this.scene.traverse((o) => {
+          const efecto = o.isSprite || (o.material?.transparent && o.material.depthWrite === false);
+          if ((o.isPoints || o.isLine || o.isLine2 || efecto) && o.visible) { o.visible = false; this._visibilityCache.push(o); }
+        });
+      };
+      this.composer.addPass(ao);
+      this.composer.addPass(new OutputPass());
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(this.lienzo.clientWidth, this.lienzo.clientHeight);
+    }
+
+    this.rejilla = construirRejilla(mapa);
+    this.rutasPlano = this.calcularRutas();
+    this.escena.add(this.rutasPlano.grupo);
+    this.rutasPlano.grupo.visible = false;
+
+    this.brazos = new BrazosPrimeraPersona(personaje, this.armaPrincipal);
+    this.brazos.escena.environment = this.escena.environment;
+    this.brazos.escena.environmentIntensity = 0.7 * this.calidad.reflejos;
+    if (!this.desafio) {
+      this.modeloRival = new Personaje(this.idRival, { sombras: this.sombras, arma: this.armaRival, vegaLigero: calidad !== 'completa' });
+      this.escena.add(this.modeloRival.grupo);
+    }
+    this.marcadores = this.crearMarcadoresPlano();
+
+    this.efectos = [];
+    this.agujeros = [];
+    this.trazadoras = [];
+    this.cajaPorId = new Map(mapa.cajas.map((b) => [b.id, b]));
+    // Chispas, esquirlas y luz del fogonazo (solo con efectos: el perfil mínimo los omite).
+    if (this.calidad.efectos !== false) {
+      this.chispas = new Particulas(this.escena, { max: 192, tam: 0.09, aditivo: true });
+      this.esquirlas = new Particulas(this.escena, { max: 256, tam: 0.06 });
+      this.luzBoca = new THREE.PointLight(0xffb36b, 0, 7, 2);
+      this.escena.add(this.luzBoca);
+    } else {
+      this.chispas = this.esquirlas = this.luzBoca = null;
+    }
+    this.tLuzBoca = 0;
+    this.puntos = [0, 0];
+    this.empates = 0;
+    this.ronda = 0;
+    this.reiniciarEconomia();
+    this.medir = false;
+    this.vistaPlano = false;
+    this.nuevaRonda();
+
+    this.acumulado = 0;
+    this.ultimo = performance.now();
+    this.corriendo = true;
+    this.pausado = false;
+    const bucle = (t) => {
+      if (!this.corriendo) return;
+      this.frame = requestAnimationFrame(bucle);
+      const dt = Math.max(0, Math.min(0.1, (t - this.ultimo) / 1000));
+      this.ultimo = t;
+      this.cuadro(dt);
+    };
+    this.frame = requestAnimationFrame(bucle);
+  }
+
+  // Captura en el motor desde una posición fija (para comparar antes/después). pose: { x, z, yaw, pitch, agachado }
+  async capturar(nombre, pose = null, tam = [1600, 900]) {
+    if (pose) { Object.assign(this.yo.estado, pose); this.ojoSuave = (pose.y ?? this.yo.estado.y) + alturaOjos(this.yo.estado); }
+    this.brazos.subida = 1; // la pestaña oculta no anima: el arma debe estar ya en posición
+    const pr = this.renderer.getPixelRatio();
+    this.renderer.setPixelRatio(1);
+    this.composer?.setPixelRatio(1);
+    this.tamCaptura = tam;
+    this.dibujar(0.016);
+    const r = await enviarCaptura(this.lienzo, nombre);
+    this.tamCaptura = null;
+    this.renderer.setPixelRatio(pr);
+    this.composer?.setPixelRatio(pr);
+    return r;
+  }
+
+  detener() {
+    this.corriendo = false;
+    cancelAnimationFrame(this.frame);
+    this.renderer.clear();
+  }
+
+  // ------------------------------------------------------------------ rondas
+  nuevaRonda() {
+    this.ronda++;
+    const aparicion = this.mapa.apariciones[this.lado];
+    const otra = this.mapa.apariciones[this.lado === 'A' ? 'B' : 'A'];
+    this.yo = crearJugadorSim(aparicion.x, 0, aparicion.z, aparicion.yaw, this.armaPrincipal);
+    this.yo.estado.pitch = 0;
+    this.apuntando = false;
+    this.retro = nuevoRetroceso();
+    this.ojoSuave = JUGADOR.ojosDePie;
+    this.rival = {
+      ...crearJugadorSim(otra.x, 0, otra.z, otra.yaw, this.armaRival), ruta: null, avance: 0, espera: 1.5, velocidad: 0, pasos: 0,
+      sensor: 0, atento: 0, avisoDisparo: 0, tiempoCombate: 0, vio: false, aCobertura: false,
+      ultimoCubierto: null, recibioDano: false,
+    };
+    if (this.escenarioBot) {
+      for (const [sim, lugar] of [[this.yo, this.escenarioBot.propio], [this.rival, this.escenarioBot.rival]]) {
+        const [x, z, yaw] = lugar;
+        Object.assign(sim.estado, { x, z, yaw });
+      }
+      this.rival.espera = 5;
+    }
+    // El rival de práctica compra chaleco cuando le alcanza (para probar los 4 tiros al cuerpo).
+    if (!this.cuentaRival.chaleco && this.cuentaRival.dinero >= CHALECO.precio) comprar(this.cuentaRival, 'chaleco', 'previa', 0);
+    this.modeloRival?.revivir();
+    this.brazos.sacar();
+    this.tiempo = DUELO.duracionRonda;
+    this.fase = 'previa';
+    this.tFase = 2;
+    this.recorrido = { activo: false, t: 0, metros: 0, hitos: [], visto: new Set() };
+    this.distPaso = 0;
+    this.hud.centro(`Ronda ${this.ronda}<small>${this.empates ? `Empates seguidos: ${this.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
+    this.audio.aviso('tic');
+  }
+
+  // ------------------------------------------------------------------ economía (chaleco)
+  reiniciarEconomia() {
+    this.cuenta = { dinero: ECONOMIA.inicial, chaleco: false };
+    this.cuentaRival = { dinero: ECONOMIA.inicial, chaleco: false };
+  }
+
+  puedeComprar() {
+    return enTiempoDeCompra(this.fase, DUELO.duracionRonda - this.tiempo) && this.yo.vivo
+      && !this.cuenta.chaleco && this.cuenta.dinero >= CHALECO.precio;
+  }
+
+  intentarCompra(articulo) {
+    const motivo = comprar(this.cuenta, articulo, this.fase, DUELO.duracionRonda - this.tiempo);
+    if (motivo) this.compraRechazada(motivo);
+    else this.compraHecha();
+  }
+
+  compraHecha() {
+    this.hud.aviso(`Chaleco puesto (−$${CHALECO.precio})`, 3);
+    this.audio.aviso('compra');
+  }
+
+  compraRechazada(motivo) { this.hud.aviso(TEXTO_RECHAZO[motivo] ?? (motivo === 'red' ? 'Sin conexión: no se pudo comprar' : 'No se pudo comprar'), 2); }
+
+  terminarRonda(resultado) {
+    if (this.fase !== 'jugando') return;
+    pagarRonda(this.cuenta, { gano: resultado === 'victoria', murio: !this.yo.vivo });
+    pagarRonda(this.cuentaRival, { gano: resultado === 'derrota', murio: !this.rival.vivo });
+    this.fase = 'fin';
+    this.tFase = DUELO.pausaEntreRondas;
+    if (resultado === 'victoria') {
+      this.puntos[0]++; this.empates = 0;
+      this.hud.centro('Ronda ganada');
+    } else if (resultado === 'derrota') {
+      this.puntos[1]++; this.empates = 0;
+      this.hud.centro('Ronda perdida');
+    } else {
+      this.empates++;
+      this.hud.centro(`Empate<small>${this.empates >= DUELO.empatesConsecutivosParaCerrar ? 'Dos empates seguidos: duelo cerrado sin ganador' : 'La ronda se repite'}</small>`);
+    }
+    this.audio.aviso('fin');
+  }
+
+  revisarFinDuelo() {
+    let res = null;
+    if (this.escenarioBot) res = this.puntos[0] ? 'victoria' : this.puntos[1] ? 'derrota' : 'sin_ganador';
+    if (this.puntos[0] >= DUELO.rondasParaGanar) res = 'victoria';
+    else if (this.puntos[1] >= DUELO.rondasParaGanar) res = 'derrota';
+    else if (this.empates >= DUELO.empatesConsecutivosParaCerrar) res = 'sin_ganador';
+    if (res) {
+      this.fase = 'duelo_fin';
+      if (res === 'victoria') this.audio.aviso('victoria');
+      this.alTerminarDuelo?.({ resultado: res, puntos: [...this.puntos], escenario: this.escenarioBot?.nombre,
+        situacion: this.escenarioBotId, segundos: Math.round(DUELO.duracionRonda - this.tiempo) });
+    }
+    return res;
+  }
+
+  revancha() {
+    this.puntos = [0, 0]; this.empates = 0; this.ronda = 0; this.reiniciarEconomia();
+    this.nuevaRonda();
+  }
+
+  // ------------------------------------------------------------------ cuadro
+  cuadro(dt) {
+    const e = this.entrada;
+    if (!this.pausado && this.fase !== 'duelo_fin') {
+      if (e.consumir('medir')) { this.medir = !this.medir; if (!this.medir) this.hud.medicion(null); }
+      if (e.consumir('vista')) this.vistaPlano = !this.vistaPlano;
+      if (e.consumir('estilo')) { this.escenario.cambiarModo(this.escenario.modo === 'estilo' ? 'bloqueo' : 'estilo'); this.hud.aviso(this.escenario.modo === 'estilo' ? 'Vista de estilo' : 'Vista de bloqueo (cuadrícula de 1 m)'); }
+      if (e.consumir('comprar')) this.intentarCompra('chaleco');
+      if (e.consumir('reiniciarRonda')) { this.puntos = [0, 0]; this.empates = 0; this.ronda = 0; this.nuevaRonda(); }
+
+      this.tFase -= dt;
+      if (this.fase === 'previa' && this.tFase <= 0) { this.fase = 'jugando'; this.hud.centro('¡Adelante!', 1); this.audio.aviso('inicio'); }
+      if (this.fase === 'jugando') {
+        this.tiempo -= dt;
+        if (this.tiempo <= 0) { this.tiempo = 0; this.terminarRonda('empate'); }
+      }
+      if (this.fase === 'fin' && this.tFase <= 0 && !this.revisarFinDuelo()) this.nuevaRonda();
+
+      this.acumulado += dt;
+      let pasos = 0;
+      while (this.acumulado >= PASO && pasos < 6) { this.pasoJugador(PASO); this.pasoRival(PASO); this.acumulado -= PASO; pasos++; }
+    } else {
+      e.tomarMirada();
+    }
+    this.actualizarEfectos(dt);
+    this.dibujar(dt);
+  }
+
+  pasoJugador(dt) {
+    const e = this.entrada, yo = this.yo, s = yo.estado;
+    const congelado = this.fase === 'previa';
+    const apuntar = e.mantener.apuntar;
+    const cambiarArma = e.consumir('cambiarArma');
+    const [dy, dp] = e.tomarMirada();
+    const zoom = apuntar && !cambiarArma && puedeApuntar(yo) ? armaPorId(yo.armaPrincipal).zoom : 1;
+    s.yaw += dy * zoom;
+    s.pitch = Math.max(-1.45, Math.min(1.45, s.pitch + dp * zoom));
+    this.brazos.mover(dy * 600, dp * 600);
+
+    const mov = congelado ? { adelante: 0, derecha: 0 } : e.movimiento();
+    const antes = [s.x, s.z];
+    pasoFisico(s, { ...mov, saltar: !congelado && e.consumir('saltar'), agachar: e.mantener.agachar,
+      caminar: e.mantener.caminar, arrastrarse: e.mantener.arrastrarse }, dt, this.mapa, factorMovimiento(yo, this.apuntando));
+    const recorrido = Math.hypot(s.x - antes[0], s.z - antes[1]);
+
+    // Pasos audibles al correr (caminar o ir agachado es silencioso, como en los tácticos clásicos).
+    const vel = Math.hypot(s.vx, s.vz);
+    if (s.enSuelo && vel > 3) {
+      this.distPaso += recorrido;
+      if (this.distPaso > 1.7) { this.distPaso = 0; this.sonidoPaso(s); }
+    }
+
+    // Cronómetro de recorrido para medir distancias reales desde la aparición.
+    const ap = this.mapa.apariciones[this.lado];
+    const fuera = Math.hypot(s.x - ap.x, s.z - ap.z) > 2.5;
+    const r = this.recorrido;
+    if (!r.activo && fuera && !r.terminado) { r.activo = true; r.t = 0; r.metros = 0; r.hitos = []; r.visto = new Set(); }
+    if (r.activo) {
+      r.t += dt; r.metros += recorrido;
+      const z = zonaEn(this.mapa, s.x, s.z);
+      if (z && !r.visto.has(z)) { r.visto.add(z); r.hitos.push(`${z}: ${f1(r.t)} s · ${f1(r.metros)} m`); }
+      const otra = this.mapa.apariciones[this.lado === 'A' ? 'B' : 'A'];
+      if (Math.hypot(s.x - otra.x, s.z - otra.z) < 2.5) { r.activo = false; r.terminado = true; r.hitos.push(`Llegada a la aparición rival: ${f1(r.t)} s`); }
+    }
+    if (!fuera && r.terminado) r.terminado = false;
+
+    pasoRetroceso(this.retro, yo.armaPrincipal, dt);
+    const ataque = pasoArma(yo, {
+      apuntar, cambiarArma, recargar: e.consumir('recargar'), disparar: e.mantener.disparar,
+    }, dt, { disparar: this.fase === 'jugando' });
+    this.apuntando = ataque.apuntando;
+    if (ataque.recargo) this.efectoRecarga();
+    if (ataque.vacio) this.audio.vacio();
+    if (ataque.inicioGolpe) this.efectoAtaquePropio('cuchillo', ataque.inicioGolpe);
+    if (ataque.disparo) this.disparar(ataque.disparo);
+  }
+
+  efectoRecarga() {
+    const { tiempoRecarga } = armaPorId(this.yo.armaPrincipal);
+    this.brazos.recargar(tiempoRecarga);
+    this.audio.recarga(tiempoRecarga);
+  }
+
+  dispersionActual(apuntando = this.apuntando) {
+    return dispersion(this.yo, apuntando);
+  }
+
+  sonidoPaso(estado, rival = false) {
+    const { x, y, z } = estado;
+    const propio = this.yo.estado;
+    const distancia = rival ? Math.hypot(x - propio.x, y - propio.y, z - propio.z) : 0;
+    if (distancia >= 22) return;
+    const soporte = y > .1 && this.mapa.cajas.find((b) => {
+      if (!b.colision || Math.abs(b.y1 - y) > .17) return false;
+      const [lx, lz] = aLocal(b, x, z);
+      return Math.abs(lx) <= b.hw + .07 && Math.abs(lz) <= b.hd + .07;
+    });
+    const zona = zonaEn(this.mapa, x, z);
+    const metal = soporte?.tipo === 'vagon' || (this.mapa.id === 'central_invernal' && ['anden', 'escalera'].includes(soporte?.tipo));
+    const superficie = metal ? 'metal' : soporte || /Bodega|Casa de Máquinas|Sala de Turbinas/.test(zona) ? 'hormigon' : this.mapa.superficie ?? 'tierra';
+    const pan = rival ? ((x - propio.x) * Math.cos(propio.yaw) - (z - propio.z) * Math.sin(propio.yaw)) / Math.max(1, distancia) : 0;
+    this.audio.paso(superficie, distancia, pan, rival && this.audioTapado(x, y + .55, z));
+  }
+
+  audioTapado(x, y, z) {
+    const s = this.yo.estado;
+    return !hayLineaDeVision(this.mapa.cajas, puntoOjos(s), [x, y, z]);
+  }
+
+  efectoAtaquePropio(arma, golpe) {
+    if (arma === 'cuchillo') {
+      this.brazos.cortar(golpe);
+      this.audio.cuchillo?.();
+    } else {
+      this.brazos.disparar(perfilRetroceso(arma).empuje);
+      this.destelloBoca(this.camara.localToWorld(new THREE.Vector3(0.12, -0.08, -0.75)));
+      this.audio.disparo(0, 0, arma);
+    }
+  }
+
+  disparar({ arma, dispersion, golpe }) {
+    const s = this.yo.estado;
+    const fusil = arma !== 'cuchillo';
+    const origen = puntoOjos(s);
+    const dir = direccionDisparo(s.yaw + this.retro.yaw, s.pitch + this.retro.pitch, dispersion, () => [Math.random() * 2 - 1, Math.random() * 2 - 1]);
+    const objetivos = [{ id: 'rival', vivo: this.rival.vivo, estado: this.rival.estado }];
+    const imp = resolverAtaque(this.mapa, objetivos, 'yo', origen, dir, arma, golpe);
+    if (fusil && this.modoRival === 'reactivo' && Math.hypot(s.x - this.rival.estado.x, s.z - this.rival.estado.z) < 24) {
+      this.rival.avisoDisparo = .85;
+    }
+    // Retroceso propio de cada arma (después del disparo: la bala sale hacia donde apuntabas).
+    if (fusil) aplicarDisparo(this.retro, arma);
+    if (fusil) this.trazadora(this.bocaPropia(), imp?.punto ?? sumar(origen, dir, armaPorId(arma).alcance));
+    // El gancho ya se animó al lanzarlo; aquí solo llega su golpe.
+    if (golpe !== 'gancho') this.efectoAtaquePropio(arma, golpe);
+    if (!imp) return;
+    this.impactarMadera(imp);
+    if (imp.tipo === 'jugador') {
+      const dano = danoConChaleco(imp.dano, imp.zona, this.cuentaRival.chaleco);
+      this.rival.salud -= dano;
+      frenarPorImpacto(this.rival);
+      this.rival.recibioDano = true;
+      this.hud.golpe(imp.zona);
+      this.audio.impacto(fusil && imp.zona === 'cabeza');
+      this.modeloRival.recibirImpacto();
+      this.hud.aviso(`Impacto: ${imp.zona}${imp.atravesadas?.length ? ' a través de madera' : ''}${dano !== imp.dano ? ' con chaleco' : ''} (−${dano})`, 2.5);
+      this.polvo(imp.punto, 0x8a2a1a);
+      if (this.rival.salud <= 0 && this.rival.vivo) {
+        this.rival.vivo = false;
+        this.modeloRival.morir();
+        const enCabeza = fusil && imp.zona === 'cabeza';
+        if (enCabeza) this.audio.aviso('headshot');
+        this.hud.aviso(enCabeza ? 'Rival eliminado de un tiro a la cabeza' : 'Rival eliminado');
+        this.terminarRonda('victoria');
+      }
+    } else if (fusil) {
+      this.impactoMundo(imp.punto, imp.n, imp.caja);
+      this.audio.impactoPared(imp.t, 0);
+    }
+  }
+
+  impactarMadera(impacto) {
+    for (const r of impacto.atravesadas ?? []) this.impactoMundo(r.punto, r.n, r.caja);
+  }
+
+  // ------------------------------------------------------------------ rival de práctica
+  pasoRival(dt) {
+    const r = this.rival, s = r.estado;
+    if (!r.vivo || this.modoRival === 'quieto' || this.fase === 'previa') { r.velocidad = 0; return; }
+    if (this.modoRival === 'reactivo') {
+      if (this.fase !== 'jugando' || !this.yo.vivo) { r.velocidad = 0; return; }
+      if (this.combateRival(dt)) return;
+    }
+    if (!r.ruta) {
+      r.espera -= dt;
+      if (r.espera > 0) { r.velocidad = 0; return; }
+      // Elige un punto de paso al azar del lado propio y vuelve a su aparición.
+      const rutas = this.mapa.rutas;
+      const pasoRuta = rutas[Math.floor(Math.random() * rutas.length)].paso;
+      const sB = this.lado === 'A' ? -1 : 1;
+      const destino = r.haciaCentro === false ? this.mapa.apariciones[this.lado === 'A' ? 'B' : 'A'] : { x: pasoRuta[0] * sB, z: pasoRuta[1] * sB };
+      r.haciaCentro = r.haciaCentro === false;
+      r.ruta = buscarRuta(this.rejilla, s.x, s.z, destino.x, destino.z);
+      r.avance = 0;
+      if (!r.ruta) { r.espera = 1; return; }
+    }
+    s.frenado = Math.max(0, (s.frenado || 0) - JUGADOR.recuperaFrenado * dt);
+    const vel = JUGADOR.velocidadCorrer * 0.8 * (1 - s.frenado);
+    r.avance += vel * dt;
+    const [x, y, z, yaw] = puntoEnRuta(r.ruta.puntos, r.avance);
+    const antes = [s.x, s.z];
+    s.x = x; s.y = y; s.z = z;
+    s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * Math.min(1, dt * 8);
+    r.velocidad = Math.hypot(s.x - antes[0], s.z - antes[1]) / dt;
+    r.pasos += r.velocidad * dt;
+    if (r.pasos > 1.7) {
+      r.pasos = 0;
+      this.sonidoPaso(s, true);
+    }
+    if (r.avance >= r.ruta.largo) { r.ruta = null; r.aCobertura = false; r.espera = 1 + Math.random() * 1.5; }
+  }
+
+  combateRival(dt) {
+    const r = this.rival, s = r.estado, objetivo = this.yo.estado;
+    const p = PERFILES_RIVAL[this.opciones.nivelBot] ?? PERFILES_RIVAL.inicial;
+    const dx = objetivo.x - s.x, dz = objetivo.z - s.z, distancia = Math.hypot(dx, dz);
+    const yaw = Math.atan2(-dx, -dz);
+    const origen = [s.x, s.y + alturaOjos(s), s.z];
+    const blanco = [objetivo.x, objetivo.y + alturaOjos(objetivo) - .27, objetivo.z];
+    r.avisoDisparo = Math.max(0, r.avisoDisparo - dt);
+    r.tiempoCombate += dt;
+    r.sensor -= dt;
+    if (r.sensor <= 0) {
+      r.sensor = .085;
+      const oye = distancia < 15 && Math.hypot(objetivo.vx, objetivo.vz) > 3.2;
+      const alFrente = Math.abs(giroCorto(s.yaw, yaw)) < 1.05;
+      const lineaLibre = hayLineaDeVision(this.mapa.cajas, origen, blanco);
+      r.vio = distancia < p.alcance && lineaLibre && (alFrente || oye || r.avisoDisparo > 0 || r.atento > 0);
+      if (!lineaLibre) r.ultimoCubierto = [s.x, s.z];
+    }
+    r.atento = r.vio ? Math.min(1, r.atento + dt) : Math.max(0, r.atento - dt * 3);
+
+    const necesitaRecargar = r.cargador <= 3 && r.reserva > 0;
+    if (!r.aCobertura && r.vio && (necesitaRecargar || (r.recibioDano && r.salud <= 65)) && r.ultimoCubierto) {
+      const [x,z] = r.ultimoCubierto;
+      const retiro = Math.hypot(x-s.x,z-s.z);
+      if (retiro > 1.2 && retiro < 12) {
+        const ruta = buscarRuta(this.rejilla,s.x,s.z,x,z);
+        if (ruta) { r.ruta = ruta; r.avance = 0; r.aCobertura = true; }
+      }
+    }
+    r.recibioDano = false;
+    const apuntando = r.vio && !r.aCobertura;
+    if (apuntando) {
+      const fase = r.tiempoCombate;
+      const desvio = p.error * Math.sin(fase * 3.9);
+      s.yaw += acercar(0,giroCorto(s.yaw,yaw + desvio),p.giro * dt);
+      s.pitch = acercar(s.pitch,Math.atan2(blanco[1]-origen[1],distancia) + p.error * .42 * Math.cos(fase * 4.3),p.giro*dt);
+      r.velocidad = 0;
+    }
+    const pulso = r.tiempoCombate % p.intervalo < p.intervalo * .36;
+    const ataque = pasoArma(r, { apuntar: apuntando, recargar: necesitaRecargar,
+      disparar: apuntando && r.atento >= p.reaccion && Math.abs(giroCorto(s.yaw,yaw)) < .14 && pulso }, dt, { disparar: true });
+    if (ataque.recargo) this.modeloRival.recargar(armaPorId(r.armaPrincipal).tiempoRecarga);
+    if (ataque.disparo) {
+      const d = direccionDisparo(s.yaw,s.pitch,ataque.disparo.dispersion);
+      const golpe = resolverAtaque(this.mapa,[{ id:'jugador', vivo:this.yo.vivo, estado:objetivo }],'bot',origen,d,r.arma);
+      this.modeloRival.disparar();
+      this.destelloBoca(new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...d), 0.7));
+      this.trazadora(new THREE.Vector3(...sumar(origen, d, 0.7)), golpe?.punto ?? sumar(origen, d, armaPorId(r.arma).alcance));
+      this.impactarMadera(golpe ?? {});
+      if (golpe?.tipo === 'mundo') this.impactoMundo(golpe.punto, golpe.n, golpe.caja);
+      this.audio.disparo(distancia, (Math.cos(objetivo.yaw) * -dx + Math.sin(objetivo.yaw) * dz) / Math.max(1,distancia), r.arma);
+      if (golpe?.tipo === 'jugador') {
+        const dano = danoConChaleco(golpe.dano,golpe.zona,this.cuenta.chaleco);
+        this.yo.salud = Math.max(0,this.yo.salud - dano);
+        frenarPorImpacto(this.yo);
+        this.audio.dolor(); this.hud.dano();
+        if (!this.yo.salud) { this.yo.vivo = false; this.terminarRonda('derrota'); }
+      }
+    }
+    return apuntando;
+  }
+
+  // ------------------------------------------------------------------ efectos
+  polvo(p, color, tam = 1) {
+    if (this.calidad.efectos === false) return;
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaPolvo(), color, transparent: true, depthWrite: false }));
+    m.position.set(...p);
+    m.scale.setScalar(0.25 * tam);
+    this.escena.add(m);
+    this.efectos.push({ m, t: 0, dur: 0.45 * Math.sqrt(tam), tam });
+  }
+
+// Boca del arma propia en el mundo (la misma que usa el fogonazo).
+  bocaPropia() { return this.camara.localToWorld(new THREE.Vector3(0.12, -0.08, -0.75)); }
+
+  // Trazadora tenue: un trazo fino y cálido que viaja del arma al impacto. Los primeros metros no se dibujan
+  // (cerca de la cámara un trazo se ve grueso) y el último tramo se apaga al llegar.
+  trazadora(desde, hasta) {
+    const fin = hasta instanceof THREE.Vector3 ? hasta : new THREE.Vector3(...hasta);
+    const largo = desde.distanceTo(fin);
+    if (largo < TRAZADORA.inicio + 0.5) return;
+    let t = this.trazadoras.find((x) => x.t === null);
+    if (!t) {
+      if (this.trazadoras.length >= 24) t = this.trazadoras.reduce((a, b) => (a.t > b.t ? a : b));
+      else {
+        TRAZADORA.geo ??= geometriaTrazadora();
+        const m = new THREE.Mesh(TRAZADORA.geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: TRAZADORA.opacidad,
+          depthWrite: false, fog: false }));
+        m.frustumCulled = false;
+        this.escena.add(m);
+        t = { m, t: null, desde: new THREE.Vector3(), dir: new THREE.Vector3() };
+        this.trazadoras.push(t);
+      }
+    }
+    t.desde.copy(desde);
+    t.dir.subVectors(fin, desde).normalize();
+    t.largo = largo;
+    t.t = 0;
+    t.m.quaternion.setFromUnitVectors(_arriba, t.dir);
+    t.m.visible = false; // se muestra en el próximo cuadro, ya ubicada
+  }
+
+  actualizarTrazadoras(dt) {
+    for (const t of this.trazadoras) {
+      if (t.t === null) continue;
+      t.t += dt;
+      const cabeza = Math.min(t.largo, TRAZADORA.inicio + t.t * TRAZADORA.velocidad);
+      const cola = Math.max(TRAZADORA.inicio, cabeza - TRAZADORA.trazo);
+      const apagar = cabeza >= t.largo ? Math.max(0, 1 - (t.t - (t.largo - TRAZADORA.inicio) / TRAZADORA.velocidad) / 0.05) : 1;
+      if (apagar <= 0 || cabeza - cola < 0.01) { t.m.visible = false; t.t = null; continue; }
+      t.m.visible = true;
+      t.m.material.opacity = TRAZADORA.opacidad * apagar;
+      t.m.position.copy(t.desde).addScaledVector(t.dir, (cabeza + cola) / 2);
+      const radio = Math.max(TRAZADORA.radio, t.m.position.distanceTo(this.camara.position) * TRAZADORA.angulo);
+      t.m.scale.set(radio, cabeza - cola, radio);
+    }
+  }
+
+  // Destello breve en el punto del impacto: deja claro dónde pegó la bala, incluso de lejos.
+  chispazo(p, n) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaDestello(), color: 0xffe2b0, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set(p[0] + n[0] * 0.03, p[1] + n[1] * 0.03, p[2] + n[2] * 0.03);
+    m.material.rotation = Math.random() * Math.PI;
+    this.escena.add(m);
+    this.efectos.push({ m, t: 0, dur: 0.09, tam: 0.7, destello: true });
+  }
+
+  // Luz breve del fogonazo: ilumina las paredes cercanas durante ~50 ms.
+  destelloBoca(posicion) {
+    if (!this.luzBoca) return;
+    this.luzBoca.position.copy(posicion);
+    this.tLuzBoca = 0.05;
+  }
+
+  // Impacto en el escenario según la superficie: chispas en metal, polvo y trozos en hormigón,
+  // astillas en madera y tierra en el suelo. Siempre deja la marca de la bala.
+  impactoMundo(p, n, idCaja) {
+    const tipo = superficieDe(this.cajaPorId?.get(idCaja), p, n);
+    this.agujero(p, n, tipo);
+    this.chispazo(p, n);
+    if (!this.esquirlas) return tipo;
+    if (tipo === 'metal') {
+      this.chispas.emitir(p, n, 12, { color: 0xfff0c0, velocidad: 6, abanico: 0.9, vida: 0.3, gravedad: 9.8, variacion: 0.1 });
+      this.polvo(p, 0x8d8f92, 0.6);
+    } else if (tipo === 'madera') {
+      this.esquirlas.emitir(p, n, 8, { color: 0x8c6239, velocidad: 2.6, abanico: 0.7, vida: 0.6 });
+      this.polvo(p, 0xbc925f);
+    } else if (tipo === 'suelo') {
+      this.esquirlas.emitir(p, n, 6, { color: 0x75664f, velocidad: 2, abanico: 0.5, vida: 0.5 });
+      this.polvo(p, 0xa89478, 1.3);
+    } else {
+      this.esquirlas.emitir(p, n, 7, { color: 0x8e8a83, velocidad: 2.8, abanico: 0.6, vida: 0.5 });
+      this.polvo(p, 0xcbc5ba, 1.15);
+    }
+    return tipo;
+  }
+
+  // Marca de bala (también en calidad mínima: es un plano chico). Quedan las últimas 60.
+  agujero(p, n, tipo = 'hormigon') {
+    let a = this.agujeros.length >= 60 ? this.agujeros.shift() : null;
+    if (!a) {
+      a = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: texturaAgujero(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      this.escena.add(a);
+    }
+    const normal = new THREE.Vector3(...n);
+    a.position.set(p[0], p[1], p[2]).addScaledVector(normal, 0.005);
+    a.lookAt(a.position.clone().add(normal));
+    a.rotateZ(Math.random() * Math.PI * 2);
+    a.scale.setScalar(tipo === 'metal' ? 0.6 : tipo === 'suelo' ? 1.2 : 0.85 + Math.random() * 0.3);
+    this.agujeros.push(a);
+  }
+
+  actualizarEfectos(dt) {
+    this.actualizarTrazadoras(dt);
+    this.chispas?.actualizar(dt);
+    this.esquirlas?.actualizar(dt);
+    if (this.luzBoca) {
+      this.tLuzBoca = Math.max(0, this.tLuzBoca - dt);
+      this.luzBoca.intensity = this.tLuzBoca > 0 ? 70 * (this.tLuzBoca / 0.05) : 0;
+    }
+    this.efectos = this.efectos.filter((e) => {
+      e.t += dt;
+      const k = e.t / e.dur;
+      e.m.scale.setScalar((e.destello ? 0.35 - k * 0.15 : 0.25 + k * 0.6) * (e.tam ?? 1));
+      e.m.material.opacity = 1 - k;
+      if (k >= 1) { this.escena.remove(e.m); e.m.material.dispose(); return false; }
+      return true;
+    });
+  }
+
+  // ------------------------------------------------------------------ medición y plano
+  calcularRutas() {
+    const grupo = new THREE.Group();
+    const A = this.mapa.apariciones.A, B = this.mapa.apariciones.B;
+    const rutas = [];
+    for (const r of this.mapa.rutas) {
+      const ida = buscarRuta(this.rejilla, A.x, A.z, r.paso[0], r.paso[1]);
+      const vuelta = buscarRuta(this.rejilla, r.paso[0], r.paso[1], B.x, B.z);
+      if (!ida || !vuelta) continue;
+      const puntos = [...ida.puntos, ...vuelta.puntos.slice(1)];
+      const geo = new THREE.BufferGeometry().setFromPoints(puntos.map((p) => new THREE.Vector3(p[0], p[1] + 0.15, p[2])));
+      grupo.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: r.color, depthTest: false })));
+      rutas.push({ ...r, largo: ida.largo + vuelta.largo });
+    }
+    return { grupo, rutas };
+  }
+
+  crearMarcadoresPlano() {
+    const g = new THREE.Group();
+    const flecha = (color) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 3), new THREE.MeshBasicMaterial({ color, depthTest: false }));
+      m.rotation.x = -Math.PI / 2;
+      const c = new THREE.Group(); c.add(m); c.renderOrder = 10;
+      return c;
+    };
+    g.yo = flecha(0x2f80ed); g.rival = flecha(0xeb5757);
+    g.add(g.yo, g.rival);
+    g.visible = false;
+    this.escena.add(g);
+    return g;
+  }
+
+  textoMedicion() {
+    const s = this.yo.estado, r = this.rival.estado;
+    const o = [s.x, s.y + alturaOjos(s), s.z];
+    const d = direccionDisparo(s.yaw, s.pitch);
+    const pared = rayoMundo(this.mapa.cajas, ...o, ...d, 300);
+    const rv = this.rival.vivo ? rayoContraJugador(r, ...o, ...d, pared ? pared.t : 300) : null;
+    const aMira = rv ? `${f1(rv.t)} m (rival, ${rv.zona})` : pared ? `${f1(pared.t)} m` : '—';
+    const rec = this.recorrido;
+    return `<b>Medición</b><br>
+      Posición: x ${f1(s.x)} · z ${f1(s.z)} · altura ${f1(s.y)} m<br>
+      Distancia a la mira: <b>${aMira}</b><br>
+      Distancia al rival: ${f1(Math.hypot(r.x - s.x, r.z - s.z))} m<br>
+      Velocidad: ${f1(Math.hypot(s.vx, s.vz))} m/s<br>
+      Recorrido desde la salida: <b>${f1(rec.t)} s · ${f1(rec.metros)} m</b>${rec.activo ? '' : ' (detenido)'}<br>
+      ${rec.hitos.slice(-6).map((h) => `· ${h}`).join('<br>')}`;
+  }
+
+  orientacionCamara(s) {
+    const [sy, sp] = sacudidaCamara(this.retro, performance.now() / 1000);
+    return [s.yaw + this.retro.yaw + sy, s.pitch + this.retro.pitch + sp];
+  }
+
+  // ------------------------------------------------------------------ dibujo
+  dibujar(dt) {
+    const s = this.yo.estado;
+    const w = this.tamCaptura ? this.tamCaptura[0] : this.lienzo.clientWidth, h = this.tamCaptura ? this.tamCaptura[1] : this.lienzo.clientHeight;
+    if (this.lienzo.width !== Math.floor(w * this.renderer.getPixelRatio()) || this.lienzo.height !== Math.floor(h * this.renderer.getPixelRatio())) {
+      this.renderer.setSize(w, h, false);
+      if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+    }
+    const aspecto = w / Math.max(1, h);
+    const telescopica = this.yo.vivo && !this.vistaPlano && this.apuntando && this.yo.arma !== 'cuchillo'
+      && this.yo.armaPrincipal === 'sniper' && this.brazos.apuntar > 0.75;
+
+    // Rival.
+    const r = this.rival.estado, mr = this.modeloRival;
+    if (mr) {
+      mr.grupo.position.set(r.x, r.y, r.z);
+      mr.grupo.rotation.y = r.yaw;
+      mr.equiparArma(this.rival.arma ?? this.armaRival);
+      mr.actualizar(dt, {
+        adelante: this.rival.velocidad, derecha: this.rival.velocidadLateral ?? 0,
+        agachado: r.agachado, tendido: r.tendido, enSuelo: r.enSuelo, pitch: r.pitch,
+      });
+    }
+
+    // Cámara en primera persona (suaviza escalones y agacharse).
+    const altoOjos = this.yo.vivo ? alturaOjos(s) : 0.28;
+    this.ojoSuave += (s.y + altoOjos - this.ojoSuave) * Math.min(1, dt * 14);
+    const [ojoX, , ojoZ] = this.yo.vivo ? puntoOjos(s) : [s.x, 0, s.z];
+    this.camara.position.set(ojoX, this.ojoSuave, ojoZ);
+    const [yaw, pitch] = this.orientacionCamara(s);
+    this.camara.rotation.set(pitch, yaw, 0);
+    const fovObjetivo = this.apuntando ? this.opciones.fov * armaPorId(this.yo.armaPrincipal).zoom : this.opciones.fov;
+    this.camara.fov += (fovObjetivo - this.camara.fov) * Math.min(1, dt * 14);
+    this.camara.aspect = aspecto;
+    this.camara.updateProjectionMatrix();
+
+    this.renderer.clear();
+    const techos = this.escenario.grupo.children.filter((m) => m.userData.tipo === 'techo');
+    if (this.vistaPlano) {
+      const L = this.mapa.limites;
+      const alto = (L.maxZ - L.minZ) / 2 + 2, ancho = Math.max(alto * aspecto, (L.maxX - L.minX) / 2 + 2);
+      const altoFinal = Math.max(alto, ancho / aspecto);
+      Object.assign(this.camaraPlano, { left: -altoFinal * aspecto, right: altoFinal * aspecto, top: altoFinal, bottom: -altoFinal });
+      this.camaraPlano.position.set(0, 80, 0);
+      this.camaraPlano.up.set(0, 0, -1);
+      this.camaraPlano.lookAt(0, 0, 0);
+      this.camaraPlano.updateProjectionMatrix();
+      techos.forEach((t) => (t.visible = false));
+      this.rutasPlano.grupo.visible = true;
+      this.marcadores.visible = true;
+      this.marcadores.yo.position.set(s.x, 6, s.z); this.marcadores.yo.rotation.y = s.yaw;
+      this.marcadores.rival.position.set(r.x, 6, r.z); this.marcadores.rival.rotation.y = r.yaw;
+      this.escena.fog = null;
+      this.renderer.render(this.escena, this.camaraPlano);
+      techos.forEach((t) => (t.visible = true));
+      this.escena.fog = this.escenario.niebla;
+      this.marcadores.visible = false;
+      this.rutasPlano.grupo.visible = false;
+    } else {
+      this.rutasPlano.grupo.visible = this.medir;
+      if (this.composer && this.escenario.modo === 'estilo') this.composer.render(dt);
+      else this.renderer.render(this.escena, this.camara);
+      if (this.yo.vivo) {
+        this.brazos.actualizar(dt, { arma: this.yo.arma, velocidad: Math.hypot(s.vx, s.vz), apuntando: this.apuntando, agachado: s.agachado, enSuelo: s.enSuelo, aspecto });
+        // Con el ojo en la mira telescópica no se ven las manos ni el arma.
+        if (!telescopica) {
+          this.renderer.clearDepth();
+          this.renderer.render(this.brazos.escena, this.brazos.camara);
+        }
+      }
+    }
+
+    this.hud.actualizar(dt, {
+      salud: this.yo.salud, cargador: this.yo.cargador, reserva: this.yo.reserva, tiempo: this.tiempo,
+      puntos: this.puntos, nombres: ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], lugar: zonaEn(this.mapa, s.x, s.z),
+      arma: this.yo.arma, armaPrincipal: this.yo.armaPrincipal, apuntando: this.apuntando,
+      recargando: this.yo.vivo && this.yo.recarga > 0, progresoRecarga: 1 - this.yo.recarga / armaPorId(this.yo.armaPrincipal).tiempoRecarga,
+      dispersion: this.dispersionActual(), ocultarMira: !this.yo.vivo || this.vistaPlano,
+      telescopica, dinero: this.cuenta?.dinero ?? 0, chaleco: !!this.cuenta?.chaleco, compra: !!this.cuenta && this.puedeComprar(), tactil: this.movil,
+    });
+    if (this.medir) this.hud.medicion(this.textoMedicion());
+  }
+}

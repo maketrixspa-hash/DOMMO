@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="968" height="744" viewBox="0 0 968 744" font-family="Tahoma, Verdana, sans-serif">
+<rect width="100%" height="100%" fill="#1e1c1a"/>
+<text x="40" y="30" fill="#f0e6d2" font-size="20" font-weight="bold">Rapa Nui · Costa de los Moáis — vista superior</text>
+<rect x="40" y="80" width="528" height="624" fill="#3b3128"/>
+<line x1="64" y1="80" x2="64" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="124" y1="80" x2="124" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="184" y1="80" x2="184" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="244" y1="80" x2="244" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="304" y1="80" x2="304" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="364" y1="80" x2="364" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="424" y1="80" x2="424" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="484" y1="80" x2="484" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="544" y1="80" x2="544" y2="704" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="92" x2="568" y2="92" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="152" x2="568" y2="152" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="212" x2="568" y2="212" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="272" x2="568" y2="272" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="332" x2="568" y2="332" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="392" x2="568" y2="392" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="452" x2="568" y2="452" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="512" x2="568" y2="512" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="572" x2="568" y2="572" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="632" x2="568" y2="632" stroke="#ffffff" stroke-opacity="0.06"/>
+<line x1="40" y1="692" x2="568" y2="692" stroke="#ffffff" stroke-opacity="0.06"/>
+<polygon points="40,80 568,80 568,704 40,704" fill="#b49a74" fill-opacity="0.55"/>
+<rect transform="translate(562.3,392) rotate(0)" x="-5.699999999999999" y="-312" width="11.399999999999999" height="624" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(45.70000000000002,392) rotate(-180)" x="-5.699999999999999" y="-312" width="11.399999999999999" height="624" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(304,698.3) rotate(0)" x="-264" y="-5.699999999999999" width="528" height="11.399999999999999" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(304,85.70000000000002) rotate(-180)" x="-264" y="-5.699999999999999" width="528" height="11.399999999999999" fill="#4a4640" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<rect transform="translate(199.60000000000002,304.4) rotate(-18.334649444186343)" x="-22.200000000000003" y="-17.4" width="44.400000000000006" height="34.8" fill="#f2c94c" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="199.60000000000002" y="308.4" fill="#1a1a1a" font-size="10" text-anchor="middle">1,0</text>
+<rect transform="translate(408.4,479.59999999999997) rotate(-198.3346494441863)" x="-22.200000000000003" y="-17.4" width="44.400000000000006" height="34.8" fill="#f2c94c" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="408.4" y="483.59999999999997" fill="#1a1a1a" font-size="10" text-anchor="middle">1,0</text>
+<rect transform="translate(304,392) rotate(19.48056503444799)" x="-36" y="-27.599999999999998" width="72" height="55.199999999999996" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="304" y="396" fill="#1a1a1a" font-size="10" text-anchor="middle">3,5</text>
+<rect transform="translate(145.60000000000002,462.79999999999995) rotate(6.875493541569878)" x="-28.799999999999997" y="-37.5" width="57.599999999999994" height="75" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="145.60000000000002" y="466.79999999999995" fill="#1a1a1a" font-size="10" text-anchor="middle">2,9</text>
+<rect transform="translate(438.40000000000003,518) rotate(-8.594366926962348)" x="-39" y="-27" width="78" height="54" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="438.40000000000003" y="522" fill="#1a1a1a" font-size="10" text-anchor="middle">3,3</text>
+<rect transform="translate(304,569.5999999999999) rotate(0)" x="-36.599999999999994" y="-5.16" width="73.19999999999999" height="10.32" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="304" y="573.5999999999999" fill="#1a1a1a" font-size="10" text-anchor="middle">2,4</text>
+<rect transform="translate(462.40000000000003,321.20000000000005) rotate(-173.12450645843012)" x="-28.799999999999997" y="-37.5" width="57.599999999999994" height="75" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="462.40000000000003" y="325.20000000000005" fill="#1a1a1a" font-size="10" text-anchor="middle">2,9</text>
+<rect transform="translate(169.60000000000002,266) rotate(-188.59436692696235)" x="-39" y="-27" width="78" height="54" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="169.60000000000002" y="270" fill="#1a1a1a" font-size="10" text-anchor="middle">3,3</text>
+<rect transform="translate(304,214.39999999999998) rotate(-180)" x="-36.599999999999994" y="-5.16" width="73.19999999999999" height="10.32" fill="#d9822b" stroke="#000" stroke-opacity="0.5" stroke-width="1"/>
+<text x="304" y="218.39999999999998" fill="#1a1a1a" font-size="10" text-anchor="middle">2,4</text>
+<polyline points="305.5,657.5 107.5,498.5 89.5,393.5 230.5,318.5 275.5,162.5 305.5,129.5" fill="none" stroke="#57bbed" stroke-width="2.5" stroke-opacity="0.9"/>
+<polyline points="305.5,129.5 500.5,285.5 521.5,393.5 485.5,543.5 305.5,657.5" fill="none" stroke="#57bbed" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+<polyline points="305.5,657.5 236.5,528.5 233.5,393.5 266.5,168.5 305.5,129.5" fill="none" stroke="#ff865e" stroke-width="2.5" stroke-opacity="0.9"/>
+<polyline points="305.5,129.5 374.5,264.5 374.5,393.5 338.5,624.5 305.5,657.5" fill="none" stroke="#ff865e" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+<polyline points="305.5,657.5 374.5,516.5 377.5,465.5 509.5,393.5 500.5,282.5 305.5,129.5" fill="none" stroke="#88d3a5" stroke-width="2.5" stroke-opacity="0.9"/>
+<polyline points="305.5,129.5 236.5,255.5 230.5,318.5 101.5,393.5 107.5,501.5 305.5,657.5" fill="none" stroke="#88d3a5" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+<circle cx="304" cy="656" r="13" fill="#2f80ed" stroke="#fff" stroke-width="2"/>
+<line x1="304" y1="656" x2="304" y2="624.8" stroke="#fff" stroke-width="3"/>
+<text x="304" y="661" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">A</text>
+<circle cx="304" cy="128" r="13" fill="#eb5757" stroke="#fff" stroke-width="2"/>
+<line x1="304" y1="128" x2="304" y2="159.20000000000002" stroke="#fff" stroke-width="3"/>
+<text x="304" y="133" fill="#fff" font-size="14" font-weight="bold" text-anchor="middle">B</text>
+<text x="88" y="422" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Borde costero</text>
+<text x="234.39999999999998" y="422" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Paso de lava</text>
+<text x="508" y="422" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Senda de la pradera</text>
+<text x="304" y="668" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Senda Sur</text>
+<text x="304" y="80" fill="#fff" fill-opacity="0.85" font-size="11" text-anchor="middle" stroke="#000" stroke-width="3" paint-order="stroke">Senda Norte</text>
+<g transform="translate(546,110)"><polygon points="0,-18 7,4 0,0 -7,4" fill="#fff"/><text y="18" fill="#fff" font-size="12" text-anchor="middle">N</text></g>
+<line x1="50" y1="690" x2="170" y2="690" stroke="#fff" stroke-width="3"/><text x="50" y="684" fill="#fff" font-size="11">10 m</text>
+<text x="608" y="76" fill="#f0e6d2" font-size="14" font-weight="bold">Leyenda</text>
+<rect x="608" y="90" width="14" height="14" fill="#d9822b" stroke="#000"/><text x="630" y="101" fill="#ddd" font-size="11">Cobertura alta (bloquea de pie)</text>
+<rect x="608" y="110" width="14" height="14" fill="#f2c94c" stroke="#000"/><text x="630" y="121" fill="#ddd" font-size="11">Cobertura baja (agachado)</text>
+<rect x="608" y="130" width="14" height="14" fill="#4a4640" stroke="#000"/><text x="630" y="141" fill="#ddd" font-size="11">Muro perimetral</text>
+<rect x="608" y="156" width="14" height="14" fill="none" stroke="#fff" stroke-dasharray="4 3"/><text x="630" y="167" fill="#ddd" font-size="11">Techo (no bloquea el paso)</text>
+<text x="608" y="190" fill="#f0e6d2" font-size="14" font-weight="bold">Rutas A → B (a 5,2 m/s)</text>
+<line x1="608" y1="214" x2="624" y2="214" stroke="#57bbed" stroke-width="3"/><text x="630" y="218" fill="#ddd" font-size="11">Borde costero: 60,6 m · 11,7 s</text>
+<line x1="608" y1="234" x2="624" y2="234" stroke="#ff865e" stroke-width="3"/><text x="630" y="238" fill="#ddd" font-size="11">Paso de lava: 47,0 m · 9,0 s</text>
+<line x1="608" y1="254" x2="624" y2="254" stroke="#88d3a5" stroke-width="3"/><text x="630" y="258" fill="#ddd" font-size="11">Senda de la pradera: 59,8 m · 11,5 s</text>
+<text x="608" y="276" fill="#aaa" font-size="10">Línea continua: desde A. Punteada: desde B.</text>
+<text x="608" y="302" fill="#f0e6d2" font-size="14" font-weight="bold">Comprobaciones</text>
+<text x="608" y="318" fill="#ddd" font-size="11">Simetría puntual: 13/13 cajas</text>
+<text x="608" y="334" fill="#ddd" font-size="11">Visión entre apariciones: bloqueada ✔</text>
+<text x="608" y="350" fill="#ddd" font-size="11">Rutas A y B: diferencia máx. 0,2 m</text>
+</svg>

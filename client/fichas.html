@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DOMMO · Fichas de personajes</title>
+  <link rel="stylesheet" href="./src/estilos.css" />
+  <link rel="stylesheet" href="./src/arena.css" />
+</head>
+<body class="pagina-fichas">
+  <header class="barra">
+    <span class="logo">DOMMO</span>
+    <span class="subtitulo">Personajes y arsenal</span>
+    <nav><a href="./index.html">Volver a DOMO</a><a href="./planos.html">Planos</a></nav>
+  </header>
+  <main class="fichas">
+    <section class="visor">
+      <canvas id="lienzo"></canvas>
+      <div class="controles">
+        <div class="grupo-botones" id="animaciones"></div>
+        <div class="grupo-botones">
+          <label><input type="checkbox" id="zonas" /> Zonas de impacto</label>
+          <label><input type="checkbox" id="girar" /> Girar</label>
+          <label>Ángulo <select id="angulo"><option value="0">Frente</option><option value="1.5707963267948966">Perfil</option><option value="3.141592653589793">Espalda</option></select></label>
+          <label>Cámara <select id="encuadre"><option value="ambos">Ambos</option><option value="vega">Vega</option><option value="risco">Risco</option><option value="cara">Rostros</option></select></label>
+          <label>Arma <select id="arma-inspeccion"></select></label>
+          <label><input type="checkbox" id="fp" /> Vista de brazos (1.ª persona)</label>
+          <label><input type="checkbox" id="apuntar-inspeccion" /> Apuntar</label>
+        </div>
+      </div>
+    </section>
+    <section class="textos" id="textos"></section>
+  </main>
+  <script type="module" src="./src/fichas.js"></script>
+</body>
+</html>

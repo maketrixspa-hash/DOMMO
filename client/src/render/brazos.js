@@ -1,0 +1,380 @@
+// Brazos y fusil en primera persona: modelo propio para la cámara (se dibuja en su escena para no atravesar paredes).
+// Manos anatómicas con dedos articulados sobre la empuñadura y el guardamanos, antebrazos con manga y pliegues.
+// Encuadre: fusil abajo a la derecha, con la boca lejos del centro de la pantalla.
+import * as THREE from 'three';
+import { crearCuchillo, crearArma } from './arma.js';
+import { crearMano } from './manos.js';
+import { agarrarArma, agarrarCuchillo, apuntarPulgar, AJUSTE_AGARRE } from './agarre.js';
+import { tubo } from './anatomia.js';
+import { materialManga, materialGuante, materialPielDetallada } from './ropa.js';
+import { texturaDestello } from './texturas.js';
+
+const ARRIBA = new THREE.Vector3(0, 1, 0);
+const lerp = (a, b, t) => a + (b - a) * t;
+const suave = (t) => t * t * (3 - 2 * t);
+
+// Posiciones del fusil (cámara: x derecha, y arriba, -z adelante).
+// Valores ajustables del encuadre (también accesibles desde la consola para revisar).
+export const ENCUADRE = {
+  cadera: new THREE.Vector3(0.205, -0.126, -0.49),
+  rot: new THREE.Vector3(0.045, 0.055, -0.075),
+  mira: new THREE.Vector3(0, -0.12, -0.37),
+  // Dirección muñeca → codo de cada antebrazo (el codo queda fuera de cuadro).
+  codoDer: new THREE.Vector3(0.35, -0.75, 0.55),
+  codoIzq: new THREE.Vector3(-0.72, -0.42, 0.5),
+};
+const CADERA = ENCUADRE.cadera, MIRA = ENCUADRE.mira;
+const LARGO_ANTEBRAZO = 0.27;
+// Golpes del cuchillo. Rápido: corte corto en diagonal. Gancho: carga atrás a la derecha, barre en arco hasta la
+// izquierda girando la hoja y vuelve. Cada cuadro clave: [instante 0..1, dx, dy, dz, rx, ry, rz] sobre la guardia.
+const GOLPES_CUCHILLO = {
+  rapido: { duracion: 0.24, claves: [[0, 0, 0, 0, 0, 0, 0], [0.45, -0.2, 0.05, -0.13, -0.55, 0.55, 1.0], [1, 0, 0, 0, 0, 0, 0]] },
+  gancho: { duracion: 0.6, claves: [
+    [0, 0, 0, 0, 0, 0, 0], [0.24, 0.07, -0.03, 0.09, 0.15, 0.55, -0.25], [0.5, -0.27, 0.06, -0.21, 0.3, -0.3, 1.2],
+    [0.68, -0.33, 0.03, -0.12, 0.35, -0.42, 1.3], [1, 0, 0, 0, 0, 0, 0]] },
+};
+export function poseGolpe(golpe, fase) {
+  const c = (GOLPES_CUCHILLO[golpe] ?? GOLPES_CUCHILLO.rapido).claves;
+  let k = 1;
+  while (k < c.length - 1 && fase > c[k][0]) k++;
+  const a = c[k - 1], b = c[k], t = suave(Math.min(1, Math.max(0, (fase - a[0]) / (b[0] - a[0]))));
+  return a.slice(1).map((v, i) => lerp(v, b[i + 1], t));
+}
+// Mano izquierda con el cuchillo (marco de la cámara): dedos hacia adelante y abajo, palma hacia la derecha, pulgar arriba.
+const GUARDIA_IZQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(0, -0.894, 0.447), new THREE.Vector3(0, 0.447, 0.894), new THREE.Vector3(-1, 0, 0)));
+
+// Punto bajo la base del cargador, en el marco del arma: centro de sus vértices más bajos, 1 cm por debajo.
+function baseCargador(arma) {
+  arma.grupo.updateMatrixWorld(true);
+  const aArma = arma.grupo.matrixWorld.clone().invert();
+  const v = new THREE.Vector3(), puntos = [];
+  arma.cargador.traverse((o) => {
+    const pos = o.isMesh && o.geometry.attributes.position;
+    if (!pos) return;
+    const m = aArma.clone().multiply(o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) puntos.push(v.fromBufferAttribute(pos, i).applyMatrix4(m).clone());
+  });
+  if (!puntos.length) return arma.cargador.position.clone().add(new THREE.Vector3(0, -0.07, 0));
+  const fondo = Math.min(...puntos.map((p) => p.y));
+  const bajos = puntos.filter((p) => p.y < fondo + 0.012);
+  const c = bajos.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / bajos.length);
+  c.y = fondo - 0.01;
+  return c;
+}
+// Cuánto sigue el antebrazo al eje de la mano (el resto, la dirección del encuadre). Con la pistola las manos
+// apuntan a la cámara: ahí manda el encuadre para que los codos queden abajo y afuera.
+const SIGUE_MANO = { pistola: 0.2, otro: 0.6 };
+
+// Antebrazo: tubo de manga del codo (y = 0) a la muñeca (y = -0,27), con pliegues y puño.
+function geometriaAntebrazo(id) {
+  const desnudo = id === 'vega';
+  const g = desnudo ? 0.91 : 0.98;
+  const R = [[0.34, 0.062, 0.058], [0.2, 0.06, 0.056], [0.08, 0.056, 0.052], [0.02, 0.054, 0.05], [0.0, 0.056, 0.052], [-0.03, 0.058, 0.055], [-0.07, 0.057, 0.054], [-0.12, 0.053, 0.05], [-0.17, 0.048, 0.045], [-0.215, 0.043, 0.04], [-0.235, 0.044, 0.041], [-0.25, 0.047, 0.044], [-0.272, 0.046, 0.043]];
+  const anillos = R.map(([y, rx, rz], i) => {
+    const muñeca = desnudo ? 1 - 0.29 * THREE.MathUtils.smoothstep(-y, 0.14, 0.272) : 1;
+    const músculo = desnudo ? 0.37 * Math.exp(-(((y + 0.029) / 0.135) ** 2)) : 0;
+    return {
+      y, cx: 0, cz: 0, rx: rx * g * muñeca * (1 + músculo),
+      rzF: rz * g * muñeca * (1 + músculo * 0.84), rzB: rz * g * muñeca * (1 + músculo * 0.60), exp: 2, pesos: [['x', 1]],
+      pliegue: desnudo || i < 3 ? null : i < 7 ? { a: 0.025, k: 5, f: i * 1.3 } : i > 8 ? { a: 0.015, k: 7, f: i } : { a: 0.008, k: 4, f: i },
+    };
+  });
+  const geo = tubo(anillos, { segs: 28, huesos: { x: 0 }, tapaArriba: true });
+  geo.deleteAttribute('skinIndex'); geo.deleteAttribute('skinWeight');
+  // La manga usa la parte baja de su textura (antebrazo y puño).
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.6);
+  return geo;
+}
+
+export class BrazosPrimeraPersona {
+  // armaPrincipal: m4a1, ak47, pistola o sniper (el modelo en las manos es el del arma elegida).
+  constructor(idPersonaje, armaPrincipal = 'm4a1') {
+    this.armaPrincipal = armaPrincipal;
+    this.encuadre = ENCUADRE;
+    this.sigueMano = SIGUE_MANO.otro;
+    this.escena = new THREE.Scene();
+    this.camara = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
+    this.escena.add(new THREE.HemisphereLight(0xdfe6ee, 0x7a634a, 0.9));
+    const sol = new THREE.DirectionalLight(0xffe6c8, 2.6);
+    sol.position.set(-1.2, 2, 0.6);
+    this.escena.add(sol);
+    const relleno = new THREE.DirectionalLight(0xb8c8dc, 0.5);
+    relleno.position.set(1.5, 0.3, 1);
+    this.escena.add(relleno);
+    this.raiz = new THREE.Group();
+    this.camara.add(this.raiz);
+    this.luzBoca = new THREE.PointLight(0xffb36b, 0, 2.5, 2);
+    this.luzBoca.position.set(0.2, -0.05, -0.95);
+    this.camara.add(this.luzBoca);
+    this.escena.add(this.camara);
+    this.cambiarPersonaje(idPersonaje);
+
+    this.t = 0; this.fase = 0; this.retroceso = 0; this.apuntar = 0; this.tGatillo = 0;
+    this.balanceo = new THREE.Vector2(); this.recarga = -1; this.duracionRecarga = 2.3; this.subida = 1; this.tDestello = 0;
+    this.tCorte = 0;
+    this.duracionCorte = 1;
+    this.golpe = 'rapido';
+  }
+
+  cambiarPersonaje(id) {
+    if (this.contenido) this.raiz.remove(this.contenido);
+    this.id = id;
+    const c = (this.contenido = new THREE.Group());
+    this.fusil = crearArma(this.armaPrincipal, { detalle: 'alto' });
+    // Al apuntar, el centro de la mira de cada arma queda a la altura del ojo.
+    this.mira = MIRA.clone().setY(-(this.fusil.centroMira ?? 0.12));
+    // La pistola es corta: a la cadera va más arriba y más cerca para que se vea entera.
+    // El M4A1 (modelo de tools/blender/fusil.py) es más delgado: a la cadera va un poco más arriba y cerca.
+    // El AK y el francotirador (culatas gruesas) van más adelante para que la culata no tape la mano derecha.
+    const ajuste = {
+      pistola: [-0.03, 0.045, 0.06], m4a1: [-0.035, 0.018, 0.06],
+      ak47: [-0.015, 0.008, -0.05], sniper: [-0.01, 0.01, -0.1],
+    }[this.armaPrincipal];
+    this.cadera = ajuste ? CADERA.clone().add(new THREE.Vector3(...ajuste)) : CADERA.clone();
+    c.add(this.fusil.grupo);
+    this.sigueMano = SIGUE_MANO[this.armaPrincipal] ?? SIGUE_MANO.otro;
+    this.posCargador = this.fusil.cargador.position.clone();
+    this.cuchillo = crearCuchillo();
+    this.cuchillo.grupo.visible = false;
+    this.manoLibre = new THREE.Group();
+    c.add(this.cuchillo.grupo, this.manoLibre);
+    this.arma = 'fusil';
+    // Guantes tácticos para los dos; Vega lleva el antebrazo descubierto y Risco la manga de la chaqueta.
+    const matMano = materialGuante(id === 'vega' ? '#4b4536' : '#2d2c29');
+    const matAntebrazo = id === 'vega' ? materialPielDetallada('#a36a4e') : materialManga(id);
+    const geoAnte = geometriaAntebrazo(id);
+    this.manos = {};
+    this.antebrazos = {};
+    for (const lado of ['izq', 'der']) {
+      const mano = crearMano({ lado, material: matMano, guante: true, detalle: 'alto' });
+      const soporte = new THREE.Group(); // marco del agarre dentro del arma (se mueve en la recarga)
+      soporte.add(mano.grupo);
+      (lado === 'der' ? this.fusil.agarreDerecho : this.fusil.agarreIzquierdo).add(soporte);
+      this.manos[lado] = { mano, soporte };
+      const ante = new THREE.Mesh(geoAnte, matAntebrazo);
+      c.add(ante);
+      this.antebrazos[lado] = ante;
+    }
+    // Palma contra la empuñadura y el guardamanos, dedos cerrados hasta tocar el arma (agarre.js).
+    this.reagarrar();
+    this.destello = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaDestello(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.destello.scale.setScalar(0.2);
+    this.destello.visible = false;
+    this.fusil.boca.add(this.destello);
+    this.raiz.add(c);
+  }
+
+  // Calcula el agarre de las dos manos (también sirve para probar AJUSTE_AGARRE desde la consola).
+  reagarrar(ajuste = AJUSTE_AGARRE) {
+    this.ajusteAgarre = ajuste;
+    const { der, izq } = this.manos;
+    for (const m of [der, izq]) { m.soporte.position.set(0, 0, 0); m.soporte.rotation.set(0, 0, 0); }
+    // Dirección del codo izquierdo en el marco del agarre, con el arma en su giro de reposo.
+    const giroArma = new THREE.Quaternion().setFromEuler(new THREE.Euler(ENCUADRE.rot.x, ENCUADRE.rot.y, ENCUADRE.rot.z));
+    giroArma.multiply(this.fusil.agarreIzquierdo.quaternion).invert();
+    const codoIzq = ENCUADRE.codoIzq.clone().normalize().applyQuaternion(giroArma);
+    this.poseAgarre = agarrarArma(this.fusil, der.mano, izq.mano, { ...ajuste, codoIzq });
+    for (const m of [der, izq]) {
+      Object.assign(m, { base: new THREE.Vector3(), baseRot: new THREE.Euler(), baseMano: m.mano.grupo.position.clone(), rotMano: m.mano.grupo.quaternion.clone() });
+    }
+    this.indiceBase = this.poseAgarre.der.dedos.indice;
+    // Cuchillo: la mano derecha se cierra por contacto sobre el mango (una vez; equipar la aplica).
+    const md = der.mano;
+    this.cuchillo.grupo.add(md.grupo);
+    agarrarCuchillo(this.cuchillo.grupo, md);
+    this.agarreCuchillo = { pos: md.grupo.position.clone(), rot: md.grupo.quaternion.clone(), pose: md.capturar() };
+    der.soporte.add(md.grupo);
+    md.grupo.position.copy(der.baseMano);
+    md.grupo.quaternion.copy(der.rotMano);
+    md.aplicar(this.poseAgarre.der);
+    // Recarga: desplazamiento que lleva la palma izquierda al cuerpo del cargador (en el marco de su agarre).
+    const marco = this.fusil.agarreIzquierdo;
+    marco.updateMatrix();
+    // La palma toma la base del cargador (bajo su punto más bajo), sea curvo (AK), recto (M4) o dentro de la empuñadura (pistola).
+    const cargador = baseCargador(this.fusil).applyMatrix4(marco.matrix.clone().invert());
+    this.giroMarcoIzq = marco.quaternion.clone().invert();
+    const palma = new THREE.Vector3(0, -0.05, -0.016).applyQuaternion(izq.mano.grupo.quaternion).add(izq.mano.grupo.position);
+    this.enCargador = cargador.sub(palma);
+  }
+
+  cambiarArmaPrincipal(arma) {
+    if (arma === this.armaPrincipal) return;
+    this.armaPrincipal = arma;
+    this.cambiarPersonaje(this.id);
+  }
+
+  // fuerza: empuje visual de cada arma (pistola suave, francotirador fuerte).
+  disparar(fuerza = 1) { this.retroceso = fuerza; this.tDestello = 0.045; this.tGatillo = 0.07; this.destello.material.rotation = Math.random() * 6; }
+  recargar(d = 2.3) { this.recarga = 0; this.duracionRecarga = d; }
+  sacar() { this.subida = 0; this.recarga = -1; this.tCorte = 0; }
+  mover(dx, dy) { this.balanceo.x += dx; this.balanceo.y += dy; }
+
+  equipar(arma) {
+    if (this.arma === arma) return;
+    this.arma = arma;
+    this.subida = 0.35;
+    this.tCorte = this.tDestello = this.retroceso = 0;
+    this.recarga = -1;
+    const cuchillo = arma === 'cuchillo';
+    const { der, izq } = this.manos;
+    this.cuchillo.grupo.visible = cuchillo;
+    this.fusil.grupo.visible = !cuchillo;
+    for (const { mano, soporte, base, baseRot, baseMano, rotMano } of [der, izq]) {
+      soporte.position.copy(base);
+      soporte.rotation.copy(baseRot);
+      mano.grupo.position.copy(baseMano);
+      mano.grupo.quaternion.copy(rotMano);
+    }
+    if (cuchillo) {
+      this.cuchillo.grupo.add(der.soporte);
+      this.manoLibre.add(izq.soporte);
+      izq.soporte.rotation.set(0, 0, 0);
+      der.soporte.position.set(0, 0, 0);
+      der.soporte.rotation.set(0, 0, 0);
+      der.mano.grupo.position.copy(this.agarreCuchillo.pos);
+      der.mano.grupo.quaternion.copy(this.agarreCuchillo.rot);
+      der.mano.aplicar(this.agarreCuchillo.pose);
+      // Mano libre en guardia: puño suelto con la palma hacia adentro, el pulgar arriba y los nudillos adelante.
+      izq.mano.grupo.position.set(0, 0, 0);
+      izq.mano.grupo.quaternion.copy(GUARDIA_IZQ);
+      izq.mano.pose('puno');
+      // Pulgar cruzado sobre las falanges medias del índice y el medio (marco de la propia mano).
+      apuntarPulgar(izq.mano, izq.mano.grupo, [-0.05, -0.05, -0.03], [-0.015, -0.083, -0.06]);
+    } else {
+      this.fusil.agarreDerecho.add(der.soporte);
+      this.fusil.agarreIzquierdo.add(izq.soporte);
+      der.mano.aplicar(this.poseAgarre.der);
+      izq.mano.aplicar(this.poseAgarre.izq);
+    }
+  }
+
+  cortar(golpe = 'rapido') {
+    this.equipar('cuchillo');
+    this.golpe = GOLPES_CUCHILLO[golpe] ? golpe : 'rapido';
+    this.tCorte = this.duracionCorte = GOLPES_CUCHILLO[this.golpe].duracion;
+  }
+
+  actualizarCuchillo(dt, bob) {
+    this.tCorte = Math.max(0, this.tCorte - dt);
+    const fase = this.tCorte > 0 ? 1 - this.tCorte / this.duracionCorte : 0;
+    const [dx, dy, dz, rx, ry, rz] = poseGolpe(this.golpe, fase);
+    const levantar = 1 - suave(this.subida);
+    const paso = Math.sin(this.fase * 0.5) * 0.014 * bob;
+    const k = this.cuchillo.grupo;
+    k.position.set(0.238 + paso + dx - this.balanceo.x * 0.00035, -0.19 - 0.175 * levantar + dy, -0.435 + dz);
+    k.rotation.set(-0.31 + rx - 0.35 * levantar, -0.60 + ry, 0.34 + rz);
+    // La mano libre acompaña el giro del cuerpo en el gancho (se recoge hacia el pecho).
+    const giro = this.golpe === 'gancho' ? Math.sin(Math.PI * fase) : 0;
+    this.manoLibre.position.set(-0.21 - paso + 0.04 * giro, -0.23 - 0.17 * levantar - 0.03 * giro, -0.47 + 0.08 * giro);
+  }
+
+  // e: { velocidad, apuntando, agachado, enSuelo, aspecto, arma }
+  actualizar(dt, e) {
+    dt = Math.min(0.1, Math.max(0, dt || 0));
+    const arma = e.arma === 'cuchillo' ? 'cuchillo' : 'fusil';
+    this.equipar(arma);
+    this.t += dt;
+    this.camara.aspect = e.aspecto;
+    this.camara.updateProjectionMatrix();
+    const m4 = this.armaPrincipal === 'm4a1';
+    this.apuntar = lerp(this.apuntar, e.apuntando && arma === 'fusil' ? 1 : 0, 1 - Math.exp(-dt * (m4 ? 17 : 14)));
+    this.subida = Math.min(1, this.subida + dt * 2.5);
+    this.retroceso = Math.max(0, this.retroceso - dt * 9);
+    this.balanceo.multiplyScalar(Math.exp(-dt * 10));
+    const v = e.enSuelo ? e.velocidad : 0;
+    this.fase += dt * (v > 0.1 ? 2 * Math.PI * (v / (1 + 0.17 * v)) : 0);
+    const bob = Math.min(1, v / 5.2) * (1 - this.apuntar * 0.8);
+    const a = this.apuntar;
+
+    if (arma === 'cuchillo') {
+      this.actualizarCuchillo(dt, bob);
+      this.colocarAntebrazos();
+      return;
+    }
+
+    const f = this.fusil.grupo;
+    const sway = 1 - a * (m4 ? 0.97 : 0.93);
+    f.position.lerpVectors(this.cadera, this.mira, a);
+    f.position.x += (Math.sin(this.fase * 0.5) * 0.01 * bob - this.balanceo.x * 0.0004) * sway;
+    f.position.y += (-Math.abs(Math.cos(this.fase * 0.5)) * 0.012 * bob + Math.sin(this.t * 1.6) * 0.0018 + this.balanceo.y * 0.0004) * sway;
+    f.position.y -= (1 - suave(this.subida)) * 0.3;
+    f.position.z += this.retroceso * 0.04;
+    const R = ENCUADRE.rot;
+    const giroRetroceso = this.retroceso * (m4 ? lerp(0.058, 0.023, a) : 0.06);
+    f.rotation.set(lerp(R.x, 0, a) + giroRetroceso + (1 - suave(this.subida)) * -0.6, lerp(R.y, 0, a) + this.balanceo.x * 0.002 * sway, lerp(R.z, 0, a));
+
+    // Dedo en el gatillo.
+    this.tGatillo -= dt;
+    const md = this.manos.der.mano;
+    const [i0, i1, i2] = this.indiceBase, apretar = this.tGatillo > 0 ? 1 : 0;
+    md.curvar('indice', i0 + 0.08 * apretar, i1 + 0.22 * apretar, i2 + 0.12 * apretar);
+
+    // Recarga: la mano izquierda baja al cargador, lo saca, toma otro y lo inserta.
+    const izq = this.manos.izq;
+    izq.soporte.position.copy(izq.base);
+    izq.soporte.rotation.copy(izq.baseRot);
+    this.fusil.cargador.visible = true;
+    this.fusil.cargador.position.copy(this.posCargador);
+    if (this.recarga >= 0) {
+      this.recarga += dt / this.duracionRecarga;
+      const r = this.recarga;
+      const inclinar = Math.sin(Math.min(1, r) * Math.PI);
+      f.rotation.z += inclinar * 0.5;
+      f.rotation.x += inclinar * 0.22;
+      f.position.y -= inclinar * 0.035;
+      // Destinos de la mano en el marco de su agarre: el cargador y la bolsa del chaleco.
+      const enCargador = this.enCargador;
+      const bolsa = new THREE.Vector3(-0.12, -0.5, 0.3);
+      let destino = null, mezcla = 0;
+      if (r < 0.15) { destino = enCargador; mezcla = suave(r / 0.15); }
+      else if (r < 0.35) { destino = enCargador; mezcla = 1; this.fusil.cargador.position.y -= suave((r - 0.15) / 0.2) * 0.3; }
+      else if (r < 0.5) { this.fusil.cargador.visible = false; destino = bolsa; mezcla = suave(Math.min(1, (r - 0.35) / 0.08)); }
+      else if (r < 0.6) { this.fusil.cargador.visible = false; destino = enCargador; mezcla = 1; }
+      else if (r < 0.8) { destino = enCargador; mezcla = 1; this.fusil.cargador.position.y -= (1 - suave((r - 0.6) / 0.2)) * 0.3; }
+      else if (r < 1) { destino = enCargador; mezcla = 1 - suave((r - 0.8) / 0.2); }
+      if (destino) {
+        // Mientras la mano sostiene el cargador lo acompaña al sacarlo y al meterlo.
+        if (destino === enCargador) {
+          const baja = new THREE.Vector3(0, this.fusil.cargador.position.y - this.posCargador.y, 0).applyQuaternion(this.giroMarcoIzq);
+          destino = enCargador.clone().add(baja);
+        }
+        izq.soporte.position.lerp(destino, mezcla);
+        izq.soporte.rotation.z = lerp(izq.baseRot.z, 0.5, mezcla);
+        if (mezcla > 0.5) izq.mano.pose('puno'); else izq.mano.aplicar(this.poseAgarre.izq);
+      }
+      if (r >= 1) { this.recarga = -1; izq.mano.aplicar(this.poseAgarre.izq); }
+    }
+
+    this.tDestello -= dt;
+    this.destello.visible = this.tDestello > 0;
+    this.luzBoca.intensity = this.tDestello > 0 ? 6 * (this.tDestello / 0.045) : 0;
+
+    this.colocarAntebrazos();
+  }
+
+  colocarAntebrazos() {
+    this.raiz.updateMatrixWorld(true);
+    this.colocar('der', ENCUADRE.codoDer);
+    this.colocar('izq', ENCUADRE.codoIzq);
+  }
+
+  // Coloca el antebrazo con su largo real: de la muñeca hacia el codo. La dirección sigue sobre todo el eje de la
+  // mano (así la muñeca no se ve quebrada) y en parte la dirección del encuadre, que lleva el codo fuera de cuadro.
+  colocar(lado, direccion) {
+    const ante = this.antebrazos[lado];
+    const grupo = this.manos[lado].mano.grupo;
+    const muneca = new THREE.Vector3();
+    grupo.getWorldPosition(muneca);
+    this.contenido.worldToLocal(muneca);
+    const giro = grupo.getWorldQuaternion(new THREE.Quaternion()).premultiply(this.contenido.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const eje = ARRIBA.clone().applyQuaternion(giro);
+    // Al apuntar los antebrazos van según el encuadre (abajo y afuera) para no tapar la vista.
+    const k = this.arma === 'cuchillo' ? 0 : this.sigueMano * (1 - this.apuntar);
+    const dir = eje.multiplyScalar(k).addScaledVector(direccion.clone().normalize(), 1 - k).normalize();
+    const codo = muneca.clone().addScaledVector(dir, LARGO_ANTEBRAZO - 0.012);
+    ante.position.copy(codo);
+    ante.quaternion.setFromUnitVectors(ARRIBA.clone().negate(), dir.negate());
+  }
+}

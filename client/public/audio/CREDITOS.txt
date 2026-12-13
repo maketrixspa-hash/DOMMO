@@ -1,0 +1,10 @@
+m4a1.wav
+Extracto de «Slow fire», grabación de un M4A1 del Staff Sgt. Uriah Clites,
+U.S. Army National Guard. DVIDS publica el recurso como dominio público.
+Se recortó un disparo y se ajustaron ganancia y fundidos para el juego.
+https://www.dvidshub.net/video/970205/slow-fire
+https://www.dvidshub.net/about/copyright
+
+radio-inicio.wav y radio-headshot.wav
+Voces generadas para DOMO con Flite (voz RMS) y mezcla de radio.
+https://github.com/festvox/flite
