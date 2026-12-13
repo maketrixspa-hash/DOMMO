@@ -4,6 +4,36 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Publicación para probar en línea: página en Vercel y servidor en Render · 13 de diciembre de 2026
+
+**Por qué dos servicios.** Vercel puede alojar la página del juego, pero no el servidor del duelo:
+- sus funciones cortan el WebSocket al llegar a su duración máxima (5 minutos en el plan gratis);
+- dos jugadores pueden caer en instancias distintas, y las salas viven en la memoria de una sola, así que el código de sala no los juntaría;
+- no hay disco permanente para cuentas y billetera.
+
+Por eso la página va en Vercel y el servidor autoritativo (`server/servidor.js`, sin cambios de lógica) va en Render, que mantiene un proceso Node encendido con WebSocket.
+
+**Cambios.**
+- `client/src/servidor.js` (nuevo): dirección del servidor. Por defecto es el mismo origen (`npm run jugar` y `npm run dev` siguen igual). Compilando con `VITE_SERVIDOR=https://…onrender.com`, la API (`cuenta.js`), `/salud` (`main.js`) y el WebSocket (`red.js`) van a esa dirección.
+- `server/servidor.js`: CORS en `/api/*` y `/salud`, con respuesta a la consulta previa `OPTIONS`. La sesión viaja en `Authorization`, sin cookies. Los orígenes permitidos se fijan con `DOMMO_ORIGENES` (lista separada por comas; por defecto todos).
+- `render.yaml` (Blueprint de Render): servicio web gratis, Node 22, `npm install --omit=dev`, `node server/servidor.js`, chequeo en `/salud`.
+- `vercel.json`: `npm run build` y salida `dist/`. En el proyecto de Vercel se define la variable `VITE_SERVIDOR`.
+- `.gitignore` y `.gitattributes`: el repositorio deja fuera `node_modules`, `dist`, `datos`, `docs/capturas` y las imágenes sueltas de la raíz. `package.json` pide Node 22 o superior.
+
+**Arreglo encontrado al probar.** En línea, cuando el rival era Vega, el mapa no cargaba ("No se pudo preparar el mapa"). El cálculo del agarre por contacto buscaba dedos articulados que la malla de Vega no tiene. Ahora `prepararAgarre` (`client/src/render/personaje.js`) deja esas manos con su pose propia.
+
+**Pruebas.**
+- Prueba de CORS y WebSocket contra un servidor en otro puerto: la consulta previa responde 204 con el origen permitido, un origen no permitido no recibe permiso y el WebSocket abre.
+- Página servida en `localhost:4173`, compilada con `VITE_SERVIDOR=http://127.0.0.1:8899` y servidor en `8899`: dos pestañas crearon y se unieron a la misma sala privada y el duelo empezó (HUD con "¡Adelante!"), sin errores en la consola.
+- 105/105 pruebas y compilación correctas.
+
+**Límites del plan gratis de Render.**
+- Se duerme tras unos 15 minutos sin uso; la primera conexión después tarda alrededor de 50 s.
+- Su disco no es permanente: cuentas y billetera de prueba se reinician al reiniciarse el servicio.
+- El dinero real sigue desactivado: solo CLP de prueba.
+
+**Pendiente.** Una partida real entre dos personas, cada una en su red.
+
 ### Daño del gancho al impacto, trazadoras y marcas de bala visibles · 12 de diciembre de 2026
 
 **El gancho golpea cuando la animación llega al frente.**
