@@ -30,7 +30,7 @@
       <button type="button" id="inicio-domo" class="marca-domo" aria-label="Inicio de DOMO"><span aria-hidden="true"></span> DOMO</button>
       <nav aria-label="Opciones de DOMO">
         <button type="button" id="alternar-pantalla-completa" data-pantalla-completa><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa">Pantalla completa</span></button>
-        <button type="button" id="abrir-ajustes">Ajustes</button>
+        <button type="button" id="abrir-ajustes" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button type="button" id="abrir-cuenta" title="Invitado">Cuenta</button>
       </nav>
       <span id="resumen-cuenta" hidden>Invitado</span>
@@ -188,67 +188,6 @@
         <ol id="cuadro-torneo" class="tabla"></ol>
       </section>
 
-      <div id="panel-ajustes" hidden>
-      <fieldset class="arena-ajustes"><legend>Teclado y mouse</legend>
-      <label class="opcion">Sensibilidad del mouse <input type="range" id="sensibilidad" min="0.2" max="3" step="0.05" /><output></output></label>
-      <label class="opcion"><input type="checkbox" id="invertirY" /> Invertir eje vertical en PC</label>
-      <label class="opcion">Mira en PC <select id="miraPC"><option value="mantener">Mantener</option><option value="alternar">Alternar</option></select></label>
-      <details class="ajuste-detalle"><summary>Teclas de combate</summary><div id="ajustes-teclas"></div></details>
-      </fieldset>
-      <fieldset class="arena-ajustes"><legend>Celular</legend>
-      <label class="opcion">Sensibilidad táctil <input type="range" id="sensibilidadTactil" min="0.2" max="3" step="0.05" /><output></output></label>
-      <label class="opcion">Zona muerta táctil <input type="range" id="zonaMuerta" min="0" max="0.35" step="0.01" /><output></output></label>
-      <label class="opcion"><input type="checkbox" id="invertirTactil" /> Invertir eje vertical en celular</label>
-      <label class="opcion">Mira táctil <select id="miraTactil"><option value="alternar">Alternar</option><option value="mantener">Mantener</option></select></label>
-      <details class="ajuste-detalle"><summary>Posición de botones táctiles</summary>
-        <label class="opcion">Botón <select id="boton-tactil-editar"></select></label>
-        <label class="opcion">Horizontal <input id="tactil-x" type="range" min="6" max="95" /><output></output></label>
-        <label class="opcion">Vertical <input id="tactil-y" type="range" min="10" max="92" /><output></output></label>
-        <div class="previsualizar-tactil" aria-hidden="true"><i></i></div>
-        <button type="button" id="restaurar-tactil">Restaurar posiciones</button>
-      </details>
-      </fieldset>
-      <fieldset class="arena-ajustes"><legend>Pantalla y audio</legend>
-      <p class="opcion">Campo de visión · 50°</p>
-      <label class="opcion">Volumen <input type="range" id="volumen" min="0" max="1" step="0.05" /><output></output></label>
-      <label class="opcion">Radio <input type="range" id="volumenRadio" min="0" max="1" step="0.05" /><output></output></label>
-      <label class="opcion">Efectos <input type="range" id="volumenEfectos" min="0" max="1" step="0.05" /><output></output></label>
-      <label class="opcion">Música de espera <input type="range" id="volumenMusica" min="0" max="1" step="0.01" /><output></output></label>
-      <label class="opcion">Voz con el rival
-        <select id="modoVoz"><option value="pulsar">Mantener K (o Hablar) para hablar</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
-      </label>
-      <label class="opcion">Voz del rival <input type="range" id="volumenVoz" min="0" max="1" step="0.05" /><output></output></label>
-      <p class="ayuda">Solo en duelos en línea. El audio va directo entre los dos jugadores; el navegador pide permiso para el micrófono la primera vez.</p>
-      <button type="button" id="probar-audio">Probar radio y pasos</button>
-      <p class="ayuda" id="audio-prueba-estado" role="status"></p>
-      <label class="opcion">Controles
-        <select id="controles"><option value="auto">Automático</option><option value="pc">Teclado y mouse</option><option value="tactil">Táctiles</option></select>
-      </label>
-      <label class="opcion">Color de mira <select id="colorMira"><option value="normal">Original</option><option value="alto">Cian de alto contraste</option></select></label>
-      <label class="opcion">Calidad gráfica
-        <select id="calidad">
-          <option value="auto">Automática</option>
-          <option value="minima">Mínima · Sin sombras ni reflejos</option>
-          <option value="media">Media · Sombras y reflejos reducidos</option>
-          <option value="completa">Completa · Máximo detalle</option>
-        </select>
-      </label>
-      </fieldset>
-      <details id="ajuste-rendimiento">
-        <summary>Mediciones de rendimiento</summary>
-        <ul id="mediciones-rendimiento" class="tabla"></ul>
-      </details>
-      <div class="acciones">
-        <button type="button" id="ver-intro">Ver intro</button>
-        <a href="./fichas.html">Fichas de personajes</a>
-        <a href="./planos.html">Planos de mapas</a>
-      </div>
-      <p class="ayuda" id="ayuda">
-        <kbd>W A S D</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic izq.</kbd> disparar · <kbd>Clic der.</kbd> apuntar ·
-        <kbd>Q</kbd> alternar arma y cuchillo · <kbd>R</kbd> recargar · <kbd>B</kbd> comprar chaleco ($20, al inicio de la ronda) · <kbd>Espacio</kbd> saltar · <kbd>Ctrl</kbd>/<kbd>C</kbd> agacharse · <kbd>P</kbd> arrastrarse y levantarse · <kbd>Shift</kbd> caminar en silencio ·
-        <kbd>M</kbd> medición · <kbd>V</kbd> vista de plano · <kbd>T</kbd> bloqueo/estilo · <kbd>N</kbd> reiniciar duelo · <kbd>Esc</kbd> pausa
-      </p>
-      </div>
       <div class="acciones" id="acciones-practica">
         <button class="primario" id="jugar" type="button">Jugar práctica</button>
         <button id="continuar" type="button" hidden>Continuar</button>
@@ -256,8 +195,8 @@
       <footer class="arena-pie" aria-label="Acciones del panel">
         <p id="resumen-arena" aria-label="Configuración de la próxima partida"></p>
         <div id="acciones-arena" class="acciones"></div>
+        <button type="button" class="boton-config" data-abrir-config aria-label="Configuración"><span aria-hidden="true">⚙</span><span class="texto-config"> Configuración</span></button>
       </footer>
-      <button id="ajustes-listo" class="primario" type="button" hidden>Listo</button>
     </div>
   </div>
 
@@ -270,6 +209,7 @@
       <div class="acciones">
         <button id="compartir-sala" type="button" hidden>Copiar invitación</button>
         <button id="entrenar-en-cola" type="button" hidden>Entrenar durante la búsqueda</button>
+        <button type="button" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button data-pantalla-completa type="button">Pantalla completa</button>
         <button id="cancelar-sala" type="button">Cancelar</button>
       </div>
@@ -287,6 +227,7 @@
       <ul id="carga-jugadores" class="arena-jugadores" aria-label="Estado de carga de los jugadores" hidden></ul>
       <div class="acciones">
         <button id="reintentar-carga" class="primario" type="button" hidden>Reintentar</button>
+        <button type="button" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button data-pantalla-completa type="button">Pantalla completa</button>
         <button id="cancelar-carga" type="button">Volver</button>
       </div>
@@ -302,11 +243,139 @@
         <label class="opcion">Voz con el rival
           <select id="modoVozDuelo"><option value="pulsar">Mantener K (o Hablar)</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
         </label>
+        <button type="button" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button data-pantalla-completa type="button">Pantalla completa</button>
         <button id="abandonar-duelo" type="button">Abandonar duelo</button>
       </div>
     </div>
   </div>
+
+  <div class="pantalla" id="configuracion" role="dialog" aria-modal="true" aria-labelledby="config-titulo" hidden>
+    <div class="menu config">
+      <header class="config-cabeza">
+        <h2 id="config-titulo"><span aria-hidden="true">⚙</span> Configuración</h2>
+        <button type="button" id="cerrar-config" class="primario">Listo</button>
+      </header>
+      <div class="config-pestanas" role="tablist" aria-label="Secciones de la configuración">
+        <button type="button" role="tab" id="pestana-controles" aria-controls="seccion-controles" data-pestana="controles">Controles</button>
+        <button type="button" role="tab" id="pestana-botones" aria-controls="seccion-botones" data-pestana="botones">Botones táctiles</button>
+        <button type="button" role="tab" id="pestana-audio" aria-controls="seccion-audio" data-pestana="audio">Audio y micrófono</button>
+        <button type="button" role="tab" id="pestana-graficos" aria-controls="seccion-graficos" data-pestana="graficos">Gráficos</button>
+        <button type="button" role="tab" id="pestana-pantalla" aria-controls="seccion-pantalla" data-pestana="pantalla">Pantalla y mira</button>
+      </div>
+
+      <section class="config-seccion" role="tabpanel" id="seccion-controles" aria-labelledby="pestana-controles">
+        <label class="opcion">Tipo de controles
+          <select id="controles"><option value="auto">Automático</option><option value="pc">Teclado y mouse</option><option value="tactil">Táctiles</option></select>
+        </label>
+        <fieldset class="arena-ajustes"><legend>Teclado y mouse</legend>
+        <label class="opcion">Sensibilidad del mouse <input type="range" id="sensibilidad" min="0.2" max="3" step="0.05" /><output></output></label>
+      <label class="opcion"><input type="checkbox" id="invertirY" /> Invertir eje vertical en PC</label>
+      <label class="opcion">Mira en PC <select id="miraPC"><option value="mantener">Mantener</option><option value="alternar">Alternar</option></select></label>
+      <details class="ajuste-detalle"><summary>Teclas de combate</summary><div id="ajustes-teclas"></div></details>
+        </fieldset>
+        <fieldset class="arena-ajustes"><legend>Pantalla táctil</legend>
+        <label class="opcion">Sensibilidad táctil <input type="range" id="sensibilidadTactil" min="0.2" max="3" step="0.05" /><output></output></label>
+        <label class="opcion">Zona muerta del joystick <input type="range" id="zonaMuerta" min="0" max="0.35" step="0.01" /><output></output></label>
+        <label class="opcion"><input type="checkbox" id="invertirTactil" /> Invertir eje vertical en celular</label>
+        <label class="opcion">Mira táctil <select id="miraTactil"><option value="alternar">Alternar</option><option value="mantener">Mantener</option></select></label>
+        <p class="ayuda">El tamaño, la posición y la transparencia de los botones están en <b>Botones táctiles</b>.</p>
+        </fieldset>
+        <p class="ayuda" id="ayuda">
+        <kbd>W A S D</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic izq.</kbd> disparar · <kbd>Clic der.</kbd> apuntar ·
+        <kbd>Q</kbd> alternar arma y cuchillo · <kbd>R</kbd> recargar · <kbd>B</kbd> comprar chaleco ($20, al inicio de la ronda) · <kbd>Espacio</kbd> saltar · <kbd>Ctrl</kbd>/<kbd>C</kbd> agacharse · <kbd>P</kbd> arrastrarse y levantarse · <kbd>Shift</kbd> caminar en silencio ·
+        <kbd>M</kbd> medición · <kbd>V</kbd> vista de plano · <kbd>T</kbd> bloqueo/estilo · <kbd>N</kbd> reiniciar duelo · <kbd>Esc</kbd> pausa
+      </p>
+      </section>
+
+      <section class="config-seccion" role="tabpanel" id="seccion-botones" aria-labelledby="pestana-botones" hidden>
+        <p class="ayuda">Arrastra cada botón a donde te acomode. Tócalo para elegirlo y cambiar su tamaño. Se guarda solo.</p>
+        <div class="editor-tactil" id="editor-tactil">
+          <div class="editor-lienzo" id="editor-lienzo" role="group" aria-label="Vista previa de la pantalla del celular">
+            <span class="zona-joystick">Joystick<small>aparece donde tocas</small></span>
+            <span class="zona-mirar">Mirar<small>arrastra el dedo</small></span>
+          </div>
+          <div class="editor-barra">
+            <b id="editor-nombre"></b>
+            <button type="button" id="editor-menos" aria-label="Achicar el botón elegido">−</button>
+            <button type="button" id="editor-mas" aria-label="Agrandar el botón elegido">+</button>
+            <button type="button" id="editor-listo" class="primario">Listo</button>
+          </div>
+        </div>
+        <label class="opcion">Botón elegido <select id="boton-tactil-editar"></select></label>
+        <label class="opcion">Tamaño del botón elegido <input type="range" id="tam-boton" min="60" max="170" step="5" /><output></output></label>
+        <label class="opcion">Tamaño de todos los botones <input type="range" id="escalaBotones" min="0.7" max="1.5" step="0.05" /><output></output></label>
+        <label class="opcion">Opacidad de los botones <input type="range" id="opacidadBotones" min="0.25" max="1" step="0.05" /><output></output></label>
+        <p class="ayuda">Con el botón elegido también puedes usar las flechas para moverlo y <kbd>+</kbd> / <kbd>−</kbd> para su tamaño.</p>
+        <div class="acciones">
+          <button type="button" id="editor-completo" class="primario">Editar a pantalla completa</button>
+          <button type="button" id="restaurar-tactil">Restaurar botones</button>
+        </div>
+      </section>
+
+      <section class="config-seccion" role="tabpanel" id="seccion-audio" aria-labelledby="pestana-audio" hidden>
+        <fieldset class="arena-ajustes"><legend>Sonido</legend>
+        <label class="opcion">Volumen general <input type="range" id="volumen" min="0" max="1" step="0.05" /><output></output></label>
+        <label class="opcion">Radio <input type="range" id="volumenRadio" min="0" max="1" step="0.05" /><output></output></label>
+        <label class="opcion">Efectos (disparos y pasos) <input type="range" id="volumenEfectos" min="0" max="1" step="0.05" /><output></output></label>
+        <label class="opcion">Música de espera <input type="range" id="volumenMusica" min="0" max="1" step="0.01" /><output></output></label>
+        <button type="button" id="probar-audio">Probar radio y pasos</button>
+        <p class="ayuda" id="audio-prueba-estado" role="status"></p>
+        </fieldset>
+        <fieldset class="arena-ajustes"><legend>Voz con el rival</legend>
+        <label class="opcion">Modo de voz
+          <select id="modoVoz"><option value="pulsar">Mantener K (o Hablar) para hablar</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
+        </label>
+        <label class="opcion">Volumen de la voz del rival <input type="range" id="volumenVoz" min="0" max="1" step="0.05" /><output></output></label>
+        <label class="opcion">Micrófono <select id="microfono"><option value="">Predeterminado del sistema</option></select></label>
+        <label class="opcion">Volumen de tu micrófono <input type="range" id="gananciaMicrofono" min="0.5" max="2" step="0.1" /><output></output></label>
+        <label class="opcion"><input type="checkbox" id="reduccionRuido" /> Reducir ruido de fondo y nivelar tu voz</label>
+        <div class="prueba-microfono">
+          <button type="button" id="probar-microfono">Probar micrófono</button>
+          <meter id="nivel-microfono" min="0" max="1" low="0.15" high="0.85" optimum="0.5" value="0" aria-label="Nivel de tu micrófono"></meter>
+        </div>
+        <p class="ayuda" id="estado-microfono" role="status"></p>
+        <p class="ayuda">Solo en duelos en línea. El audio va directo entre los dos jugadores; el navegador pide permiso para el micrófono la primera vez.</p>
+        </fieldset>
+      </section>
+
+      <section class="config-seccion" role="tabpanel" id="seccion-graficos" aria-labelledby="pestana-graficos" hidden>
+        <label class="opcion">Calidad gráfica
+          <select id="calidad">
+            <option value="auto">Automática</option>
+            <option value="minima">Mínima · Sin sombras ni reflejos</option>
+            <option value="media">Media · Sombras y reflejos reducidos</option>
+            <option value="completa">Completa · Máximo detalle</option>
+          </select>
+        </label>
+        <p class="ayuda" id="detalle-calidad"></p>
+        <label class="opcion">Resolución
+          <select id="escalaResolucion"><option value="1">100 % · Más nítida</option><option value="0.85">85 %</option><option value="0.7">70 % · Más fluida</option><option value="0.5">50 % · Máximo rendimiento</option></select>
+        </label>
+        <label class="opcion">Brillo <input type="range" id="brillo" min="0.7" max="1.5" step="0.05" /><output></output></label>
+        <label class="opcion"><input type="checkbox" id="mostrarFps" /> Mostrar cuadros por segundo (FPS) en la partida</label>
+        <p class="opcion">Campo de visión · 50°</p>
+        <p class="ayuda">La calidad cambia desde la próxima partida. La resolución y el brillo se aplican al instante.</p>
+        <details id="ajuste-rendimiento">
+          <summary>Mediciones de rendimiento</summary>
+          <ul id="mediciones-rendimiento" class="tabla"></ul>
+        </details>
+      </section>
+
+      <section class="config-seccion" role="tabpanel" id="seccion-pantalla" aria-labelledby="pestana-pantalla" hidden>
+        <div class="acciones"><button data-pantalla-completa type="button">Pantalla completa</button></div>
+        <label class="opcion">Color de mira <select id="colorMira"><option value="normal">Original</option><option value="alto">Cian de alto contraste</option></select></label>
+        <label class="opcion">Tamaño de la mira <input type="range" id="tamMira" min="0.6" max="2" step="0.1" /><output></output></label>
+        <div class="muestra-mira" aria-hidden="true"><div class="hud-mira"><i></i><i></i><i></i><i></i></div></div>
+        <div class="acciones">
+          <button type="button" id="ver-intro">Ver intro</button>
+          <a href="./fichas.html">Fichas de personajes</a>
+          <a href="./planos.html">Planos de mapas</a>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="contador-fps" class="contador-fps" aria-hidden="true" hidden></div>
 
   <div class="pantalla" id="fin" hidden>
     <div class="menu">

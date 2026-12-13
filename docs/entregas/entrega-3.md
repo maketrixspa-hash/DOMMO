@@ -4,6 +4,70 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Configuración antes de entrar a la partida · 13 de diciembre de 2026
+
+**Dónde se abre.** Un botón **⚙ Configuración** en:
+- la barra del menú (reemplaza a "Ajustes");
+- el pie del panel de cada modo, junto a Jugar, Crear sala o Buscar rival;
+- la sala de espera y la pantalla de carga del duelo;
+- las opciones del duelo en línea (Esc o el botón II).
+
+Se abre como una ventana encima de la pantalla actual. Se cierra con **Listo** o con **Esc** y vuelve a la misma pantalla. Mientras está abierta, las teclas no llegan al juego. Todo se guarda solo en el navegador del dispositivo.
+
+**Pestañas.**
+- **Controles:** tipo de controles (automático, teclado y mouse, táctiles); sensibilidad del mouse, invertir eje y mira en PC; teclas de combate; sensibilidad táctil, zona muerta del joystick, invertir eje y mira táctil; ayuda de teclas.
+- **Botones táctiles:** editor visual de la pantalla del celular.
+  - Cada botón se arrastra a su lugar. Se elige tocándolo y se cambia su tamaño (60 % a 170 %).
+  - También hay un tamaño para todos los botones (70 % a 150 %) y una opacidad (25 % a 100 %; el botón apretado se ve más). "Restaurar botones" vuelve todo al original.
+  - Incluye el botón **Hablar** del chat de voz.
+  - Marca la zona del joystick (42 % izquierdo) y la de mirar.
+  - Botón "Editar a pantalla completa": en el celular, el editor ocupa toda la pantalla y se ve exactamente como en la partida, con − / + para el tamaño y Listo.
+  - Con teclado, las flechas mueven el botón elegido y + / − cambian su tamaño.
+  - Si los cambios se hacen con una partida en pausa, los botones se rearman al cerrar la configuración.
+- **Audio y micrófono:**
+  - volumen general, radio, efectos, música de espera y voz del rival;
+  - modo de voz;
+  - elección del micrófono (la lista muestra los nombres después de dar permiso);
+  - volumen de tu micrófono (50 % a 200 %, con un nodo de ganancia antes de enviar la voz);
+  - "Reducir ruido de fondo y nivelar tu voz" (supresión de ruido y control automático de ganancia del navegador);
+  - **Probar micrófono:** barra de nivel y aviso de "muy bajo", "bien" o "muy fuerte". El audio de la prueba solo se mide, no suena, para evitar eco. Se detiene sola a los 20 s.
+  - Un cambio de micrófono o de reducción de ruido durante un duelo vuelve a pedir el micrófono con la nueva elección.
+- **Gráficos:**
+  - calidad, con una línea que explica qué incluye: sombras, reflejos, sombreado ambiental y tamaño de texturas;
+  - resolución (100, 85, 70 o 50 %);
+  - brillo (70 % a 150 %);
+  - contador de FPS en la partida;
+  - mediciones de rendimiento.
+  - La calidad cambia desde la próxima partida. La resolución y el brillo se aplican al instante, también en una partida en curso.
+- **Pantalla y mira:** pantalla completa, color de la mira, tamaño de la mira (60 % a 200 %) con vista previa, ver la intro, fichas de personajes y planos de mapas.
+
+El campo de visión sigue fijo en 50°.
+
+**Archivos.**
+- `client/src/configuracion.js` (nuevo): ventana, pestañas, editor de botones, micrófono, imagen, mira y FPS.
+- `client/index.html`: la ventana `#configuracion` y los botones `data-abrir-config`. Se quitaron el modo de panel "Ajustes" y los deslizadores de posición de botones.
+- `client/src/entrada/tactil.js`: `botonesConfigurados()` sanea posición (2–98 % y 4–96 %), tamaño propio y tamaño general; también tiene `BOTON_HABLAR`.
+- `client/src/voz.js`: `restriccionesMicrofono()`, y `configurar()` acepta micrófono, reducción de ruido y ganancia.
+- `client/src/juego.js`: `aplicarImagen()` (brillo y resolución).
+- `client/src/main.js`, `client/src/entrada/ajustes.js`, `client/src/estilos.css`, `client/src/arena.css`.
+- Prueba nueva: `tests/configuracion.test.js`.
+
+**Pruebas.**
+- `npm test`: 110 de 110. `npm run build`: correcto.
+- En el navegador, en PC y en 844 × 390 (celular horizontal):
+  - se arrastró Disparar y se guardó; se agrandó con +;
+  - el editor a pantalla completa funcionó y se cerró con Esc;
+  - la prueba de micrófono con un tono simulado dio "Se te escucha bien";
+  - al quitar la reducción de ruido, el micrófono se pidió de nuevo sin ella;
+  - en una práctica con controles táctiles se aplicaron la posición, el tamaño (×1,2 y luego ×1,3 tras cambiarlo en pausa) y la opacidad de los botones, además del brillo, la mira cian más grande y el contador "58 FPS";
+  - la consola no mostró errores.
+- Capturas en `docs/capturas/configuracion-botones.jpg` y `configuracion-en-partida.jpg`.
+
+**Pendiente de validar.**
+- El editor en un celular real (arrastre con el dedo y pantalla completa).
+- La lista de micrófonos en Android e iOS.
+- El volumen del micrófono con un micrófono real durante un duelo.
+
 ### Voz con el rival por micrófono · 13 de diciembre de 2026
 
 **Cómo se usa.**

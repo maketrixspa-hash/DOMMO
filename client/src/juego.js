@@ -24,6 +24,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const brilloDe = (opciones) => Math.min(1.5, Math.max(0.7, Number(opciones?.brillo) || 1));
 
 const PASO = 1 / 60;
 const f1 = (n) => n.toFixed(1).replace('.', ',');
@@ -60,7 +61,7 @@ export class Juego {
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.62;
+    this.renderer.toneMappingExposure = 0.62 * brilloDe(opciones);
     this.sombras = true;
     this.renderer.shadowMap.enabled = this.sombras;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -79,7 +80,7 @@ export class Juego {
     this.sombras = this.calidad.sombras > 0;
     this.renderer.shadowMap.enabled = this.sombras;
     if (sombrasPrevias !== this.sombras) this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.calidad.pixeles));
+    this.aplicarImagen();
     this.composer?.passes.forEach((pass) => pass.dispose());
     this.composer?.dispose();
     this.mapa = mapa;
@@ -192,6 +193,17 @@ export class Juego {
     this.corriendo = false;
     cancelAnimationFrame(this.frame);
     this.renderer.clear();
+  }
+
+  // Brillo y resolución elegidos en Configuración → Gráficos; se pueden cambiar con la partida en curso.
+  aplicarImagen() {
+    this.renderer.toneMappingExposure = 0.62 * brilloDe(this.opciones);
+    if (!this.calidad) return;
+    const escala = [1, 0.85, 0.7, 0.5].includes(Number(this.opciones.escalaResolucion)) ? Number(this.opciones.escalaResolucion) : 1;
+    const proporcion = Math.max(0.35, Math.min(devicePixelRatio, this.calidad.pixeles) * escala);
+    if (this.renderer.getPixelRatio() === proporcion) return;
+    this.renderer.setPixelRatio(proporcion);
+    this.composer?.setPixelRatio(proporcion);
   }
 
   // ------------------------------------------------------------------ rondas

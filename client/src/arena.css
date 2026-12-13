@@ -158,3 +158,68 @@ button:disabled { opacity: .48; }
   #carga-duelo h2 { font-size: clamp(31px, 10vh, 60px); }
   #carga-duelo .acciones { margin-top: 6px; }
 }
+
+/* ------------------------------------------------------------ configuración (antes y durante la partida) */
+.boton-tactil { opacity: var(--opacidad-botones, 1); }
+.boton-tactil.pulsado, .boton-tactil.activo { opacity: max(var(--opacidad-botones, 1), .85); }
+.hud-mira { transform: scale(var(--escala-mira, 1)); }
+#configuracion { z-index: 35; align-items: flex-start; padding: 0 0 12px; }
+#configuracion .config { width: min(820px, 96vw); margin: auto; padding: 0 clamp(12px, 3vw, 24px) 18px; }
+.config-cabeza { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 calc(-1 * clamp(12px, 3vw, 24px)); padding: 12px clamp(12px, 3vw, 24px); background: var(--arena-superficie); border-bottom: 1px solid var(--arena-borde); }
+.config-cabeza h2 { margin: 0; font-size: clamp(22px, 4vw, 32px); }
+.config-pestanas { display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 4px; scrollbar-width: thin; }
+.config-pestanas button { flex: 0 0 auto; min-height: 44px; text-transform: none; letter-spacing: 0; font-weight: 700; background: var(--arena-control); border-color: var(--arena-borde); }
+.config-pestanas button.activo { background: var(--arena-coral); color: var(--arena-tinta); border-color: var(--arena-coral); }
+.config-seccion { padding-top: 6px; }
+.config-seccion .opcion select { min-height: 40px; }
+.boton-config { min-height: 48px; }
+.contador-fps { position: fixed; z-index: 11; right: calc(60px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px));
+  padding: 2px 7px; font: bold 12px/1.4 system-ui, sans-serif; color: #c9f7c2; background: #000a; pointer-events: none; font-variant-numeric: tabular-nums; }
+
+.editor-tactil { margin: 8px 0 12px; }
+.editor-lienzo { --alto-max: 60vh; position: relative; width: 100%; max-width: 100%; margin-inline: auto; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(180deg, #2c3a4466, #1b2318cc), repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 10%), #161b16;
+  border: 1px solid var(--arena-borde); border-radius: 10px; }
+.editor-lienzo .zona-joystick, .editor-lienzo .zona-mirar { position: absolute; top: 0; bottom: 0; display: grid; place-content: center; text-align: center;
+  color: #ffffff55; font-weight: 800; text-transform: uppercase; font-size: 13px; pointer-events: none; }
+.editor-lienzo small { display: block; font-weight: 400; text-transform: none; font-size: 11px; }
+.editor-lienzo .zona-joystick { left: 0; width: 42%; border-right: 1px dashed #ffffff30; background: #ffffff06; }
+.editor-lienzo .zona-mirar { left: 42%; right: 0; }
+.editor-boton { position: absolute; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  text-align: center; line-height: 1.05; letter-spacing: 0; text-transform: uppercase; font-weight: bold; color: var(--texto); cursor: grab; touch-action: none;
+  background: rgba(20,16,12,0.55); border: 2px solid rgba(240,220,180,0.55); opacity: var(--opacidad-botones, 1); overflow: hidden; word-break: break-word; }
+.editor-boton.disparar { background: #873247bc; }
+.editor-boton.hablar { background: rgba(40, 80, 50, .6); }
+.editor-boton.elegido { border-color: #ffe69e; box-shadow: 0 0 0 3px #ffe69e66; opacity: 1; z-index: 1; }
+.editor-boton:active { cursor: grabbing; }
+.editor-barra { display: none; }
+.editor-tactil.completo { position: fixed; inset: 0; z-index: 45; margin: 0; background: #0d0a10; }
+.editor-tactil.completo .editor-lienzo { width: 100% !important; height: 100%; border: 0; border-radius: 0; }
+.editor-tactil.completo .editor-barra { display: flex; align-items: center; gap: 8px; position: absolute; z-index: 2; left: 50%; top: max(8px, env(safe-area-inset-top));
+  transform: translateX(-50%); padding: 6px 8px; background: #201426ee; border: 1px solid var(--arena-borde); border-radius: 8px; }
+.editor-barra b { min-width: 76px; font-size: 13px; text-align: center; }
+.editor-barra button { min-width: 44px; min-height: 40px; padding: 4px 10px; font-size: 18px; }
+.editor-barra .primario { font-size: 14px; }
+.prueba-microfono { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+#nivel-microfono { flex: 1 1 160px; height: 18px; }
+.muestra-mira { position: relative; height: 90px; margin: 8px 0; background: linear-gradient(#53604f, #2d342b); border: 1px solid var(--arena-borde); }
+@media (max-width: 650px), (pointer: coarse) and (max-height: 600px) {
+  #configuracion { padding-top: 0; }
+  #configuracion .config { width: 100%; min-height: 100%; border-left: 0; border-right: 0; }
+  .config-pestanas { padding-top: 8px; }
+  .editor-lienzo { --alto-max: 52vh; }
+}
+@media (max-height: 500px) {
+  .config-cabeza { padding-block: 6px; }
+  .config-cabeza h2 { font-size: 20px; }
+  .config-cabeza .primario { min-height: 40px; }
+  .config-pestanas { padding-top: 6px; }
+  .config-pestanas button { min-height: 38px; padding-block: 4px; }
+  .editor-lienzo { --alto-max: 58vh; }
+}
+.config-pestanas button.activo:hover:not(:disabled) { background: #ffaca3; color: var(--arena-tinta); }
+#configuracion .config { margin: max(12px, env(safe-area-inset-top)) auto auto; }
+@media (max-width: 650px), (max-height: 500px) { #configuracion .config { margin-top: 0; } }
+.muestra-mira .hud-mira i:nth-child(1) { top: -12px; } .muestra-mira .hud-mira i:nth-child(2) { top: 4px; }
+.muestra-mira .hud-mira i:nth-child(3) { left: -12px; } .muestra-mira .hud-mira i:nth-child(4) { left: 4px; }

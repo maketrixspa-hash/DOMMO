@@ -1,5 +1,6 @@
 // Controles táctiles (celular en horizontal): joystick virtual a la izquierda, arrastre para mirar a la derecha
-// y botones. La posición y el tamaño de cada botón vienen de las opciones (se podrán editar en la entrega 2).
+// y botones. La posición y el tamaño de cada botón vienen de las opciones; se editan en Configuración → Botones
+// táctiles (x e y en fracción de la pantalla, tam en píxeles, más un tamaño y una opacidad para todos).
 export const BOTONES_POR_DEFECTO = {
   disparar: { x: 0.88, y: 0.55, tam: 76, texto: 'Disparar', tipo: 'mantener' },
   apuntar: { x: 0.94, y: 0.42, tam: 56, texto: 'Mira', tipo: 'alternar' },
@@ -13,6 +14,27 @@ export const BOTONES_POR_DEFECTO = {
   vista: { x: 0.14, y: 0.12, tam: 44, texto: 'Plano', tipo: 'pulso' },
 };
 
+// Botón Hablar (solo en duelos en línea con la voz en "mantener"): se edita junto a los demás.
+export const BOTON_HABLAR = { x: 0.05, y: 0.53, tam: 58, texto: 'Hablar', tipo: 'voz' };
+export const ESCALA_BOTONES = [0.7, 1.5];
+export const TAM_BOTON = [0.6, 1.7]; // tamaño propio de cada botón respecto del original
+export const LIMITES_POSICION = { x: [0.02, 0.98], y: [0.04, 0.96] };
+const limitar = (v, min, max) => Math.min(max, Math.max(min, v));
+const numero = (v, si) => (Number.isFinite(v) ? v : si);
+
+// Botones con las preferencias del jugador aplicadas y saneadas (un valor guardado roto vuelve al original).
+export function botonesConfigurados(opciones = {}, { conHablar = false } = {}) {
+  const escala = limitar(numero(opciones.escalaBotones, 1), ...ESCALA_BOTONES);
+  const base = conHablar ? { ...BOTONES_POR_DEFECTO, hablar: BOTON_HABLAR } : BOTONES_POR_DEFECTO;
+  return Object.fromEntries(Object.entries(base).map(([accion, def]) => {
+    const propio = opciones.botones?.[accion] ?? {};
+    const x = limitar(numero(propio.x, def.x), ...LIMITES_POSICION.x);
+    const y = limitar(numero(propio.y, def.y), ...LIMITES_POSICION.y);
+    const tamPropio = limitar(numero(propio.tam, def.tam), def.tam * TAM_BOTON[0], def.tam * TAM_BOTON[1]);
+    return [accion, { ...def, x, y, tamPropio, tam: Math.round(tamPropio * escala) }];
+  }));
+}
+
 export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLinea = false, acciones, desplazamiento = true } = {}) {
   contenedor.innerHTML = '';
   contenedor.hidden = false;
@@ -23,7 +45,7 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
   base.appendChild(punta);
   contenedor.appendChild(base);
 
-  const botones = Object.fromEntries(Object.entries(BOTONES_POR_DEFECTO).map(([accion, def]) => [accion, { ...def, ...opciones.botones?.[accion] }]));
+  const botones = botonesConfigurados(opciones);
   botones.apuntar.tipo = opciones.miraTactil === 'mantener' ? 'mantener' : 'alternar';
   const elementos = {};
   for (const [accion, b] of Object.entries(botones)) {

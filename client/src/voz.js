@@ -7,6 +7,16 @@ const REINTENTOS_LISTO = 5;
 const UMBRAL_HABLA = 0.018;
 
 export const MODOS_VOZ = ['pulsar', 'abierto', 'apagado'];
+export const GANANCIA_MICROFONO = [0.5, 2];
+
+// Lo que se pide al navegador para el micrófono. El aparato elegido va como "ideal": si se desconectó, se usa el
+// predeterminado en vez de fallar. La reducción de ruido también nivela el volumen de la voz.
+export function restriccionesMicrofono({ dispositivo = '', reduccionRuido = true } = {}) {
+  const reducir = reduccionRuido !== false;
+  const r = { echoCancellation: true, noiseSuppression: reducir, autoGainControl: reducir };
+  if (typeof dispositivo === 'string' && dispositivo) r.deviceId = { ideal: dispositivo };
+  return r;
+}
 
 export class Voz extends EventTarget {
   #red;
@@ -25,8 +35,12 @@ export class Voz extends EventTarget {
   #ultimaVoz = 0;
   #reintento = null;
   #listos = 0;
+  #cruda = null; // pista original del micrófono cuando pasa por el control de volumen
+  #fuenteMic = null;
+  #nodoGanancia = null;
   modo = 'pulsar';
   volumen = 1;
+  microfono = { dispositivo: '', reduccionRuido: true, ganancia: 1 };
 
   constructor(red) {
     super();
@@ -55,7 +69,15 @@ export class Voz extends EventTarget {
     };
   }
 
-  configurar({ modo, volumen } = {}) {
+  configurar({ modo, volumen, dispositivo, reduccionRuido, ganancia } = {}) {
+    const antes = { ...this.microfono };
+    if (typeof dispositivo === 'string') this.microfono.dispositivo = dispositivo;
+    if (typeof reduccionRuido === 'boolean') this.microfono.reduccionRuido = reduccionRuido;
+    if (Number.isFinite(ganancia)) this.microfono.ganancia = Math.min(GANANCIA_MICROFONO[1], Math.max(GANANCIA_MICROFONO[0], ganancia));
+    if (this.#nodoGanancia) this.#nodoGanancia.gain.value = this.microfono.ganancia;
+    const conGanancia = (g) => Math.abs(g - 1) > 0.01;
+    if (antes.dispositivo !== this.microfono.dispositivo || antes.reduccionRuido !== this.microfono.reduccionRuido
+      || (!this.#nodoGanancia && conGanancia(this.microfono.ganancia) !== conGanancia(antes.ganancia))) this.#reiniciarMicrofono();
     if (Number.isFinite(volumen)) {
       this.volumen = Math.min(1, Math.max(0, volumen));
       this.#audio.volume = this.volumen;
@@ -226,11 +248,11 @@ export class Voz extends EventTarget {
   // ------------------------------------------------------------------ micrófono
   #pedirMicrofono() {
     if (this.#pista || this.#pidiendo || this.modo === 'apagado') return this.#pidiendo;
-    this.#pidiendo = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    this.#pidiendo = navigator.mediaDevices.getUserMedia({ audio: restriccionesMicrofono(this.microfono) })
       .then((flujo) => {
         const pista = flujo.getAudioTracks()[0];
         if (this.modo === 'apagado' || !this.#rival) { pista?.stop(); return; }
-        this.#pista = pista;
+        this.#pista = this.#conGanancia(pista);
         this.#error = null;
         this.#actualizarPista();
       })
@@ -239,9 +261,37 @@ export class Voz extends EventTarget {
     return this.#pidiendo;
   }
 
+  // Con el volumen del micrófono distinto de 100 %, la voz pasa por un nodo de ganancia antes de salir.
+  #conGanancia(pista) {
+    if (!pista || Math.abs(this.microfono.ganancia - 1) <= 0.01) return pista;
+    try {
+      this.#ctx ??= new AudioContext();
+      this.#ctx.resume?.().catch(() => {});
+      const fuente = this.#ctx.createMediaStreamSource(new MediaStream([pista]));
+      const ganancia = this.#ctx.createGain();
+      ganancia.gain.value = this.microfono.ganancia;
+      const destino = this.#ctx.createMediaStreamDestination();
+      fuente.connect(ganancia).connect(destino);
+      this.#cruda = pista;
+      this.#fuenteMic = fuente;
+      this.#nodoGanancia = ganancia;
+      return destino.stream.getAudioTracks()[0] ?? pista;
+    } catch { return pista; }
+  }
+
   #soltarMicrofono() {
     this.#pista?.stop();
-    this.#pista = null;
+    this.#cruda?.stop();
+    this.#fuenteMic?.disconnect();
+    this.#pista = this.#cruda = this.#fuenteMic = this.#nodoGanancia = null;
+  }
+
+  // Cambió el micrófono o su procesado: se suelta y, si había uno en uso con el rival, se pide de nuevo.
+  #reiniciarMicrofono() {
+    const enUso = !!this.#pista;
+    this.#soltarMicrofono();
+    this.#aplicarPista().catch(() => {});
+    if (enUso && this.#rival && this.modo !== 'apagado') this.#pedirMicrofono()?.then(() => this.#actualizarPista());
   }
 
   #actualizarPista() {

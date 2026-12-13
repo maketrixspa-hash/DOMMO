@@ -8,7 +8,8 @@ import { Hud } from './hud.js';
 import { Audio } from './audio.js';
 import { Entrada } from './entrada/entrada.js';
 import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.js';
-import { conectarTactil, esTactil } from './entrada/tactil.js';
+import { conectarTactil, esTactil, botonesConfigurados } from './entrada/tactil.js';
+import { conectarConfiguracion } from './configuracion.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
 import { conectarCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
 import { desglose, clp, REGLA_REDONDEO } from '../../shared/apuesta.js';
@@ -51,7 +52,6 @@ const panelArena = {
   competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma. Tu rival juega con la misma.', ['buscar-rival']],
   practica: ['Entrena en la arena', 'Academia', 'Practica una habilidad y compara tu próxima marca.', ['jugar', 'continuar']],
   minijuegos: ['Minijuegos', 'Academia', 'Prueba tu marca o invita a un rival.', ['minijuego-solo']],
-  ajustes: ['Ajustes', '', 'Personaliza la pantalla, el sonido y tus controles.', ['ajustes-listo']],
   torneos: ['Torneos', 'Competición', 'Organiza una copa con el mapa y el arma elegidos.', ['crear-torneo']],
 };
 const origenAcciones = new Map();
@@ -184,6 +184,11 @@ function montarBotonHablar(visible) {
   b.className = 'boton-hablar';
   b.textContent = 'Hablar';
   b.setAttribute('aria-label', 'Mantener para hablar con el rival');
+  const pos = botonesConfigurados(opciones, { conHablar: true }).hablar;
+  b.className = 'boton-tactil boton-hablar';
+  b.style.setProperty('--control-x', `${pos.x * 100}%`);
+  b.style.setProperty('--control-y', `${pos.y * 100}%`);
+  b.style.setProperty('--control-tam', `${pos.tam}px`);
   const soltar = () => { b.classList.remove('activo'); voz.hablar(false); };
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture?.(e.pointerId); b.classList.add('activo'); voz.hablar(true); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, soltar);
@@ -201,6 +206,13 @@ let eventosPendientes = [];
 let modo = 'practica';
 const usaTactil = () => opciones.controles === 'tactil' || (opciones.controles === 'auto' && esTactil());
 conectarPantallaCompleta(usaTactil);
+conectarConfiguracion({
+  opciones, guardar, usaTactil, voz,
+  alAbrir: () => mostrarRendimiento($('#mediciones-rendimiento')),
+  alCambiarImagen: () => juego?.aplicarImagen(),
+  // Al cerrar, los botones táctiles de una partida en curso toman el nuevo tamaño, posición y transparencia.
+  alCerrar: () => { if (juego && document.body.classList.contains('controles-tactiles') && usaTactil()) montarEntrada(true, enLinea()); },
+});
 const controlAcademia = () => usaTactil() ? 'tactil' : 'pc';
 marcar();
 const enLinea = () => juego?.enLinea === true;
@@ -247,7 +259,7 @@ function elegirModo(nuevo) {
   for (const [boton, origen] of origenAcciones) origen.after(boton);
   modo = nuevo;
   const privada = nuevo === 'linea', competitiva = nuevo === 'competitiva';
-  const practica = nuevo === 'practica', mini = nuevo === 'minijuegos', ajustes = nuevo === 'ajustes', torneos = nuevo === 'torneos';
+  const practica = nuevo === 'practica', mini = nuevo === 'minijuegos', torneos = nuevo === 'torneos';
   $('#portada-domo').hidden = true;
   $('#panel-domo').hidden = false;
   $('#menu').classList.add('panel-abierto');
@@ -256,7 +268,6 @@ function elegirModo(nuevo) {
   $('#panel-contexto').textContent = contexto;
   $('#panel-contexto').hidden = !contexto;
   $('#panel-descripcion').textContent = descripcion;
-  $('#ajustes-listo').hidden = !ajustes;
   $('#acciones-arena').append(...botones.map((id) => $(`#${id}`)));
   $('#menu').scrollTop = desplazamientoPanel.get(nuevo) ?? 0;
   if (!$('#menu').hidden) $('#panel-titulo').focus({ preventScroll: true });
@@ -265,12 +276,10 @@ function elegirModo(nuevo) {
     b.classList.toggle('activo', activo);
     b.setAttribute('aria-pressed', activo);
   }
-  $('#pestanas-modo').hidden = ajustes;
-  $('#selector-partida').hidden = ajustes || mini;
+  $('#selector-partida').hidden = mini;
   $('#mapas').previousElementSibling.hidden = competitiva;
   $('#mapas').hidden = competitiva;
   marcar();
-  $('#panel-ajustes').hidden = !ajustes;
   $('#entrada-sala').hidden = !privada && !competitiva;
   $('#campo-codigo').hidden = !privada;
   $('#entrada-privada').hidden = !privada;
@@ -286,7 +295,6 @@ function elegirModo(nuevo) {
   if (competitiva) pintarRango();
   if (torneos) actualizarTorneo();
   if (torneos && $('#panel-liga').open) pintarLiga();
-  if (ajustes) mostrarRendimiento($('#mediciones-rendimiento'));
 }
 
 function pintarAcademia() {
@@ -863,8 +871,6 @@ for (const id of ['salir', 'cancelar-sala', 'abandonar-duelo', 'cancelar-carga']
 }
 $('#reintentar-carga').onclick = () => cargaActual?.reintentar();
 for (const id of ['cerrar-panel', 'inicio-domo']) $(`#${id}`).onclick = mostrarPortada;
-$('#ajustes-listo').onclick = mostrarPortada;
-$('#abrir-ajustes').onclick = () => elegirModo('ajustes');
 $('#ver-intro').onclick = () => abrirIntro(true);
 $('#omitir-intro').onclick = cerrarIntro;
 document.addEventListener('keydown', (e) => {

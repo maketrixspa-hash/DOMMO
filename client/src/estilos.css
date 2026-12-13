@@ -157,8 +157,6 @@ body.compra-abierta .boton-tactil.comprar { display: flex; }
 [data-ejercicio="punteria"] .hud-municion, [data-ejercicio="recorrido"] .hud-municion { display: none; }
 .ajuste-detalle { padding-block: 7px; }
 .ajuste-detalle summary { cursor: pointer; }
-.previsualizar-tactil { position: relative; aspect-ratio: 2; width: min(240px,100%); margin: 6px 0 12px; background: #20241c; border: 1px solid var(--borde); }
-.previsualizar-tactil i { position: absolute; left: var(--x); top: var(--y); width: 13px; height: 13px; border-radius: 50%; background: var(--ocre-claro); transform: translate(-50%, -50%); }
 
 /* ------------------------------------------------------------ fichas */
 .pagina-fichas { display: flex; flex-direction: column; height: 100%; }
@@ -257,9 +255,8 @@ details summary { cursor: pointer; color: var(--ocre-claro); margin: 10px 0 4px;
 .hud-voz .voz-aviso { color: var(--tenue); font-weight: normal; }
 .controles-tactiles .hud-voz { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(34px + env(safe-area-inset-top, 0px)); font-size: 11px; }
 .boton-hablar {
-  position: fixed; z-index: 13; left: calc(10px + env(safe-area-inset-left, 0px)); top: 46%;
-  width: 58px; height: 58px; border-radius: 50%; padding: 0;
+  position: fixed; z-index: 13; padding: 0;
   background: rgba(18, 16, 12, 0.55); color: #f1e6cf; border: 2px solid rgba(243, 207, 134, 0.5);
-  font: bold 11px system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none;
+  font: bold 11px system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; letter-spacing: 0;
 }
 .boton-hablar.activo { background: rgba(70, 140, 80, 0.75); border-color: #9be3a4; }
