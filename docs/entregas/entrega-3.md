@@ -162,6 +162,27 @@ Por eso la página va en Vercel y el servidor autoritativo (`server/servidor.js`
 - Una partida real entre dos personas, cada una en su red.
 - Revisar la latencia desde Chile.
 
+### Jugar en línea desde el PC con baja latencia (túnel de Cloudflare) · 13 de diciembre de 2026
+
+**Por qué.** El servidor gratis de Render está en Oregón (EE. UU.) y desde Chile marcó ~220 ms. Ningún alojamiento gratis sin tarjeta tiene servidor en Santiago. La alternativa gratis inmediata es que el PC del anfitrión sea el servidor.
+
+**Cómo funciona.**
+- `npm run tunel` (nuevo, `tools/tunel.js`) levanta el servidor de DOMMO en el puerto 8790. Ese servidor entrega la página, la API y el WebSocket por el mismo origen. Los datos de prueba van aparte, en `datos/tunel.json`.
+- El mismo comando abre un túnel rápido de Cloudflare (`cloudflared`, gratis y sin cuenta), que da una dirección pública `https://….trycloudflare.com`.
+- Cloudflare tiene nodos en Santiago (el túnel se conectó por `scl01` y `scl06`), así que el tráfico no sale de Chile.
+- Al ser https, el micrófono del chat de voz funciona.
+- La dirección cambia cada vez que se abre el túnel.
+- El PC tiene que quedar encendido mientras se juega.
+- El servidor propio del usuario en el puerto 8787 no se tocó.
+- Requisito: `cloudflared` instalado con `winget install --id Cloudflare.cloudflared -e` (ya instalado en este PC, en `C:\Program Files (x86)\cloudflared`).
+
+**Prueba.**
+- Por el túnel, desde Chrome, una pestaña creó una sala privada y otra se unió; el duelo empezó.
+- El HUD marcó entre 24 y 75 ms, contra ~220 ms con Render.
+- `/salud` respondió por el túnel.
+- `npm run tunel` probado en el puerto 8791: imprime la dirección y la ubicación del túnel, y al cerrarlo no deja procesos abiertos.
+- Captura: `docs/capturas/duelo-tunel.jpg`.
+
 ### Daño del gancho al impacto, trazadoras y marcas de bala visibles · 12 de diciembre de 2026
 
 **El gancho golpea cuando la animación llega al frente.**
