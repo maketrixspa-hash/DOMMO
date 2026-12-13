@@ -2,11 +2,12 @@
 import { MAPAS } from '../../shared/mapas/index.js';
 import { PERFILES } from './perfiles.js';
 import { Red } from './red.js';
+import { Voz } from './voz.js';
 import { urlServidor } from './servidor.js';
 import { Hud } from './hud.js';
 import { Audio } from './audio.js';
 import { Entrada } from './entrada/entrada.js';
-import { conectarTeclado, bloquearPuntero } from './entrada/teclado.js';
+import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.js';
 import { conectarTactil, esTactil } from './entrada/tactil.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
 import { conectarCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
@@ -30,7 +31,7 @@ const opcionesGuardadas = (() => {
 })();
 const opciones = Object.assign(
   { sensibilidad: 1, sensibilidadTactil: 1, zonaMuerta: .12, miraPC: 'mantener', miraTactil: 'alternar', colorMira: 'normal', volumen: 0.7, invertirY: false, controles: 'auto', calidad: 'auto', personaje: 'vega', lado: 'A', rival: 'reactivo', nivelBot: 'inicial', mapa: 'patio_ferroviario', minijuego: 'punteria', cruzado: false, arma: 'm4a1' },
-  { volumenRadio: 1, volumenEfectos: 1, volumenMusica: .48, invertirTactil: !!opcionesGuardadas?.invertirY }, opcionesGuardadas,
+  { volumenRadio: 1, volumenEfectos: 1, volumenMusica: .48, volumenVoz: 1, modoVoz: 'pulsar', invertirTactil: !!opcionesGuardadas?.invertirY }, opcionesGuardadas,
   { fov: 50 },
 );
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(opciones)); } catch { /* conserva el perfil mientras la página siga abierta */ } };
@@ -97,12 +98,16 @@ function marcar() {
   $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
 }
 
-for (const id of ['sensibilidad', 'sensibilidadTactil', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica']) {
+for (const id of ['sensibilidad', 'sensibilidadTactil', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica', 'volumenVoz']) {
   const input = $(`#${id}`), out = input.nextElementSibling;
   input.value = opciones[id];
   const mostrar = () => { out.textContent = id.startsWith('volumen') || id === 'zonaMuerta' ? `${Math.round(input.value * 100)} %` : Number(input.value).toFixed(2); };
   mostrar();
-  input.oninput = () => { opciones[id] = Number(input.value); guardar(); mostrar(); if (id.startsWith('volumen')) fijarMezcla(); };
+  input.oninput = () => {
+    opciones[id] = Number(input.value); guardar(); mostrar();
+    if (id === 'volumenVoz') voz.configurar({ volumen: opciones.volumenVoz });
+    else if (id.startsWith('volumen')) fijarMezcla();
+  };
 }
 for (const id of ['miraPC', 'miraTactil', 'colorMira']) {
   const selector = $(`#${id}`);
@@ -153,6 +158,39 @@ const lienzo = $('#lienzo-juego');
 let juego = null;
 let desconectar = null;
 const red = new Red();
+
+// ----------------------------------------------------------------- voz con el rival (solo en línea)
+const voz = new Voz(red);
+voz.configurar({ modo: opciones.modoVoz, volumen: opciones.volumenVoz });
+voz.addEventListener('cambio', ({ detail }) => hud.voz(detail));
+function elegirModoVoz(modo) {
+  opciones.modoVoz = modo; guardar();
+  for (const id of ['#modoVoz', '#modoVozDuelo']) $(id).value = modo;
+  voz.configurar({ modo });
+  if (juego && enLinea()) montarEntrada(usaTactil(), true); // ayuda de teclas y botón Hablar
+}
+for (const id of ['#modoVoz', '#modoVozDuelo']) { $(id).value = opciones.modoVoz; $(id).onchange = (e) => elegirModoVoz(e.target.value); }
+const esCampo = (e) => e.target?.matches?.('input, select, textarea, [contenteditable="true"]');
+window.addEventListener('keydown', (e) => { if (e.code === TECLA_VOZ && !e.repeat && salaActiva && !esCampo(e)) voz.hablar(true); });
+window.addEventListener('keyup', (e) => { if (e.code === TECLA_VOZ) voz.hablar(false); });
+window.addEventListener('blur', () => voz.hablar(false));
+let botonHablar = null;
+function montarBotonHablar(visible) {
+  botonHablar?.remove();
+  botonHablar = null;
+  if (!visible) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'boton-hablar';
+  b.textContent = 'Hablar';
+  b.setAttribute('aria-label', 'Mantener para hablar con el rival');
+  const soltar = () => { b.classList.remove('activo'); voz.hablar(false); };
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture?.(e.pointerId); b.classList.add('activo'); voz.hablar(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, soltar);
+  b.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  document.body.append(b);
+  botonHablar = b;
+}
 const actualizarTorneo = conectarTorneos(opciones, entrarTorneo);
 let salaActiva = false;
 let enColaCompetitiva = false;
@@ -399,6 +437,9 @@ function montarEntrada(tactil, online) {
     desconectar = conectarTactil(entrada, $('#tactil'), opciones, { alPausar: pausar, enLinea: online,
       ...controlesEjercicio[juego?.desafio?.tipo] });
     hud.ayudaTeclas('');
+    const conBoton = online && opciones.modoVoz === 'pulsar' && Voz.disponible();
+    montarBotonHablar(conBoton);
+    if (conBoton) { const off = desconectar; desconectar = () => { off(); montarBotonHablar(false); }; }
   } else {
     const off = conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero: pausar });
     const clic = () => { if (juego && !juego.pausado && $('#fin').hidden && $('#opciones-duelo').hidden) bloquearPuntero(lienzo); };
@@ -407,7 +448,7 @@ function montarEntrada(tactil, online) {
     const tipo = juego?.desafio?.tipo;
     hud.ayudaTeclas(tipo === 'recorrido' ? '<b>WASD</b> moverte · <b>Espacio</b> saltar · <b>Esc</b> salir'
       : tipo ? '<b>Mouse</b> apuntar · <b>Clic</b> disparar · <b>Esc</b> salir'
-        : online ? '<b>Esc</b> opciones del duelo' : '<b>M</b> medición · <b>V</b> plano · <b>T</b> bloqueo/estilo · <b>Esc</b> pausa');
+        : online ? `${opciones.modoVoz === 'pulsar' && Voz.disponible() ? '<b>K</b> hablar · ' : ''}<b>Esc</b> opciones del duelo` : '<b>M</b> medición · <b>V</b> plano · <b>T</b> bloqueo/estilo · <b>Esc</b> pausa');
   }
 }
 
@@ -772,6 +813,7 @@ async function entrarDuelo() {
 }
 
 function volverAlMenu() {
+  voz.cerrar();
   if (salaActiva) red.salir();
   salaActiva = false;
   enColaCompetitiva = false;
@@ -878,6 +920,7 @@ red.addEventListener('estado', ({ detail: estado }) => {
   ultimoEstado = estado;
   listarSala(estado.jugadores);
   const rival = estado.jugadores.find((j) => j.id !== red.sala?.id);
+  if (rival && rival.conectado !== false) voz.actualizar(red.sala, rival.id);
   if (estado.fase === 'espera' && (inicioEnLinea || enLinea()) && (inicioEnLinea?.rival ?? juego.rivalDeCarga) !== rival?.id) {
     inicioEnLinea = null;
     cerrarCarga();

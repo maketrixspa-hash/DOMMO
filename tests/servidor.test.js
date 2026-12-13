@@ -248,3 +248,34 @@ test('comprar chaleco por el socket: el servidor valida, descuenta $20 y lo info
     await srv.cerrar();
   }
 });
+
+test('voz: el servidor pasa las señales solo al rival de la sala, con tope de tamaño y frecuencia', async () => {
+  const { srv, puerto } = await montar();
+  try {
+    const a = new Cliente(puerto); await a.abierto;
+    a.enviar({ t: 'voz', d: { tipo: 'listo' } }); // sin sala: se ignora
+    a.enviar({ t: 'crear', nombre: 'Ana', personaje: 'vega', control: 'pc' });
+    const sala = await a.esperar((m) => m.t === 'sala');
+    const b = new Cliente(puerto); await b.abierto;
+    b.enviar({ t: 'unir', codigo: sala.codigo, nombre: 'Beto', personaje: 'risco', control: 'pc' });
+    await b.esperar((m) => m.t === 'sala');
+
+    a.enviar({ t: 'voz', d: { tipo: 'oferta', sdp: { type: 'offer', sdp: 'v=0' } } });
+    const oferta = await b.esperar((m) => m.t === 'voz');
+    assert.deepEqual(oferta.d, { tipo: 'oferta', sdp: { type: 'offer', sdp: 'v=0' } });
+    b.enviar({ t: 'voz', d: { tipo: 'respuesta', sdp: { type: 'answer', sdp: 'v=0' } } });
+    assert.equal((await a.esperar((m) => m.t === 'voz')).d.tipo, 'respuesta');
+    assert.equal(a.mensajes.filter((m) => m.t === 'voz').length, 1, 'quien envía no recibe su propia señal');
+
+    // Demasiado grande o demasiado seguido: no pasa.
+    a.enviar({ t: 'voz', d: { tipo: 'ice', c: 'x'.repeat(13000) } });
+    for (let k = 0; k < 60; k++) a.enviar({ t: 'voz', d: { tipo: 'ice', k } });
+    a.enviar({ t: 'ping', c: 1 });
+    await a.esperar((m) => m.t === 'pong');
+    await new Promise((r) => setTimeout(r, 100));
+    const ice = b.mensajes.filter((m) => m.t === 'voz' && m.d.tipo === 'ice');
+    assert.ok(ice.length >= 30 && ice.length <= 40, `pasaron ${ice.length}`);
+    assert.ok(ice.every((m) => typeof m.d.k === 'number'));
+    await a.cerrar(); await b.cerrar();
+  } finally { await srv.cerrar(); }
+});

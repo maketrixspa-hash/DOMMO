@@ -436,6 +436,17 @@ export function crearServidor({
         if (sala && !sala.torneo) sala.duelo.pedirRevancha(con.id);
         break;
       case 'comprar': sala?.duelo.comprar(con.id, m.articulo); break;
+      case 'voz': {
+        // Señales de voz (WebRTC: oferta, respuesta y candidatos) hacia el rival de la sala. El audio va directo
+        // entre los jugadores; el servidor solo pasa estos mensajes cortos, con tope de tamaño y de frecuencia.
+        if (!sala || !m.d || typeof m.d !== 'object' || texto.length > 12000) break;
+        const ahora = Date.now();
+        if (ahora - (con.vozDesde ?? 0) > 1000) { con.vozDesde = ahora; con.vozCuenta = 0; }
+        if (++con.vozCuenta > 40) break;
+        const reenvio = JSON.stringify({ t: 'voz', d: m.d });
+        for (const c of sala.conexiones.values()) if (c !== con) c.enviar(reenvio);
+        break;
+      }
       case 'salir':
         quitarDeCola(con);
         if (sala) salirDeSala(sala, con);

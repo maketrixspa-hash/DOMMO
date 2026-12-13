@@ -18,7 +18,9 @@ export const ACCIONES_REASIGNABLES = {
   comprar: ['Comprar chaleco', 'KeyB'], saltar: ['Saltar', 'Space'], arrastrarse: ['Arrastrarse', 'KeyP'],
 };
 
-export const teclasLibres = ['KeyE', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'KeyX', 'KeyZ'];
+// K queda para hablar con el rival (voz en línea), por eso no se ofrece para reasignar.
+export const teclasLibres = ['KeyE', 'KeyG', 'KeyH', 'KeyJ', 'KeyL', 'KeyX', 'KeyZ'];
+export const TECLA_VOZ = 'KeyK';
 
 export function conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero } = {}) {
   const teclas = { ...TECLAS };

@@ -24,7 +24,8 @@ export class Hud {
       <div class="hud-compra" data-r="compra" hidden><b>B</b> Comprar chaleco · $20</div>
       <div class="hud-caja hud-salud"><div class="hud-cruz"></div><div><div class="hud-num" data-r="salud">100</div><div class="hud-etq">Salud</div></div></div>
       <div class="hud-caja hud-municion" data-r="panelMunicion"><div class="hud-num" data-r="municion">30</div><div class="hud-etq" data-r="detalleMunicion">Munición · <span data-r="reserva">90</span> en reserva</div></div>
-      <div class="hud-caja hud-ayuda-teclas" data-r="ayudaTeclas"></div>`;
+      <div class="hud-caja hud-ayuda-teclas" data-r="ayudaTeclas"></div>
+      <div class="hud-voz" data-r="voz" role="status" hidden></div>`;
     this.r = {};
     raiz.querySelectorAll('[data-r]').forEach((el) => { this.r[el.dataset.r] = el; });
     this.tGolpe = 0;
@@ -127,6 +128,21 @@ export class Hud {
   medicion(html) {
     this.r.medicion.hidden = html == null;
     if (html != null && this.prev.medicion !== html) { this.r.medicion.innerHTML = html; this.prev.medicion = html; }
+  }
+
+  // Voz con el rival: quién habla ahora (o por qué no hay voz).
+  voz(e) {
+    const partes = [];
+    if (e?.transmitiendo) partes.push('<span class="voz-propia">● Hablando</span>');
+    if (e?.hablaRival) partes.push('<span class="voz-rival">● Rival hablando</span>');
+    if (e?.error === 'permiso') partes.push('<span class="voz-aviso">Micrófono bloqueado por el navegador</span>');
+    else if (e?.error === 'sin_microfono') partes.push('<span class="voz-aviso">No se encontró micrófono</span>');
+    else if (e?.fallida) partes.push('<span class="voz-aviso">Voz sin conexión directa</span>');
+    const html = partes.join('');
+    if (this.prev.voz === html) return;
+    this.prev.voz = html;
+    this.r.voz.innerHTML = html;
+    this.r.voz.hidden = !html;
   }
 
   ayudaTeclas(html) { this.r.ayudaTeclas.innerHTML = html; this.r.ayudaTeclas.hidden = !html; }

@@ -104,6 +104,8 @@ export class Red extends EventTarget {
   listo(rival) { return this.conectado && this.#enviar({ t: 'listo', rival }); }
   informarCarga(rival, estado) { return this.conectado && this.#enviar({ t: 'carga_estado', rival, estado }); }
   comprar(articulo) { return this.conectado && this.#enviar({ t: 'comprar', articulo }); }
+  // Señales de la voz con el rival (WebRTC); el servidor las pasa al otro jugador de la sala.
+  enviarVoz(d) { return this.conectado && this.#enviar({ t: 'voz', d }); }
 
   salir() {
     this.#enviar({ t: 'salir' });
@@ -214,6 +216,9 @@ export class Red extends EventTarget {
         if (this.#vinculado && Array.isArray(mensaje.e)) this.#emitir('eventos', mensaje.e);
         break;
       case 'pong': this.#recibirPong(mensaje); break;
+      case 'voz':
+        if (this.#vinculado && mensaje.d && typeof mensaje.d === 'object') this.#emitir('voz', mensaje.d);
+        break;
       case 'apuesta':
         if (this.#sala) { const { t, ...a } = mensaje; this.#sala.apuesta = a; this.#emitir('apuesta', a); }
         break;

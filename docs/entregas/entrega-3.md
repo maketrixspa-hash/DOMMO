@@ -4,6 +4,55 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Voz con el rival por micrófono · 13 de diciembre de 2026
+
+**Cómo se usa.**
+- En duelos en línea (sala privada, competitivo y torneos) los dos jugadores pueden hablarse. También funciona en la sala de espera, cuando ya entraron ambos.
+- Modo por defecto: mantener **K** para hablar. En celular aparece un botón redondo **Hablar** a la izquierda, que se mantiene presionado.
+- La tecla V ya estaba ocupada (plano). K se quitó de la lista de teclas reasignables.
+- En Ajustes → Pantalla y audio:
+  - "Voz con el rival": *Mantener K (o Hablar)*, *Micrófono abierto* o *Apagada*.
+  - "Voz del rival": volumen.
+- El mismo selector de modo está en el menú del duelo (Esc).
+- El navegador pide permiso para el micrófono la primera vez que hablas (o al empezar, con micrófono abierto).
+- Usa supresión de eco y de ruido y control automático de ganancia del navegador.
+
+**HUD.** Bajo el nombre del lugar aparecen:
+- "● Hablando" (verde) mientras transmites;
+- "● Rival hablando" cuando llega su voz;
+- un aviso si el micrófono está bloqueado, si no hay micrófono o si no se logró la conexión directa.
+
+La ayuda de teclas muestra "K hablar". Captura: `docs/capturas/voz-rival.jpg`.
+
+**Cómo funciona.**
+- El audio va directo entre los dos navegadores (WebRTC). No pasa por el servidor del duelo ni se graba.
+- El servidor solo reenvía al otro jugador de la sala los mensajes para conectarlos (oferta, respuesta y candidatos). Tienen un tope de 12 KB por mensaje y 40 por segundo (`case 'voz'` en `server/servidor.js`).
+- El lado A ofrece y el lado B responde. Si B llega después, avisa con `listo`. Si el rival recarga la página, se vuelve a conectar solo.
+- El micrófono entra y sale sin renegociar (`replaceTrack` y `enabled`).
+- *Apagada* cierra la conexión, suelta el micrófono y avisa al rival.
+- Para descubrir la dirección pública se usan los servidores STUN públicos de Google.
+- No hay servidor TURN (relevo). En redes muy cerradas, como algunas redes móviles o corporativas, la voz puede no conectar; el HUD lo indica y el duelo sigue normal.
+- El micrófono solo se puede usar en páginas https o en localhost. En Vercel sirve; por IP de la red local (http) el navegador lo bloquea.
+- Archivos:
+  - `client/src/voz.js` (nuevo);
+  - `client/src/red.js` (`enviarVoz` y evento `voz`);
+  - `client/src/main.js`, `client/src/hud.js`, `client/index.html`, `client/src/estilos.css`, `client/src/entrada/teclado.js`;
+  - `server/servidor.js`.
+
+**Pruebas.**
+- Prueba nueva en `tests/servidor.test.js`. El servidor pasa las señales solo al rival, nunca al que las envía. Ignora las señales sin sala, las de más de 12 KB y las que superan 40 por segundo.
+- 106/106 pruebas y compilación correctas.
+- En el navegador, con dos pestañas en una sala privada y un micrófono simulado (un tono):
+  - al mantener K en A, B recibe el audio y muestra "● Rival hablando";
+  - al soltar, el indicador se apaga;
+  - lo mismo funciona de B hacia A;
+  - pasar a *Apagada* corta la voz, y volver a *Mantener K* reconecta solo.
+  - No hubo errores en la consola.
+
+**Pendiente.**
+- Probar con micrófonos reales entre dos redes distintas.
+- Revisar en un celular la posición del botón Hablar.
+
 ### Publicación para probar en línea: página en Vercel y servidor en Render · 13 de diciembre de 2026
 
 **Por qué dos servicios.** Vercel puede alojar la página del juego, pero no el servidor del duelo:

@@ -214,6 +214,11 @@
       <label class="opcion">Radio <input type="range" id="volumenRadio" min="0" max="1" step="0.05" /><output></output></label>
       <label class="opcion">Efectos <input type="range" id="volumenEfectos" min="0" max="1" step="0.05" /><output></output></label>
       <label class="opcion">Música de espera <input type="range" id="volumenMusica" min="0" max="1" step="0.01" /><output></output></label>
+      <label class="opcion">Voz con el rival
+        <select id="modoVoz"><option value="pulsar">Mantener K (o Hablar) para hablar</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
+      </label>
+      <label class="opcion">Voz del rival <input type="range" id="volumenVoz" min="0" max="1" step="0.05" /><output></output></label>
+      <p class="ayuda">Solo en duelos en línea. El audio va directo entre los dos jugadores; el navegador pide permiso para el micrófono la primera vez.</p>
       <button type="button" id="probar-audio">Probar radio y pasos</button>
       <p class="ayuda" id="audio-prueba-estado" role="status"></p>
       <label class="opcion">Controles
@@ -294,6 +299,9 @@
       <p class="lema">La ronda sigue en curso.</p>
       <div class="acciones">
         <button class="primario" id="continuar-duelo" type="button">Continuar</button>
+        <label class="opcion">Voz con el rival
+          <select id="modoVozDuelo"><option value="pulsar">Mantener K (o Hablar)</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
+        </label>
         <button data-pantalla-completa type="button">Pantalla completa</button>
         <button id="abandonar-duelo" type="button">Abandonar duelo</button>
       </div>
