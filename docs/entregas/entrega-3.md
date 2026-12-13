@@ -145,7 +145,22 @@ Por eso la página va en Vercel y el servidor autoritativo (`server/servidor.js`
 - Su disco no es permanente: cuentas y billetera de prueba se reinician al reiniciarse el servicio.
 - El dinero real sigue desactivado: solo CLP de prueba.
 
-**Pendiente.** Una partida real entre dos personas, cada una en su red.
+**Publicado · 13 de diciembre de 2026.**
+- Juego: **https://dommo-three.vercel.app** (proyecto `dommo` en Vercel, compilado desde la rama `main` de GitHub con `VITE_SERVIDOR=https://dommo-servidor.onrender.com`).
+- Servidor: **https://dommo-servidor.onrender.com** (Blueprint `dommo` en Render, plan gratis). `/salud` responde `{"ok":true}` y la consulta previa de CORS responde 204.
+- Código: https://github.com/maketrixspa-hash/DOMMO (repositorio público; `datos/`, `.env` y las capturas quedan fuera).
+- Render se conectó con la dirección pública del repositorio, sin dar permisos de GitHub. Vercel se desplegó por la misma vía.
+- Consecuencia: ni Render ni Vercel se actualizan solos al subir cambios.
+  - Render: botón *Manual Deploy* en su panel.
+  - Vercel: un nuevo despliegue desde la conexión de Vercel (lo hace Claude).
+- Prueba en la versión publicada, desde Chrome:
+  - una pestaña creó una sala privada y otra se unió con el código;
+  - el duelo empezó en el Patio Ferroviario, con ~220 ms de latencia hacia el servidor en Oregón (EE. UU.).
+  - Captura: `docs/capturas/duelo-publicado.jpg`.
+
+**Pendiente.**
+- Una partida real entre dos personas, cada una en su red.
+- Revisar la latencia desde Chile.
 
 ### Daño del gancho al impacto, trazadoras y marcas de bala visibles · 12 de diciembre de 2026
 
