@@ -1,3 +1,4 @@
+import { rivalPractica } from './perfiles.js';
 // Prototipo jugable (entrega 1): recorrido del Patio Ferroviario con rival de práctica, rondas locales y medición.
 // La lógica de movimiento e impactos viene de /shared: la misma que usará el servidor autoritativo en la entrega 2.
 import * as THREE from 'three';
@@ -104,7 +105,7 @@ export class Juego {
     this.calor = { ruta: [], muertes: [], bajas: [] }; // mapa de calor del duelo (fin de partida)
     this.tCalor = 0;
     this.idPersonaje = personaje;
-    this.idRival = personajeRival ?? (personaje === 'vega' ? 'risco' : 'vega');
+    this.idRival = personajeRival ?? rivalPractica(personaje);
     this.armaPrincipal = armaPorId(arma).id;
     this.armaRival = armaPorId(armaRival ?? arma).id;
     this.lado = lado;
@@ -167,7 +168,7 @@ export class Juego {
     this.brazos.escena.environment = this.escena.environment;
     this.brazos.escena.environmentIntensity = 0.7 * this.calidad.reflejos;
     if (!this.desafio) {
-      this.modeloRival = new Personaje(this.idRival, { sombras: this.sombras, arma: this.armaRival, vegaLigero: calidad !== 'completa' });
+      this.modeloRival = new Personaje(this.idRival, { sombras: this.sombras, arma: this.armaRival });
       this.escena.add(this.modeloRival.grupo);
     }
     this.marcadores = this.crearMarcadoresPlano();
@@ -1125,7 +1126,7 @@ export class Juego {
     const pose = this.poseMuerte();
     if (!pose) return false;
     if (!this.modeloYo) {
-      this.modeloYo = new Personaje(this.idPersonaje, { sombras: this.sombras, arma: this.armaPrincipal, vegaLigero: true });
+      this.modeloYo = new Personaje(this.idPersonaje, { sombras: this.sombras, arma: this.armaPrincipal });
       this.escena.add(this.modeloYo.grupo);
     }
     const m = this.modeloYo, y = pose.yo;

@@ -368,12 +368,24 @@ export function crearServidor({
     };
   }
 
+  // Historial temporal acotado. Los invitados se identifican por su alias.
+  const ultimoMapa = new Map();
   function emparejarPar(arma, a, b) {
     metricas.colasEmparejadas += 2;
     metricas.esperaColaMs += Date.now() * 2 - a.desde - b.desde;
     quitarDeCola(a.con); quitarDeCola(b.con);
     const mapas = rotacionCompetitiva(semanaDe(Date.now())).activos;
-    const sala = crearSala(arma, { publica: true, mapa: mapas[randomInt(mapas.length)] });
+    const claves = [a, b].map(p => p.cuenta ? 'cuenta:' + p.cuenta : 'invitado:' + String(p.nombre ?? '').trim().toLowerCase().slice(0, 64));
+    const anteriores = claves.map(k => ultimoMapa.get(k));
+    const nuevos = mapas.filter(id => !anteriores.includes(id));
+    const candidatos = nuevos.length ? nuevos : mapas;
+    const mapa = candidatos[randomInt(candidatos.length)];
+    const sala = crearSala(arma, { publica: true, mapa });
+    for (const clave of claves) {
+      ultimoMapa.delete(clave);
+      ultimoMapa.set(clave, mapa);
+      if (ultimoMapa.size > 10000) ultimoMapa.delete(ultimoMapa.keys().next().value);
+    }
     entrarSala(sala, a.con, a);
     entrarSala(sala, b.con, b);
   }

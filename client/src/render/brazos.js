@@ -1,3 +1,4 @@
+import { materialUniforme } from './uniforme.js';
 // Brazos y fusil en primera persona: modelo propio para la cámara (se dibuja en su escena para no atravesar paredes).
 // Manos anatómicas con dedos articulados sobre la empuñadura y el guardamanos, antebrazos con manga y pliegues.
 // Encuadre: fusil abajo a la derecha, con la boca lejos del centro de la pantalla.
@@ -69,7 +70,7 @@ const SIGUE_MANO = { pistola: 0.2, otro: 0.6 };
 
 // Antebrazo: tubo de manga del codo (y = 0) a la muñeca (y = -0,27), con pliegues y puño.
 function geometriaAntebrazo(id) {
-  const desnudo = id === 'vega';
+  const desnudo = id === 'vega' || id === 'condor';
   const g = desnudo ? 0.91 : 0.98;
   const R = [[0.34, 0.062, 0.058], [0.2, 0.06, 0.056], [0.08, 0.056, 0.052], [0.02, 0.054, 0.05], [0.0, 0.056, 0.052], [-0.03, 0.058, 0.055], [-0.07, 0.057, 0.054], [-0.12, 0.053, 0.05], [-0.17, 0.048, 0.045], [-0.215, 0.043, 0.04], [-0.235, 0.044, 0.041], [-0.25, 0.047, 0.044], [-0.272, 0.046, 0.043]];
   const anillos = R.map(([y, rx, rz], i) => {
@@ -149,7 +150,9 @@ export class BrazosPrimeraPersona {
     this.arma = 'fusil';
     // Guantes tácticos para los dos; Vega lleva el antebrazo descubierto y Risco la manga de la chaqueta.
     const matMano = materialGuante(id === 'vega' ? '#4b4536' : '#2d2c29');
-    const matAntebrazo = id === 'vega' ? materialPielDetallada('#a36a4e') : materialManga(id);
+    const matAntebrazo = id === 'vega' ? materialPielDetallada('#a36a4e')
+      : id === 'condor' ? materialPielDetallada('#c49478')
+      : id === 'andes' ? materialUniforme('andes', 'manga') : materialManga(id);
     const geoAnte = geometriaAntebrazo(id);
     this.manos = {};
     this.antebrazos = {};

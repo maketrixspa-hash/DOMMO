@@ -1,8 +1,7 @@
-// Dirección del servidor autoritativo. Por defecto es el mismo origen de la página (npm run jugar, npm run dev).
-// Si la página se publica aparte (Vercel) y el servidor en otro lado (Render), se compila con
-// VITE_SERVIDOR=https://mi-servidor.onrender.com y la API, /salud y el WebSocket van a esa dirección.
-const BASE = String(import.meta.env?.VITE_SERVIDOR ?? '').trim().replace(/\/+$/, '');
-
+// El túnel del PC sirve la página, la API y las partidas desde el mismo origen.
+// Ignorar la antigua configuración de Render aunque siga definida en el alojamiento.
+const destino = String(import.meta.env?.VITE_SERVIDOR ?? '').trim().replace(/\/+$/, '');
+const BASE = /\.onrender\.com(?=[:/]|$)/i.test(destino) ? '' : destino;
 export const urlServidor = (ruta) => `${BASE}${ruta}`;
 
 export function urlWebSocket() {

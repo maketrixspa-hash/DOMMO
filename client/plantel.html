@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOMMO · Plantel 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171b20;color:#f8f4ed;font:15px system-ui}
+main{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;overflow:hidden}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header,footer{padding:14px 3vw}strong{font:italic 900 24px Arial;letter-spacing:-1.4px}
+small{color:#b3bec6;font-size:12px}button,a,select{font:inherit;color:inherit;border:1px solid #444b53;border-radius:6px;padding:8px 13px;background:#242a31;text-decoration:none;cursor:pointer}
+button[aria-pressed=true]{background:#ffe0a9;color:#241d17;border-color:transparent}
+section{position:relative;min-height:0;background:linear-gradient(105deg,#50392b,#253849)}
+canvas{width:100%;height:100%;display:block;position:absolute;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}#estado{position:absolute;top:47%;width:100%;text-align:center;pointer-events:none}
+@media(max-width:700px){header,footer{padding:8px}small{display:none}nav{gap:3px}button,a,select{font-size:12px;padding:6px}strong{font-size:18px}}
+</style></head>
+<body><main>
+<header><strong>DOMMO</strong><nav id="seleccion"></nav><a href="./fichas.html">Fichas 3D</a></header>
+<section><canvas aria-label="Vista giratoria de personajes"></canvas><div id="estado">Cargando modelos…</div></section>
+<footer><nav><button id="frente">Frente</button><button id="perfil">Perfil</button><button id="espalda">Espalda</button></nav>
+<small>Arrastra para girar · Rueda para acercar</small>
+<nav><button id="detalle" aria-pressed="false">Rostro</button><select aria-label="Animación" id="pose"><option>Presentación</option><option selected>Caminar</option><option>Correr</option><option>Agacharse</option><option>Paso lateral</option><option>Caminar agachado</option><option>Retroceder</option><option>Saltar</option></select>
+<button id="pausa" aria-pressed="false">Pausar</button><button id="lento" aria-pressed="false">Cámara lenta</button></nav></footer>
+</main><script type="module" src="./src/plantel.js"></script></body></html>

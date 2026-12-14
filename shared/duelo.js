@@ -66,7 +66,7 @@ export class Duelo {
     const lado = LADOS.find((l) => !this.jugadores.some((j) => j.lado === l));
     const j = {
       id, lado, nombre: String(nombre).slice(0, 16) || 'Jugador',
-      personaje: personaje === 'risco' ? 'risco' : 'vega',
+      personaje: ['risco', 'andes', 'condor'].includes(personaje) ? personaje : 'vega',
       control: control === 'tactil' ? 'tactil' : 'pc',
       armaPrincipal: armaPorId(arma).id,
       sim: null, cola: [], ultimaEnt: 0, presupuesto: 0, apuntando: false,

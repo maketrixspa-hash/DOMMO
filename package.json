@@ -12,7 +12,8 @@
     "preview": "vite preview --host",
     "analizar": "node tools/analizar-mapas.js",
     "test": "node --test tests/",
-    "tunel": "node tools/tunel.js"
+    "tunel": "node tools/tunel.js",
+    "estado": "node tools/estado-pc.js"
   },
   "devDependencies": {
     "vite": "^7.0.0"

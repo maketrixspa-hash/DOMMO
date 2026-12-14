@@ -1,4 +1,5 @@
-// Visor de fichas: Vega y Risco lado a lado, animaciones, zonas de impacto y brazos en primera persona.
+import { saltoDeMuestra } from './render/locomocion.js';
+// Visor de personajes por equipo.
 import * as THREE from 'three';
 import { Personaje, PERFILES } from './render/personaje.js';
 import { BrazosPrimeraPersona } from './render/brazos.js';
@@ -8,7 +9,17 @@ import { enviarCaptura } from './captura.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { cargarModelos } from './render/modelos.js';
 
-await cargarModelos();
+const militares = new URLSearchParams(location.search).get('equipo') === 'militares';
+const equipo = militares ? ['andes','condor'] : ['vega','risco'];
+const selector = document.querySelector('#equipo');
+selector.value = militares ? 'militares' : 'terroristas';
+selector.onchange = () => {
+  const url = new URL(location.href);
+  url.searchParams.set('equipo', selector.value);
+  location.href = url.href;
+};
+equipo.forEach((id,i) => { document.querySelector('#encuadre').options[i+1].text = PERFILES[id].nombre; });
+await cargarModelos({ personajes: equipo, mapa: null });
 const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -18,35 +29,41 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
 
 const escena = new THREE.Scene();
-escena.background = new THREE.Color(0x5b4a3c);
-escena.fog = new THREE.Fog(0x5b4a3c, 8, 18);
+escena.background = new THREE.Color(0x555860);
+escena.fog = new THREE.Fog(0x555860, 8, 18);
 escena.environment = entornoCielo(renderer);
 escena.environmentIntensity = 0.5;
 const camara = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
 camara.position.set(0, 1.25, 5.4);
 camara.lookAt(0, 0.95, 0);
-escena.add(new THREE.HemisphereLight(0xffe6c8, 0x4a3a2c, 1.4));
-const sol = new THREE.DirectionalLight(0xffd2a0, 2.2);
+escena.add(new THREE.HemisphereLight(0xe1efff, 0xc6b3a7, 1.72));
+const sol = new THREE.DirectionalLight(0xffe1bb, 2.75);
 sol.position.set(2, 4, 3);
 sol.castShadow = true;
 sol.shadow.mapSize.set(1024, 1024);
 Object.assign(sol.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1 });
 escena.add(sol);
-const piso = new THREE.Mesh(new THREE.CircleGeometry(3.5, 24), new THREE.MeshLambertMaterial({ color: 0x7a6650 }));
+const contorno = new THREE.DirectionalLight(0xffdeb0, 3.15);
+contorno.position.set(-3, 2, -2);
+escena.add(contorno);
+sol.shadow.normalBias = .008;
+sol.shadow.bias = -.00025;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const piso = new THREE.Mesh(new THREE.CircleGeometry(3.5, 24), new THREE.MeshLambertMaterial({ color: 0x686564 }));
 piso.rotation.x = -Math.PI / 2;
 piso.receiveShadow = true;
 escena.add(piso);
 
-const personajes = ['vega', 'risco'].map((id, i) => {
+const personajes = equipo.map((id, i) => {
   const p = new Personaje(id);
-  p.grupo.position.x = i === 0 ? -0.75 : 0.75;
+  p.grupo.position.x = i === 0 ? -0.55 : 0.55;
   escena.add(p.grupo);
   const zonas = new THREE.Group();
   escena.add(zonas);
   return { p, zonas };
 });
 
-const brazos = ['vega', 'risco'].map((id) => new BrazosPrimeraPersona(id));
+const brazos = equipo.map((id) => new BrazosPrimeraPersona(id));
 let perfilArma = ARMA;
 const armasInspeccion = document.querySelector('#arma-inspeccion');
 for (const arma of Object.values(ARMAS)) armasInspeccion.add(new Option(arma.nombre, arma.id));
@@ -66,7 +83,7 @@ const fondoFP = new THREE.Scene();
 fondoFP.background = new THREE.Color(0x8a7a64);
 
 const ANIMS = [
-  ['reposo', 'Reposo'], ['caminar', 'Caminar'], ['correr', 'Correr'], ['lateral', 'Paso lateral'], ['agachado', 'Agachado'],
+  ['presentacion', 'Presentación'], ['reposo', 'Reposo'], ['caminar', 'Caminar'], ['correr', 'Correr'], ['lateral', 'Paso lateral'], ['agachado', 'Agachado'],
   ['agachadoCaminar', 'Agachado caminando'], ['saltar', 'Salto'], ['disparar', 'Disparar'], ['recargar', 'Recargar'], ['muerte', 'Muerte'],
 ];
 let anim = 'reposo', tAnim = 0, tDisparo = 0;
@@ -79,12 +96,22 @@ for (const [id, texto] of ANIMS) {
   cont.appendChild(b);
 }
 function elegir(id) {
+  if (anim === 'presentacion' && id !== anim) {
+    for (const { p } of personajes) {
+      for (const l of ['izq','der']) {
+        const m = p.manos[l];
+        m.pose(l === 'der' ? 'empunadura' : 'guardamanos');
+        if (p.agarreMano[l]) m.aplicar(p.agarreMano[l].pose);
+        m.grupo.rotation.set(0, l === 'der' ? Math.PI/2 : -.5, 0);
+      }
+    }
+  }
   anim = id; tAnim = 0;
   cont.querySelectorAll('button').forEach((b) => b.classList.toggle('activo', b.dataset.anim === id));
   for (const { p } of personajes) { p.revivir(); if (id === 'recargar') p.recargar(perfilArma.tiempoRecarga); if (id === 'muerte') p.morir(); }
   for (const b of brazos) if (id === 'recargar') b.recargar(perfilArma.tiempoRecarga);
 }
-elegir('reposo');
+elegir('presentacion');
 
 const chkZonas = document.getElementById('zonas'), chkGirar = document.getElementById('girar'), chkFP = document.getElementById('fp');
 const matZona = { cabeza: 0xff4040, torso: 0xffb020, brazos: 0x40c0ff, piernas: 0x60ff60 };
@@ -104,7 +131,9 @@ function cuadro(ahora) {
   if (anim === 'lateral') e.derecha = 2.6;
   if (anim === 'agachado') e.agachado = true;
   if (anim === 'agachadoCaminar') { e.agachado = true; e.adelante = 2.0; }
-  if (anim === 'saltar') e.enSuelo = Math.sin(tAnim * 3) < 0;
+  const {altura,flexion} = saltoDeMuestra(anim === 'saltar' ? tAnim : 0);
+  e.enSuelo = altura === 0;
+  e.flexion = flexion;
   if (anim === 'disparar') {
     tDisparo -= dt;
     if (tDisparo <= 0) { tDisparo = (tAnim % 2) < 1 ? perfilArma.intervalo : 0.6; for (const { p } of personajes) p.disparar(); for (const b of brazos) b.disparar(); }
@@ -114,11 +143,13 @@ function cuadro(ahora) {
 
   for (const { p, zonas } of personajes) {
     p.grupo.rotation.y = giro;
+    p.grupo.position.y = altura;
     p.actualizar(dt, e);
+    if (anim === 'presentacion') p.presentar();
     zonas.clear();
     zonas.visible = chkZonas.checked;
     if (chkZonas.checked) {
-      for (const b of cajasDeImpacto({ x: p.grupo.position.x, y: 0, z: 0, yaw: giro, agachado: e.agachado })) {
+      for (const b of cajasDeImpacto({ x: p.grupo.position.x, y: altura, z: 0, yaw: giro, agachado: e.agachado })) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2, b.y1 - b.y0, b.hd * 2), new THREE.MeshBasicMaterial({ color: matZona[b.zona], wireframe: true }));
         m.position.set(b.cx, (b.y0 + b.y1) / 2, b.cz);
         m.rotation.y = b.rot;
@@ -156,6 +187,8 @@ requestAnimationFrame(cuadro);
 
 // ----------------------------------------------------------------- textos de las fichas
 const textos = {
+  andes: { resumen: 'Uniforme azul pizarra, chaleco grafito, casco con gafas y rodilleras.', silueta: 'Casco redondeado, hombros anchos y mangas largas.' },
+  condor: { resumen: 'Boina azul, pelo recogido y auricular con micrófono.', silueta: 'Boina inclinada y uniforme con mangas recogidas.' },
   vega: {
     resumen: 'Combatiente de una facción ficticia. Tiene la cabeza rapada y cicatrices en la sien, el pómulo y el brazo. Viste camiseta oscura, chaleco de lona, pantalón cargo y botas con cordones.',
     silueta: 'Hombros anchos, brazos descubiertos y chaleco marrón abierto.',
@@ -166,7 +199,7 @@ const textos = {
   },
 };
 const zonasTexto = ['cabeza', 'torso', 'brazos', 'piernas'].map((z) => `${z[0].toUpperCase() + z.slice(1)} ${danoPorZona(z)}`).join(' · ');
-document.getElementById('textos').innerHTML = Object.values(PERFILES).map((p) => `
+document.getElementById('textos').innerHTML = equipo.map(id => PERFILES[id]).map((p) => `
   <article class="ficha">
     <h2>${p.nombre}</h2>
     <p class="rol">${p.rol}</p>
@@ -193,7 +226,8 @@ window.__fichas = { personajes, brazos, THREE, camara, renderer, escena, elegir,
     return this.capturar(nombre, id, giroExtra, tam, { pos: [0, 1.67, 0.85], mira: [0, 1.655, 0], fov: 22 });
   },
   async capturar(nombre, id, giroExtra = 0, tam = [900, 1200], cam = null) {
-    const i = id === 'vega' ? 0 : 1;
+    const i = equipo.indexOf(id);
+    if (i < 0) throw new Error('Elige el equipo correspondiente.');
     const p = personajes[i].p, otro = personajes[1 - i].p;
     otro.grupo.visible = false;
     const xPrev = p.grupo.position.x;
@@ -215,9 +249,9 @@ window.__fichas = { personajes, brazos, THREE, camara, renderer, escena, elegir,
 // Encuadres de cámara para revisar detalles.
 const ENCUADRES = {
   ambos: { pos: [0, 1.25, 5.4], mira: [0, 0.95, 0] },
-  vega: { pos: [-0.75, 1.15, 3.8], mira: [-0.75, 0.92, 0] },
-  risco: { pos: [0.75, 1.15, 3.8], mira: [0.75, 0.92, 0] },
-  cara: { pos: [0, 1.62, 1.6], mira: [0, 1.6, 0] },
+  vega: { pos: [-0.55, 1.15, 3.8], mira: [-0.55, 0.92, 0] },
+  risco: { pos: [0.55, 1.15, 3.8], mira: [0.55, 0.92, 0] },
+  cara: { pos: [0, 1.62, 2.12], mira: [0, 1.6, 0] },
 };
 document.getElementById('encuadre').onchange = (ev) => {
   const e = ENCUADRES[ev.target.value];

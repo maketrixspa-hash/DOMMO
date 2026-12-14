@@ -15,6 +15,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         juego: resolve(import.meta.dirname, 'client/index.html'),
+        plantel: resolve(import.meta.dirname, 'client/plantel.html'),
         fichas: resolve(import.meta.dirname, 'client/fichas.html'),
         planos: resolve(import.meta.dirname, 'client/planos.html'),
       },

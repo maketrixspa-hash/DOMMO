@@ -2,7 +2,7 @@
 import { MAPAS, rotacionCompetitiva } from '../../shared/mapas/index.js';
 import { semanaDe } from '../../shared/progreso.js';
 import { HORAS, CLIMAS, horaDeCodigo } from './render/ambiente.js';
-import { PERFILES } from './perfiles.js';
+import { PERFILES, rivalPractica } from './perfiles.js';
 import { Red } from './red.js';
 import { Voz } from './voz.js';
 import { urlServidor } from './servidor.js';
@@ -445,8 +445,7 @@ async function prepararModo(carga, importar, mapa, personajes, arma, tactil) {
   $('#carga-progreso').hidden = false;
   const [modulo, { cargarModelos }] = await Promise.all([importar(), import('./render/modelos.js')]);
   if (carga !== cargaActual) return null;
-  const vegaLigero = nivelGrafico(opciones.calidad, tactil) !== 'completa';
-  await cargarModelos({ mapa: mapa.id, personajes, armas: [arma], vegaLigero, estricto: true, avance: (hechos, total) => {
+  await cargarModelos({ mapa: mapa.id, personajes: personajes.length ? [...personajes, opciones.personaje] : [], armas: [arma], estricto: true, avance: (hechos, total) => {
     if (carga !== cargaActual) return;
     const barra = $('#carga-progreso');
     barra.max = total + 1; // la última unidad se completa al abrir la escena
@@ -546,7 +545,7 @@ async function empezar(escenario, mapaPropio = null) {
   const mapa = mapaPropio ?? MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = opciones.arma, personaje = opciones.personaje;
   const carga = abrirCarga(mapa, arma, mapaPropio ? 'Mapa propio' : 'Entrenamiento', () => empezar(situacion, mapaPropio));
   try {
-    const modulo = await prepararModo(carga, () => import('./juego.js'), mapa, [personaje === 'vega' ? 'risco' : 'vega'], arma, tactil);
+    const modulo = await prepararModo(carga, () => import('./juego.js'), mapa, [rivalPractica(personaje)], arma, tactil);
     if (!modulo) return;
     juego = new modulo.Juego(configuracionJuego(tactil));
     if (tutorial) {
