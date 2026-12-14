@@ -82,6 +82,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 - La página de Vercel ahora apunta al servidor del PC por el túnel: `VITE_SERVIDOR=https://webmasters-encounter-palace-moreover.trycloudflare.com` (producción y preview) y despliegue nuevo `dpl_CGkG2Zay2L5czMQLxY5PWgarTyhx` del commit `8cd4d0e`. Así Vercel tiene escopeta, subfusil, medallas y el contador en vivo.
 - Ojo: la dirección del túnel rápido cambia cada vez que se reinicia `cloudflared`. Si cambia, hay que actualizar `VITE_SERVIDOR` en Vercel y volver a publicar. Además, el juego en línea de Vercel solo funciona mientras el PC tenga prendidos el servidor (puerto 8790) y el túnel.
 - Las cuentas creadas en Render no pasan al servidor del PC: hay que registrarse de nuevo.
+- A pedido del usuario, Claude tiene una cuenta de prueba fija en el servidor del PC (alias `ClaudePrueba`) para probar en línea. Sus datos están en `datos/cuenta-prueba-claude.json`, que no se sube a GitHub. Se comprobó el ingreso por el PC y por el túnel.
 
 ### Logo, ingreso en horizontal, "Recordarme", cerrar sesión y micrófono antes de la pantalla completa · 14 de diciembre de 2026
 
