@@ -15,13 +15,16 @@ export class Hud {
       <div class="hud-telescopica" data-r="telescopica" hidden><div class="lente"><i class="h"></i><i class="v"></i><b></b></div></div>
       <div class="hud-mira" data-r="mira"><i></i><i></i><i></i><i></i></div>
       <div class="hud-golpe" data-r="golpe"></div>
+      <div class="hud-direccion" data-r="direccion" aria-hidden="true"><i></i></div>
       <div class="hud-centro" data-r="centro"></div>
       <div class="hud-centro" data-r="pausaRed" role="status" hidden></div>
       <div class="hud-caja hud-zona" data-r="zona" hidden></div>
       <div class="hud-recarga" data-r="recarga"></div>
       <div class="hud-dano" data-r="dano"></div>
-      <div class="hud-caja hud-equipo"><span class="hud-dinero" data-r="dinero">$0</span><span class="hud-chaleco" data-r="chaleco" hidden>Chaleco</span></div>
-      <div class="hud-compra" data-r="compra" hidden><b>B</b> Comprar chaleco · $20</div>
+      <div class="hud-humo" data-r="humo" aria-hidden="true"></div>
+      <div class="hud-ceguera" data-r="ceguera" aria-hidden="true"></div>
+      <div class="hud-caja hud-equipo"><span class="hud-dinero" data-r="dinero">$0</span><span class="hud-chaleco" data-r="chaleco" hidden>Chaleco</span><span class="hud-granada humo" data-r="tieneHumo" hidden>Humo</span><span class="hud-granada cegadora" data-r="tieneCegadora" hidden>Cegadora</span></div>
+      <div class="hud-compra" data-r="compra" hidden></div>
       <div class="hud-caja hud-salud"><div class="hud-cruz"></div><div><div class="hud-num" data-r="salud">100</div><div class="hud-etq">Salud</div></div></div>
       <div class="hud-caja hud-municion" data-r="panelMunicion"><div class="hud-num" data-r="municion">30</div><div class="hud-etq" data-r="detalleMunicion">Munición · <span data-r="reserva">90</span> en reserva</div></div>
       <div class="hud-caja hud-ayuda-teclas" data-r="ayudaTeclas"></div>
@@ -30,6 +33,10 @@ export class Hud {
     raiz.querySelectorAll('[data-r]').forEach((el) => { this.r[el.dataset.r] = el; });
     this.tGolpe = 0;
     this.tDano = 0;
+    this.tDireccion = 0;
+    this.fuenteDano = null;
+    this.tCiego = 0;
+    this.tCiegoTotal = 0;
     this.tCentro = 0;
     this.prev = {};
   }
@@ -76,9 +83,21 @@ export class Hud {
     this.poner('lugar', e.lugar || '—');
     this.poner('dinero', `$${e.dinero ?? 0}`);
     if (this.r.chaleco.hidden === Boolean(e.chaleco)) this.r.chaleco.hidden = !e.chaleco;
-    const compra = Boolean(e.compra);
+    const humo = (e.granadas?.humo ?? 0) > 0, cegadora = (e.granadas?.cegadora ?? 0) > 0;
+    if (this.r.tieneHumo.hidden === humo) this.r.tieneHumo.hidden = !humo;
+    if (this.r.tieneCegadora.hidden === cegadora) this.r.tieneCegadora.hidden = !cegadora;
+    // Compra: chaleco y granadas que se pueden comprar ahora (en celular, botones; en PC, teclas).
+    const opciones = e.compra ?? {};
+    const compra = Object.values(opciones).some(Boolean);
+    const cuerpo = document.body.classList;
+    cuerpo.toggle('compra-abierta', compra);
+    for (const a of ['chaleco', 'humo', 'cegadora']) cuerpo.toggle(`compra-${a}`, !!opciones[a]);
+    cuerpo.toggle('tiene-humo', humo);
+    cuerpo.toggle('tiene-cegadora', cegadora);
+    const textoCompra = [opciones.chaleco && '<b>B</b> Chaleco $20', opciones.humo && '<b>G</b> Humo $10', opciones.cegadora && '<b>H</b> Cegadora $10']
+      .filter(Boolean).join(' · ');
+    if (this.prev.compra !== textoCompra) { this.prev.compra = textoCompra; this.r.compra.innerHTML = textoCompra; }
     if (this.r.compra.hidden === (compra && !e.tactil)) this.r.compra.hidden = !(compra && !e.tactil);
-    document.body.classList.toggle('compra-abierta', compra);
     const recargando = !cuchillo && e.recargando;
     const sinMunicion = !cuchillo && e.cargador === 0;
     this.poner('recarga', recargando ? 'Recargando…' : sinMunicion ? (e.reserva ? 'Recarga' : 'Sin munición') : '');
@@ -99,15 +118,40 @@ export class Hud {
     this.r.golpe.style.opacity = String(Math.min(1, this.tGolpe * 5));
     this.tDano = Math.max(0, this.tDano - dt);
     this.r.dano.style.opacity = String(Math.min(1, this.tDano * 2));
+    // Dirección del daño: flecha alrededor de la mira que apunta hacia quien disparó (relativa a la vista).
+    this.tDireccion = Math.max(0, this.tDireccion - dt);
+    if (this.tDireccion > 0 && this.fuenteDano && e.vista) {
+      const { x, z, yaw } = e.vista;
+      const vx = this.fuenteDano.x - x, vz = this.fuenteDano.z - z;
+      const frente = -Math.sin(yaw) * vx - Math.cos(yaw) * vz, lado = Math.cos(yaw) * vx - Math.sin(yaw) * vz;
+      this.r.direccion.style.transform = `rotate(${Math.atan2(lado, frente)}rad)`;
+    }
+    this.r.direccion.style.opacity = String(Math.min(1, this.tDireccion * 1.5));
+    // Cegadora: blanco total un rato y después se va aclarando.
+    this.tCiego = Math.max(0, this.tCiego - dt);
+    const ciego = this.tCiegoTotal > 0 ? this.tCiego / this.tCiegoTotal : 0;
+    this.r.ceguera.style.opacity = String(ciego > .45 ? 1 : ciego / .45);
+    this.r.humo.style.opacity = String(Math.max(0, Math.min(.92, e.humo ?? 0)));
     if (this.tCentro > 0) { this.tCentro -= dt; if (this.tCentro <= 0) this.r.centro.innerHTML = ''; }
   }
 
-  golpe(zona) {
-    this.tGolpe = 0.25;
-    this.r.golpe.className = `hud-golpe ${zona === 'cabeza' ? 'cabeza' : ''}`;
+  // Marca de acierto: blanca al cuerpo, roja a la cabeza y más grande si el tiro mata.
+  golpe(zona, mortal = false) {
+    this.tGolpe = mortal ? 0.45 : 0.25;
+    this.r.golpe.className = `hud-golpe${zona === 'cabeza' ? ' cabeza' : ''}${mortal ? ' mortal' : ''}`;
   }
 
   dano() { this.tDano = 0.8; }
+
+  danoDesde(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    this.fuenteDano = { x, z };
+    this.tDireccion = 1.6;
+  }
+
+  cegar(segundos) {
+    this.tCiego = this.tCiegoTotal = Math.max(0, segundos || 0);
+  }
 
   centro(html, segundos = 2.5) { this.r.centro.innerHTML = html; this.tCentro = segundos; }
 

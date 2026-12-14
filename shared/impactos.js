@@ -1,13 +1,16 @@
 // Zonas de impacto en el mundo y resolución de disparos (mismo código en cliente y servidor).
-import { ARMA, CUCHILLO, ZONAS_IMPACTO, armaPorId, danoPorZona } from './constantes.js';
+import { ARMA, CUCHILLO, JUGADOR, ZONAS_IMPACTO, armaPorId, danoPorZona } from './constantes.js';
 import { caja, rayoVsCaja, rayoMundo } from './geometria.js';
 
 // Cajas de impacto en coordenadas de mundo para un jugador { x, y, z, yaw, agachado }.
 export function cajasDeImpacto(j) {
   const zonas = j.tendido ? ZONAS_IMPACTO.tendido : j.agachado ? ZONAS_IMPACTO.agachado : ZONAS_IMPACTO.dePie;
   const c = Math.cos(j.yaw), s = Math.sin(j.yaw);
+  // Asomado: la cabeza se corre entera hacia el lado, el torso a medias y las piernas no se mueven.
+  const corrimiento = (j.tendido ? 0 : j.inclinacion || 0) * JUGADOR.inclinacionMax;
   return zonas.map((zn) => {
-    const [lx, ly, lz] = zn.c;
+    const [lx0, ly, lz] = zn.c;
+    const lx = lx0 + corrimiento * Math.min(1, Math.max(0, (ly - .8) / .8));
     const wx = j.x + lx * c + lz * s;
     const wz = j.z - lx * s + lz * c;
     const b = caja({ x: wx, z: wz, w: zn.m[0] * 2, d: zn.m[2] * 2, h: zn.m[1] * 2, y0: j.y + ly - zn.m[1], rot: j.yaw });

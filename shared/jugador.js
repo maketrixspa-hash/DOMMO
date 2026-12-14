@@ -67,7 +67,7 @@ export function puedeApuntar(j) {
   return j.arma !== 'cuchillo' && j.recarga <= 0;
 }
 
-// ent: { adelante, derecha, saltar, agachar, caminar, arrastrarse, yaw, pitch, disparar, apuntar, recargar, cambiarArma }
+// ent: { adelante, derecha, saltar, agachar, caminar, arrastrarse, inclinar, lanzar, yaw, pitch, disparar, apuntar, recargar, cambiarArma }
 // ctx: { mover: bool (false en la cuenta regresiva), disparar: bool (solo con la ronda en juego) }
 // Devuelve lo que pasó en este paso: { disparo: { dispersion } | null, inicioGolpe: 'gancho' | null, recargo, vacio }.
 // El gancho se lanza en un paso (inicioGolpe: empieza la animación) y golpea unos pasos después (disparo).
@@ -85,6 +85,7 @@ export function pasoSim(j, ent, dt, mundo, ctx = { mover: true, disparar: true }
     agachar: !!ent.agachar,
     caminar: !!ent.caminar,
     arrastrarse: !!ent.arrastrarse,
+    inclinar: Math.sign(Number(ent.inclinar) || 0),
   }, dt, mundo, factorMovimiento(j, !!ent.apuntar));
 
   return pasoArma(j, ent, dt, ctx);

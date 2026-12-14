@@ -1,5 +1,6 @@
 // Dinero del duelo y compra del chaleco antibalas. Es plata del juego (pesos ficticios por duelo), no la billetera
 // de la entrega 3. Lo usan el servidor (duelo autoritativo) y la práctica, así las reglas son las mismas.
+import { GRANADAS, sinGranadas } from './granadas.js';
 
 // Chaleco: protege solo el torso. Sin chaleco el fusil M4 mata con 1 bala a la cabeza o 3 al cuerpo;
 // con chaleco el torso necesita 4. La cabeza sigue siendo mortal de un tiro.
@@ -13,7 +14,9 @@ export const ECONOMIA = {
   tiempoCompra: 10, // segundos de ronda (después de la cuenta regresiva) en que todavía se puede comprar
 };
 
-export const ARTICULOS = { chaleco: CHALECO };
+// Granadas: una de cada tipo como máximo; la que no se usa se conserva si se sobrevive a la ronda.
+export const ARTICULOS = { chaleco: CHALECO, humo: GRANADAS.humo, cegadora: GRANADAS.cegadora };
+export const esGranada = (articulo) => articulo === 'humo' || articulo === 'cegadora';
 
 export function danoConChaleco(dano, zona, chaleco) {
   return chaleco && zona === 'torso' ? Math.round(dano * CHALECO.factorTorso) : dano;
@@ -30,6 +33,7 @@ export function motivoRechazo(cuenta, articulo, fase, transcurrido) {
   if (!enTiempoDeCompra(fase, transcurrido)) return 'tiempo';
   if (cuenta.vivo === false) return 'muerto';
   if (articulo === 'chaleco' && cuenta.chaleco) return 'ya_tiene';
+  if (esGranada(articulo) && (cuenta.granadas?.[articulo] ?? 0) >= 1) return 'ya_tiene';
   if (cuenta.dinero < ARTICULOS[articulo].precio) return 'dinero';
   return null;
 }
@@ -39,19 +43,20 @@ export function comprar(cuenta, articulo, fase, transcurrido) {
   if (motivo) return motivo;
   cuenta.dinero -= ARTICULOS[articulo].precio;
   if (articulo === 'chaleco') cuenta.chaleco = true;
+  if (esGranada(articulo)) { cuenta.granadas ??= sinGranadas(); cuenta.granadas[articulo] = 1; }
   return null;
 }
 
-// Pago al cerrar la ronda. Quien muere pierde el chaleco; quien sigue vivo lo conserva para la siguiente.
+// Pago al cerrar la ronda. Quien muere pierde el chaleco y las granadas; quien sigue vivo los conserva.
 export function pagarRonda(cuenta, { gano, murio }) {
   cuenta.dinero = Math.min(ECONOMIA.maximo, cuenta.dinero + (gano ? ECONOMIA.ganarRonda : ECONOMIA.perderRonda));
-  if (murio) cuenta.chaleco = false;
+  if (murio) { cuenta.chaleco = false; cuenta.granadas = sinGranadas(); }
 }
 
 export const TEXTO_RECHAZO = {
   tiempo: 'Ya pasó el tiempo de compra',
   dinero: 'No te alcanza',
-  ya_tiene: 'Ya tienes chaleco',
+  ya_tiene: 'Ya lo tienes',
   muerto: 'No puedes comprar ahora',
   articulo: 'Artículo desconocido',
 };

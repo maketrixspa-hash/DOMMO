@@ -5,11 +5,12 @@ import { PASO, RED } from '../../shared/duelo.js';
 import { alturaOjos } from '../../shared/fisica.js';
 import { copiarSim, crearJugadorSim, pasoSim, puedeApuntar } from '../../shared/jugador.js';
 import { motivoRechazo } from '../../shared/economia.js';
+import { sinGranadas } from '../../shared/granadas.js';
 import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara } from '../../shared/retroceso.js';
 
 const ENTRADAS_POR_ENVIO = Math.round(RED.hz / RED.envioHz);
 const RETARDO_RIVAL = Math.round(0.1 * RED.hz);
-const CAMPOS_INTERPOLADOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch'];
+const CAMPOS_INTERPOLADOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch', 'inclinacion'];
 const limitarPitch = (pitch) => Math.max(-1.45, Math.min(1.45, pitch));
 const otroLado = (lado) => (lado === 'A' ? 'B' : 'A');
 
@@ -107,7 +108,9 @@ export class JuegoEnLinea extends Juego {
     this.esperandoEstado = false;
     this.puntos = [estado.puntos[this.lado], estado.puntos[otroLado(this.lado)]];
     this.nombreRival = rival.nombre;
-    this.cuenta = { dinero: yo.dinero ?? 0, chaleco: !!yo.chaleco };
+    this.cuenta = { dinero: yo.dinero ?? 0, chaleco: !!yo.chaleco, granadas: { ...sinGranadas(), ...yo.granadas } };
+    if (cambioRonda) this.limpiarGranadas();
+    for (const n of estado.nubes ?? []) this.granadasVista?.nube(n); // al reconectar, el humo que ya estaba
     this.idRemoto = rival.id;
     if (veniaDelFin) {
       this.mostradoFin = false;
@@ -263,10 +266,13 @@ export class JuegoEnLinea extends Juego {
       agachar: !this.entradaBloqueada && e.mantener.agachar,
       arrastrarse: !this.entradaBloqueada && e.mantener.arrastrarse,
       caminar: !this.entradaBloqueada && e.mantener.caminar,
+      inclinar: this.entradaBloqueada ? 0 : e.inclinar(),
       saltar: !this.entradaBloqueada && e.consumir('saltar'),
+      lanzar: (!this.entradaBloqueada && this.granadaPedida()) || undefined, // solo viaja cuando se lanza
       recargar: !this.entradaBloqueada && e.consumir('recargar'),
       disparar: !this.entradaBloqueada && e.mantener.disparar,
     };
+    if (env.lanzar) this.cuenta.granadas[env.lanzar]--; // el servidor lo confirma con el aviso 'granada'
     const { x, z } = s;
     const r = pasoSim(this.yo, env, PASO, this.mapa, this.contexto());
     if (s.barrida > 0) e.soltar('arrastrarse'); // la barrida usa la pulsación: al terminar no queda tendido
@@ -315,7 +321,7 @@ export class JuegoEnLinea extends Juego {
     const t = hasta.tick === desde.tick ? 0 : Math.max(0, Math.min(1, (this.tickVista - desde.tick) / (hasta.tick - desde.tick)));
     const a = desde.estado, b = hasta.estado, s = this.rival.estado;
     const x = s.x, z = s.z;
-    for (const k of CAMPOS_INTERPOLADOS) s[k] = a[k] + (b[k] - a[k]) * t;
+    for (const k of CAMPOS_INTERPOLADOS) s[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * t;
     const giro = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
     s.yaw = a.yaw + giro * t;
     const pose = t < 0.5 ? a : b;
@@ -368,7 +374,22 @@ export class JuegoEnLinea extends Juego {
           this.efectoDisparo(e);
           break;
         case 'compra':
-          if (e.id === this.id) { this.cuenta = { dinero: e.dinero, chaleco: true }; this.compraHecha(); }
+          if (e.id === this.id) {
+            this.cuenta = { dinero: e.dinero, chaleco: e.chaleco ?? true, granadas: { ...sinGranadas(), ...e.granadas } };
+            this.compraHecha(e.articulo);
+          }
+          break;
+        case 'granada': {
+          this.granadasVista?.lanzada(e.granada);
+          if (e.id === this.id) this.audio.lanzar?.();
+          else this.audio.lanzar?.(...this.posicionAudio(e.granada.x, e.granada.z, e.granada.y));
+          break;
+        }
+        case 'humo':
+          this.granadaEstalla({ tipo: 'humo', granada: e.granada, x: e.x, y: e.y, z: e.z, nube: e.nube });
+          break;
+        case 'cegadora':
+          this.granadaEstalla({ tipo: 'cegadora', granada: e.granada, x: e.x, y: e.y, z: e.z, ceguera: e.cegados?.[this.id] ?? 0 });
           break;
         case 'compra_rechazada':
           if (e.id === this.id) this.compraRechazada(e.motivo);
@@ -378,9 +399,10 @@ export class JuegoEnLinea extends Juego {
             this.yo.salud = e.salud;
             if (e.chaleco) this.hud.aviso(`El chaleco paró parte del tiro (−${e.dano})`, 2);
             this.hud.dano();
+            this.hud.danoDesde(this.rival.estado.x, this.rival.estado.z);
             this.audio.dolor();
           } else if (e.de === this.id) {
-            this.hud.golpe(e.zona);
+            this.hud.golpe(e.zona, e.salud <= 0);
             this.hud.aviso(`Impacto: ${e.zona}${e.madera ? ' a través de madera' : ''}${e.chaleco ? ' con chaleco' : ''} (−${e.dano})`, 2.5);
             const headshot = e.arma !== 'cuchillo' && e.zona === 'cabeza';
             this.audio.impacto(headshot);

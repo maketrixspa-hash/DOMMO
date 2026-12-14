@@ -80,7 +80,7 @@ body.juego { overflow: hidden; touch-action: none; user-select: none; -webkit-us
 .hud-compra { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); padding: 6px 14px; background: var(--panel); border: 1px solid rgba(159,208,122,0.6); color: var(--texto); font-size: 13px; }
 .hud-compra b { display: inline-block; min-width: 18px; margin-right: 6px; padding: 0 4px; border: 1px solid var(--texto); text-align: center; }
 .boton-tactil.comprar { display: none; border-color: rgba(159,208,122,0.8); background: rgba(40,70,30,0.55); font-size: 10px; text-align: center; line-height: 1.1; }
-body.compra-abierta .boton-tactil.comprar { display: flex; }
+body.compra-chaleco .boton-tactil.comprar { display: flex; }
 .hud-num { font-size: 34px; color: var(--ocre-claro); line-height: 1; }
 .hud-num.bajo { color: var(--rojo); }
 .hud-etq { font-size: 11px; color: var(--tenue); text-transform: uppercase; letter-spacing: 0.08em; }
@@ -115,7 +115,7 @@ body.compra-abierta .boton-tactil.comprar { display: flex; }
 .mira-alto-contraste .hud-mira i, .mira-alto-contraste .hud-mira::after { background: #7dfff2; box-shadow: 0 0 0 1px #101716; }
 .hud-municion.equipo-cuchillo .hud-num { font-size: 20px; }
 .hud-golpe { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; }
-.hud-golpe::before, .hud-golpe::after { content: ''; position: absolute; left: 12px; top: -2px; width: 2px; height: 30px; background: #fff; transform: rotate(45deg); }
+.hud-golpe::before, .hud-golpe::after { content: ''; position: absolute; left: 11.5px; top: -2px; width: 3px; height: 30px; background: #fff; box-shadow: 0 0 0 1px #0008; transform: rotate(45deg); }
 .hud-golpe::after { transform: rotate(-45deg); }
 .hud-golpe.cabeza::before, .hud-golpe.cabeza::after { background: var(--rojo); }
 .hud-avisos { position: absolute; right: 16px; top: 12px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: 13px; }
@@ -271,3 +271,28 @@ details summary { cursor: pointer; color: var(--ocre-claro); margin: 10px 0 4px;
 .interruptor-mic.encendido .mic-pista { background: #3f9a52; }
 .interruptor-mic.encendido .mic-pista i { transform: translateX(12px); background: #fff; }
 .interruptor-mic.error .mic-pista { background: #b0473b; }
+
+/* Marca de acierto mortal, dirección del daño, cegadora y humo en la cámara. */
+.hud-golpe.mortal { transform: scale(1.45); }
+.hud-golpe.mortal::before, .hud-golpe.mortal::after { background: var(--rojo); width: 4px; }
+.hud-direccion { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
+.hud-direccion i {
+  position: absolute; left: -46px; top: -132px; width: 92px; height: 34px;
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, rgba(235,40,25,.95) 0 38%, rgba(235,40,25,.45) 55%, transparent 72%);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.hud-ceguera { position: absolute; inset: 0; background: #fbfaf5; opacity: 0; pointer-events: none; z-index: 5; }
+.hud-humo { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #a9a69ee6, #8f8c84f2); opacity: 0; pointer-events: none; }
+.hud-granada { font-size: 11px; text-transform: uppercase; padding: 2px 6px; border: 1px solid #b9c2a6; color: #dfe6cf; }
+.hud-granada.cegadora { border-color: #e9e3b0; color: #f4efc8; }
+.hud-granada[hidden] { display: none; }
+/* Botones táctiles nuevos: segundo disparo, asomarse y granadas (estas solo si se pueden comprar o se tienen). */
+.boton-tactil.disparar2 { background: rgba(160,40,30,0.45); }
+.boton-tactil.asomarIzq, .boton-tactil.asomarDer { font-size: 16px; }
+.boton-tactil.humo, .boton-tactil.cegadora { display: none; font-size: 10px; flex-direction: column; line-height: 1.05; }
+.boton-tactil.humo { border-color: rgba(185,194,166,.85); }
+.boton-tactil.cegadora { border-color: rgba(233,227,176,.85); }
+body.compra-humo .boton-tactil.humo, body.tiene-humo .boton-tactil.humo,
+body.compra-cegadora .boton-tactil.cegadora, body.tiene-cegadora .boton-tactil.cegadora { display: flex; }
+body.compra-humo:not(.tiene-humo) .boton-tactil.humo::after,
+body.compra-cegadora:not(.tiene-cegadora) .boton-tactil.cegadora::after { content: '$10'; font-size: 9px; color: #b8e39a; }

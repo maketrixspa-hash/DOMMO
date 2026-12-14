@@ -1,12 +1,18 @@
 // Controles táctiles (celular en horizontal): joystick virtual a la izquierda, arrastre para mirar a la derecha
 // y botones. La posición y el tamaño de cada botón vienen de las opciones; se editan en Configuración → Botones
 // táctiles (x e y en fracción de la pantalla, tam en píxeles, más un tamaño y una opacidad para todos).
+// mantiene: qué acción de la entrada sostiene el botón si no es la suya (el segundo disparo mantiene "disparar").
 export const BOTONES_POR_DEFECTO = {
   disparar: { x: 0.88, y: 0.55, tam: 76, texto: 'Disparar', tipo: 'mantener' },
+  disparar2: { x: 0.07, y: 0.45, tam: 60, texto: 'Disparar', tipo: 'mantener', mantiene: 'disparar' }, // pulgar izquierdo
+  asomarIzq: { x: 0.05, y: 0.24, tam: 46, texto: '◀', tipo: 'alternar' },
+  asomarDer: { x: 0.13, y: 0.24, tam: 46, texto: '▶', tipo: 'alternar' },
+  humo: { x: 0.80, y: 0.22, tam: 46, texto: 'Humo', tipo: 'pulso' }, // compra en el tiempo de compra; si se tiene, lanza
+  cegadora: { x: 0.90, y: 0.22, tam: 46, texto: 'Ceg.', tipo: 'pulso' },
   apuntar: { x: 0.94, y: 0.42, tam: 56, texto: 'Mira', tipo: 'alternar' },
   recargar: { x: 0.72, y: 0.84, tam: 56, texto: 'Recargar', tipo: 'pulso' },
   cambiarArma: { x: 0.58, y: 0.84, tam: 52, texto: 'Arma', tipo: 'pulso' },
-  comprar: { x: 0.06, y: 0.3, tam: 58, texto: 'Chaleco $20', tipo: 'pulso' }, // visible solo en el tiempo de compra
+  comprar: { x: 0.22, y: 0.24, tam: 52, texto: 'Chaleco $20', tipo: 'pulso' }, // visible solo en el tiempo de compra
   saltar: { x: 0.93, y: 0.8, tam: 62, texto: 'Saltar', tipo: 'pulso' },
   agachar: { x: 0.83, y: 0.9, tam: 52, texto: 'Agachar', tipo: 'alternar' },
   arrastrarse: { x: 0.705, y: 0.64, tam: 54, texto: 'Arrastrarse', tipo: 'alternar' },
@@ -83,7 +89,7 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
   }
   function alternar(accion) {
     entrada.mantener[accion] = !entrada.mantener[accion];
-    const opuesta = { agachar: 'arrastrarse', arrastrarse: 'agachar' }[accion];
+    const opuesta = { agachar: 'arrastrarse', arrastrarse: 'agachar', asomarIzq: 'asomarDer', asomarDer: 'asomarIzq' }[accion];
     if (opuesta && entrada.mantener[accion]) entrada.mantener[opuesta] = false;
     pintar(accion);
     if (opuesta) pintar(opuesta);
@@ -100,7 +106,7 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
       if (accion) {
         const b = botones[accion];
         el.classList.add('pulsado');
-        if (b.tipo === 'mantener') entrada.mantener[accion] = true;
+        if (b.tipo === 'mantener') entrada.mantener[b.mantiene ?? accion] = true;
         else if (b.tipo === 'alternar') alternar(accion);
         else entrada.pulsar(accion);
         // El botón de disparo también permite mirar al arrastrar.
@@ -151,7 +157,13 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
         entrada.joystick = { x: 0, y: 0, activo: false };
       } else if (q.el) {
         q.el.classList.remove('pulsado');
-        if (botones[q.accion].tipo === 'mantener') entrada.mantener[q.accion] = false;
+        const b = botones[q.accion];
+        toques.delete(t.identifier);
+        // Dos botones pueden sostener lo mismo (los dos disparos): se suelta solo si ninguno sigue apretado.
+        const clave = b.mantiene ?? q.accion;
+        const otro = [...toques.values()].some((o) => o.accion && (botones[o.accion].mantiene ?? o.accion) === clave);
+        if (b.tipo === 'mantener' && !otro) entrada.mantener[clave] = false;
+        continue;
       }
       toques.delete(t.identifier);
     }

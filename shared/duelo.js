@@ -5,6 +5,7 @@ import { puntoOjos } from './fisica.js';
 import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './jugador.js';
 import { resolverAtaque, direccionDisparo } from './impactos.js';
 import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
+import { GRANADAS, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
 import { zonaEn } from './mapas/construir.js';
 
 export const RED = {
@@ -42,6 +43,9 @@ export class Duelo {
     this.eventos = [];
     this.historial = [];
     this.bloqueado = false;
+    this.granadas = []; // en vuelo
+    this.nubes = []; // humo activo
+    this.idGranada = 0;
   }
 
   jugador(id) { return this.jugadores.find((j) => j.id === id); }
@@ -59,7 +63,7 @@ export class Duelo {
       sim: null, cola: [], ultimaEnt: 0, presupuesto: 0, apuntando: false,
       conectado: true, tDesconexion: 0, revancha: false,
       requiereCarga, listo: !requiereCarga, cargaEstado: requiereCarga ? 'esperando' : 'listo',
-      dinero: ECONOMIA.inicial, chaleco: false,
+      dinero: ECONOMIA.inicial, chaleco: false, granadas: sinGranadas(),
     };
     this.colocar(j);
     this.jugadores.push(j);
@@ -152,7 +156,7 @@ export class Duelo {
     this.resultado = null;
     this.resumenRondas = [];
     this.estadisticas = { A: nuevasEstadisticas(), B: nuevasEstadisticas() };
-    for (const j of this.jugadores) { j.revancha = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; }
+    for (const j of this.jugadores) { j.revancha = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); }
     this.emitir({ tipo: 'inicio_duelo' });
     this.nuevaRonda();
   }
@@ -169,6 +173,8 @@ export class Duelo {
     this.tiempoJugado = 0;
     this.desempate = null;
     this.historial = [];
+    this.granadas = [];
+    this.nubes = [];
     for (const j of this.jugadores) {
       j.cola.length = 0;
       j.apuntando = false;
@@ -218,7 +224,8 @@ export class Duelo {
     if (!j || !j.conectado) return 'jugador';
     if (!j.sim.vivo) return 'muerto';
     const motivo = comprar(j, String(articulo), this.fase, DUELO.duracionRonda - this.tiempo);
-    this.emitir(motivo ? { tipo: 'compra_rechazada', id, articulo, motivo } : { tipo: 'compra', id, articulo, dinero: j.dinero });
+    this.emitir(motivo ? { tipo: 'compra_rechazada', id, articulo, motivo }
+      : { tipo: 'compra', id, articulo, dinero: j.dinero, chaleco: j.chaleco, granadas: { ...j.granadas } });
     return motivo;
   }
 
@@ -265,6 +272,7 @@ export class Duelo {
       }
     }
     if (this.fase === 'jugando' && this.desempate) this.pasoDesempate();
+    this.pasoGranadas();
 
     this.historial.push({ tick: this.tick, pos: Object.fromEntries(this.jugadores.map((j) => [j.id, posicion(j.sim)])) });
     const max = Math.ceil(RED.retrocesoMax * RED.hz) + 4;
@@ -273,6 +281,7 @@ export class Duelo {
 
   procesar(j, ent) {
     j.ultimaEnt = ent.n;
+    if (GRANADAS[ent.lanzar]) this.lanzar(j, ent.lanzar);
     const ctx = { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
     const r = pasoSim(j.sim, ent, PASO, this.mapa, ctx);
     j.apuntando = r.apuntando;
@@ -280,6 +289,36 @@ export class Duelo {
     // El gancho se ve desde que se lanza; su daño llega después, con el evento disparo.
     if (r.inicioGolpe) this.emitir({ tipo: 'golpe', id: j.id, golpe: r.inicioGolpe });
     if (r.disparo) this.disparar(j, ent, r.disparo);
+  }
+
+  // Lanzar una granada: solo con la ronda en juego, vivo y si se tiene (se compró antes).
+  lanzar(j, tipo) {
+    if (this.fase !== 'jugando' || !j.sim.vivo || !(j.granadas[tipo] > 0)) return;
+    j.granadas[tipo]--;
+    const g = crearGranada(tipo, j.sim.estado, ++this.idGranada, this.mapa);
+    this.granadas.push(g);
+    this.emitir({ tipo: 'granada', id: j.id, granada: { ...g } });
+  }
+
+  pasoGranadas() {
+    this.nubes = this.nubes.filter((n) => !pasoNube(n, PASO));
+    this.granadas = this.granadas.filter((g) => {
+      if (!pasoGranada(g, PASO, this.mapa)) return true;
+      const punto = { x: g.x, y: g.y, z: g.z };
+      if (g.tipo === 'humo') {
+        const n = crearNube(g);
+        this.nubes.push(n);
+        this.emitir({ tipo: 'humo', granada: g.id, ...punto, nube: { ...n } });
+      } else {
+        const cegados = {};
+        for (const o of this.jugadores) {
+          const c = o.sim.vivo ? cegueraDe(o.sim.estado, [g.x, g.y, g.z], this.mapa) : 0;
+          if (c > 0) cegados[o.id] = c;
+        }
+        this.emitir({ tipo: 'cegadora', granada: g.id, ...punto, cegados });
+      }
+      return false;
+    });
   }
 
   // Posición del rival tal como la veía el tirador (compensación de latencia acotada).
@@ -336,6 +375,7 @@ export class Duelo {
       tick: this.tick, fase: this.fase, tFase: this.tFase, tiempo: this.tiempo, ronda: this.ronda,
       puntos: { ...this.puntos }, empates: this.empates, resultado: this.resultado,
       desempate: this.fase === 'jugando' ? this.desempate : null,
+      nubes: this.nubes.map((n) => ({ ...n })),
       pausa: caido ? { id: caido.id, resta: Math.max(0, caido.tDesconexion) } : null,
       jugadores: this.jugadores.map((j) => ({
         id: j.id, lado: j.lado, nombre: j.nombre, personaje: j.personaje, control: j.control,
@@ -343,6 +383,7 @@ export class Duelo {
         estado: { ...j.sim.estado }, arma: j.sim.arma, armaPrincipal: j.armaPrincipal, gatillo: j.sim.gatillo, gancho: j.sim.gancho, golpePendiente: j.sim.golpePendiente,
         salud: j.sim.salud, cargador: j.sim.cargador, reserva: j.sim.reserva, recarga: j.sim.recarga,
         cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco,
+        granadas: { ...j.granadas },
       })),
     };
   }
@@ -352,12 +393,12 @@ export class Duelo {
 export function limitarDatosRival(estado, id) {
   return { ...estado, jugadores: estado.jugadores.map((j) => {
     if (j.id === id) return j;
-    const { ultimaEnt, gatillo, gancho, golpePendiente, cargador, reserva, dinero, cadencia, rafaga, ...visible } = j;
+    const { ultimaEnt, gatillo, gancho, golpePendiente, cargador, reserva, dinero, cadencia, rafaga, granadas, ...visible } = j;
     return visible;
   }) };
 }
 
 function posicion(sim) {
   const s = sim.estado;
-  return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, agachado: s.agachado, tendido: s.tendido };
+  return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, agachado: s.agachado, tendido: s.tendido, inclinacion: s.inclinacion || 0 };
 }

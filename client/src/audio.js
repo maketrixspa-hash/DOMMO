@@ -258,6 +258,39 @@ export class Audio {
     this.rafaga(s, t, 0.06, { frec: 2400, tipo: 'bandpass', q: 1.5, ganancia: 0.3, caida: 0.05 });
   }
 
+  // Granadas: lanzamiento (seguro y silbido), humo saliendo, estallido de la cegadora y pitido al quedar ciego.
+  lanzar(distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'cuchillo');
+    if (!s) return;
+    this.rafaga(s, t, 0.03, { frec: 3200, tipo: 'bandpass', q: 5, ganancia: 0.35, caida: 0.03 });
+    this.rafaga(s, t + 0.05, 0.22, { frec: 900, tipo: 'bandpass', q: 0.8, ganancia: 0.3, caida: 0.2 });
+  }
+
+  humo(distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'impacto');
+    if (!s) return;
+    this.rafaga(s, t, 0.08, { frec: 600, ganancia: 0.5, caida: 0.08 });
+    for (let i = 0; i < 6; i++) this.rafaga(s, t + 0.05 + i * 0.4, 0.5, { frec: 3800, tipo: 'highpass', ganancia: 0.16 * (1 - i / 7), caida: 0.48 });
+  }
+
+  estallido(distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const s = this.salida(distancia, pan, 'disparo');
+    if (!s) return;
+    const t = this.ctx.currentTime, lejos = Math.min(1, distancia / 50);
+    this.rafaga(s, t, 0.4, { frec: 4500 * (1 - lejos * 0.7), ganancia: 1, caida: 0.35 });
+    this.tono(s, t, { frec: 95, hasta: 38, dur: 0.45, ganancia: 0.9 });
+    this.rafaga(s, t + 0.18, 0.45, { frec: 900, ganancia: 0.22, caida: 0.45 });
+  }
+
+  pitido(segundos = 2, intensidad = 1) {
+    if (!this.ctx || intensidad <= 0) return;
+    const t = this.ctx.currentTime;
+    this.tono(this.maestro, t, { frec: 3900, dur: Math.max(0.3, segundos), ganancia: 0.08 * intensidad });
+  }
+
   dolor() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, s = this.salida();

@@ -7,7 +7,7 @@ const EPS = 1e-4;
 export function crearEstadoJugador(x, y, z, yaw = 0) {
   return {
     x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0,
-    enSuelo: true, agachado: false, tendido: false, frenado: 0, barrida: 0, enfriaBarrida: 0,
+    enSuelo: true, agachado: false, tendido: false, frenado: 0, barrida: 0, enfriaBarrida: 0, inclinacion: 0,
   };
 }
 
@@ -26,7 +26,23 @@ export function derecha(yaw) { return [Math.cos(yaw), -Math.sin(yaw)]; }
 export function puntoOjos(s) {
   const [x, z] = adelante(s.yaw);
   const avance = s.tendido ? .68 : 0;
-  return [s.x + x * avance, s.y + alturaOjos(s), s.z + z * avance];
+  const i = (s.inclinacion || 0) * JUGADOR.inclinacionMax;
+  const [rx, rz] = derecha(s.yaw);
+  return [s.x + x * avance + rx * i, s.y + alturaOjos(s) - .05 * Math.abs(s.inclinacion || 0), s.z + z * avance + rz * i];
+}
+
+// Cuánto se puede asomar hacia un lado (-1 izquierda, 1 derecha) sin meter la cabeza en una pared: 0..1.
+const FRACCIONES_INCLINACION = [1, .75, .5, .25];
+function espacioInclinar(s, cajas, lado) {
+  const ojo = s.y + alturaOjos(s);
+  const [rx, rz] = derecha(s.yaw);
+  for (const f of FRACCIONES_INCLINACION) {
+    const d = lado * f * JUGADOR.inclinacionMax;
+    const px = s.x + rx * d, pz = s.z + rz * d;
+    const choca = cajas.some((b) => b.colision && b.y0 < ojo + .15 && b.y1 > ojo - .35 && huellaToca(b, px, pz, .14));
+    if (!choca) return f;
+  }
+  return 0;
 }
 
 function espacioLibre(s, cajas, altura, apoyos = [0]) {
@@ -78,7 +94,7 @@ function alturaSuelo(s, cajas, yRef, margenSubida) {
   return suelo;
 }
 
-// ent: { adelante, derecha (-1..1), saltar, agachar, caminar, arrastrarse }
+// ent: { adelante, derecha (-1..1), saltar, agachar, caminar, arrastrarse, inclinar (-1, 0, 1) }
 export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
   const cajas = mundo.cajas;
   const estabaEnSuelo = s.enSuelo;
@@ -103,7 +119,22 @@ export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
   if (ent.agachar) s.agachado = true;
   else if (!barriendo && !s.tendido && s.agachado && espacioLibre(s, cajas, JUGADOR.alturaDePie)) s.agachado = false;
 
-  const postura = s.agachado ? JUGADOR.velocidadAgachado : ent.caminar ? JUGADOR.velocidadCaminar : JUGADOR.velocidadCorrer;
+  // Asomarse: solo en el suelo, de pie o agachado (no tendido ni barriéndose), sin atravesar paredes.
+  const lado = Math.sign(ent.inclinar || 0);
+  const puedeInclinar = s.enSuelo && !s.tendido && !(s.barrida > 0);
+  const objetivo = lado && puedeInclinar ? lado * espacioInclinar(s, cajas, lado) : 0;
+  const actual = s.inclinacion || 0;
+  const pasoInc = JUGADOR.velocidadInclinar * dt;
+  s.inclinacion = Math.abs(objetivo - actual) <= pasoInc ? objetivo : actual + Math.sign(objetivo - actual) * pasoInc;
+  // Si una pared aparece al lado (p. ej. al caminar), la inclinación se recoge hasta lo que cabe.
+  if (s.inclinacion) {
+    const cabe = espacioInclinar(s, cajas, Math.sign(s.inclinacion));
+    if (Math.abs(s.inclinacion) > cabe) s.inclinacion = Math.sign(s.inclinacion) * cabe;
+  }
+  const inclinado = Math.abs(s.inclinacion) > .05;
+
+  let postura = s.agachado ? JUGADOR.velocidadAgachado : ent.caminar ? JUGADOR.velocidadCaminar : JUGADOR.velocidadCorrer;
+  if (inclinado) postura = Math.min(postura, JUGADOR.velocidadCaminar);
   s.frenado = Math.max(0, (s.frenado || 0) - JUGADOR.recuperaFrenado * dt);
   const vel = (s.tendido ? JUGADOR.velocidadTendido : postura * factorVelocidad) * (1 - s.frenado);
   let mf = ent.adelante || 0, md = ent.derecha || 0;

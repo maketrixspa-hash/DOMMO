@@ -31,6 +31,9 @@ export const JUGADOR = {
   friccionBarrida: 0.6, // fracción de la velocidad que se pierde por segundo durante la barrida
   minimoBarrida: 0.8, // fracción de la velocidad de carrera necesaria para barrerse
   enfriamientoBarrida: 0.8,
+  // Asomarse por una esquina: los ojos (y la cabeza) se corren hacia el lado; inclinado se avanza a lo más caminando.
+  inclinacionMax: 0.36, // metros
+  velocidadInclinar: 6, // fracción de la inclinación completa por segundo (~0,17 s)
   gravedad: 16,
   alturaSalto: 1.0,
   alturaPaso: 0.45,

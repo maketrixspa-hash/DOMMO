@@ -4,6 +4,49 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Dirección del daño, segundo disparo, asomarse y granadas · 13 de diciembre de 2026
+
+**Marcador de acierto y dirección del daño.**
+- La X de acierto es más gruesa; si el tiro mata, sale roja y más grande.
+- Al recibir daño aparece una flecha roja alrededor de la mira que apunta hacia quien disparó, relativa a hacia dónde miras. Dura ~1,6 s.
+- Archivos: `client/src/hud.js` y `client/src/estilos.css`.
+
+**Segundo botón de disparo (celular).**
+- `disparar2`: botón Disparar a la izquierda, para el pulgar izquierdo.
+- Mientras cualquiera de los dos siga apretado, se sigue disparando.
+- Se puede mover y agrandar en el editor de botones.
+- El botón de compra del chaleco se movió a (0,22; 0,24).
+
+**Asomarse por las esquinas.**
+- PC: mantener **Z** (izquierda) o **X** (derecha). Celular: botones ◀ ▶, que se alternan.
+- Los ojos se corren hasta 0,36 m al costado. La cabeza se corre entera, el torso a medias y las piernas no.
+- No se puede asomar a través de una pared. Asomado se avanza a lo más caminando.
+- La cámara se ladea un poco y el modelo del rival inclina el torso.
+- Se calcula en la física compartida y lo decide el servidor (`shared/fisica.js`, `shared/impactos.js`). El bot de práctica le apunta a la cabeza asomada.
+
+**Granadas de humo y cegadora.**
+- Cada una cuesta $10 en el tiempo de compra. Se tiene una de cada tipo como máximo; se pierden al morir y se conservan si se sobrevive.
+- PC: **G** humo, **H** cegadora. En el tiempo de compra la tecla compra; con la ronda en juego, lanza. En celular hay botones Humo y Ceg., que muestran $10 cuando se pueden comprar.
+- La granada vuela con arco, rebota en paredes y suelo, y estalla al cumplir la mecha: 1,6 s el humo y 1,3 s la cegadora.
+- **Humo:** una nube de 3,6 m de radio que dura 13 s y tapa la vista, pero no las balas. Desde adentro se ve todo gris. El bot no ve a través del humo.
+- **Cegadora:** deja la pantalla en blanco y con pitido, hasta 3,2 s, según la distancia, si se mira hacia ella y si hay paredes en medio. El bot cegado no ve ni dispara.
+- En línea el servidor decide el lanzamiento, el humo y la ceguera (`shared/duelo.js`, eventos `granada`, `humo` y `cegadora`). El cliente repite el vuelo con la misma física para dibujarlo.
+- Archivos nuevos: `shared/granadas.js` y `client/src/render/granadas.js`.
+
+**Pruebas.**
+- `npm test`: 118 de 118. Nuevo `tests/granadas.test.js` con 6 pruebas:
+  - asomarse y el límite de las paredes;
+  - el vuelo, el rebote y la mecha;
+  - el humo que tapa la vista y se disipa;
+  - la cegadora según la distancia, la orientación y las paredes;
+  - la compra y la pérdida al morir;
+  - el flujo completo en el duelo autoritativo.
+- `npm run build`: OK.
+- **Pendiente:**
+  - Probarlo en el navegador. No se pudo porque la vista previa necesitaba aprobación en el PC.
+  - Revisar a la vista la inclinación del modelo rival y los efectos.
+  - Reiniciar el servidor del túnel (puerto 8790) para que use las reglas nuevas.
+
 ### Ingresar con la cuenta antes de jugar · 13 de diciembre de 2026
 
 **Pedido.** Hay que ingresar a la cuenta antes de comenzar el juego, para que cargue toda su información antes.

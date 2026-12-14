@@ -7,7 +7,9 @@ import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, 
 import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
 import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
 import { zonaEn } from '../../shared/mapas/construir.js';
-import { ECONOMIA, CHALECO, comprar, pagarRonda, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
+import { ECONOMIA, CHALECO, ARTICULOS, comprar, motivoRechazo, pagarRonda, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
+import { GRANADAS, TIPOS_GRANADA, sinGranadas, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, ocultaHumo } from '../../shared/granadas.js';
+import { EfectosGranadas } from './render/granadas.js';
 import { construirRejilla, buscarRuta, puntoEnRuta } from '../../shared/nav.js';
 import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara, perfilRetroceso } from '../../shared/retroceso.js';
 import { construirEscenario } from './render/escenario.js';
@@ -151,6 +153,10 @@ export class Juego {
       this.chispas = this.esquirlas = this.luzBoca = null;
     }
     this.tLuzBoca = 0;
+    this.granadasVista = new EfectosGranadas(this.escena, { efectos: this.calidad.efectos !== false, luz: !!this.luzBoca });
+    this.granadasSim = [];
+    this.nubesSim = [];
+    this.idGranada = 0;
     this.puntos = [0, 0];
     this.empates = 0;
     this.ronda = 0;
@@ -237,29 +243,107 @@ export class Juego {
     this.tFase = 2;
     this.recorrido = { activo: false, t: 0, metros: 0, hitos: [], visto: new Set() };
     this.distPaso = 0;
+    this.limpiarGranadas();
     this.hud.centro(`Ronda ${this.ronda}<small>${this.empates ? `Empates seguidos: ${this.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
     this.audio.aviso('tic');
   }
 
   // ------------------------------------------------------------------ economía (chaleco)
   reiniciarEconomia() {
-    this.cuenta = { dinero: ECONOMIA.inicial, chaleco: false };
-    this.cuentaRival = { dinero: ECONOMIA.inicial, chaleco: false };
+    this.cuenta = { dinero: ECONOMIA.inicial, chaleco: false, granadas: sinGranadas() };
+    this.cuentaRival = { dinero: ECONOMIA.inicial, chaleco: false, granadas: sinGranadas() };
   }
 
-  puedeComprar() {
-    return enTiempoDeCompra(this.fase, DUELO.duracionRonda - this.tiempo) && this.yo.vivo
-      && !this.cuenta.chaleco && this.cuenta.dinero >= CHALECO.precio;
+  // Qué se puede comprar ahora (chaleco, humo, cegadora): para el HUD y los botones táctiles.
+  opcionesCompra() {
+    const transcurrido = DUELO.duracionRonda - this.tiempo;
+    const cuenta = { ...this.cuenta, vivo: this.yo.vivo };
+    return Object.fromEntries(Object.keys(ARTICULOS).map((a) => [a, !motivoRechazo(cuenta, a, this.fase, transcurrido)]));
+  }
+
+  // Tecla o botón de una granada: si se tiene y la ronda está en juego, se lanza (devuelve el tipo);
+  // si no se tiene y es tiempo de compra, se compra.
+  granadaPedida() {
+    for (const tipo of TIPOS_GRANADA) {
+      if (!this.entrada.consumir(tipo) || !this.cuenta) continue; // los minijuegos no tienen compra
+      if (this.cuenta.granadas?.[tipo] > 0) {
+        if (this.fase === 'jugando' && this.yo.vivo) return tipo;
+        if (this.yo.vivo) this.hud.aviso('La granada se lanza cuando empiece la ronda', 1.5);
+      } else if (enTiempoDeCompra(this.fase, DUELO.duracionRonda - this.tiempo)) this.intentarCompra(tipo);
+      else this.hud.aviso(`No tienes ${tipo === 'humo' ? 'granada de humo' : 'cegadora'}`, 1.5);
+    }
+    return null;
+  }
+
+  // Distancia y paneo (izquierda/derecha) de un sonido respecto de la cámara.
+  posicionAudio(x, z, y = null) {
+    const s = this.yo.estado, yaw = this.yawMirada ?? s.yaw;
+    const dx = x - s.x, dz = z - s.z, dy = y === null ? 0 : y - s.y, d = Math.hypot(dx, dz, dy);
+    return [d, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(1, d)];
+  }
+
+  // Estallido (práctica o aviso del servidor): nube de humo, o destello y ceguera si a uno le tocó.
+  granadaEstalla({ tipo, granada, x, y, z, nube, ceguera = 0 }) {
+    this.granadasVista?.quitarGranada(granada);
+    const [d, pan] = this.posicionAudio(x, z, y);
+    if (tipo === 'humo') {
+      if (nube) this.granadasVista?.nube(nube);
+      this.audio.humo?.(d, pan);
+      return;
+    }
+    this.granadasVista?.destello(x, y, z);
+    this.audio.estallido?.(d, pan);
+    if (ceguera > 0 && this.yo.vivo) {
+      const segundos = GRANADAS.cegadora.ceguera * ceguera;
+      this.hud.cegar(segundos);
+      this.audio.pitido?.(segundos, ceguera);
+    }
+  }
+
+  limpiarGranadas() {
+    this.granadasSim = [];
+    this.nubesSim = [];
+    this.granadasVista?.limpiar();
+    this.hud.cegar(0);
+  }
+
+  // Práctica: la granada propia se simula aquí (en línea la simula el servidor).
+  lanzarGranadaLocal(tipo) {
+    this.cuenta.granadas[tipo]--;
+    const g = crearGranada(tipo, this.yo.estado, ++this.idGranada, this.mapa);
+    this.granadasSim.push(g);
+    this.granadasVista?.lanzada(g);
+    this.audio.lanzar?.();
+  }
+
+  pasoGranadasLocal(dt) {
+    this.nubesSim = this.nubesSim.filter((n) => !pasoNube(n, dt));
+    this.granadasSim = this.granadasSim.filter((g) => {
+      if (!pasoGranada(g, dt, this.mapa)) return true;
+      const punto = [g.x, g.y, g.z];
+      if (g.tipo === 'humo') {
+        const nube = crearNube(g);
+        this.nubesSim.push(nube);
+        this.granadaEstalla({ tipo: 'humo', granada: g.id, x: g.x, y: g.y, z: g.z, nube });
+      } else {
+        const r = this.rival;
+        if (r?.vivo) r.ciego = Math.max(r.ciego || 0, GRANADAS.cegadora.ceguera * cegueraDe(r.estado, punto, this.mapa));
+        this.granadaEstalla({ tipo: 'cegadora', granada: g.id, x: g.x, y: g.y, z: g.z, ceguera: cegueraDe(this.yo.estado, punto, this.mapa) });
+      }
+      return false;
+    });
   }
 
   intentarCompra(articulo) {
     const motivo = comprar(this.cuenta, articulo, this.fase, DUELO.duracionRonda - this.tiempo);
     if (motivo) this.compraRechazada(motivo);
-    else this.compraHecha();
+    else this.compraHecha(articulo);
   }
 
-  compraHecha() {
-    this.hud.aviso(`Chaleco puesto (−$${CHALECO.precio})`, 3);
+  compraHecha(articulo = 'chaleco') {
+    const precio = ARTICULOS[articulo]?.precio ?? CHALECO.precio;
+    const texto = articulo === 'humo' ? 'Granada de humo comprada' : articulo === 'cegadora' ? 'Cegadora comprada' : 'Chaleco puesto';
+    this.hud.aviso(`${texto} (−${precio})${articulo === 'chaleco' ? '' : this.movil ? '' : ` · ${articulo === 'humo' ? 'G' : 'H'} para lanzar`}`, 3);
     this.audio.aviso('compra');
   }
 
@@ -324,7 +408,7 @@ export class Juego {
 
       this.acumulado += dt;
       let pasos = 0;
-      while (this.acumulado >= PASO && pasos < 6) { this.pasoJugador(PASO); this.pasoRival(PASO); this.acumulado -= PASO; pasos++; }
+      while (this.acumulado >= PASO && pasos < 6) { this.pasoJugador(PASO); this.pasoRival(PASO); this.pasoGranadasLocal(PASO); this.acumulado -= PASO; pasos++; }
     } else {
       e.tomarMirada();
     }
@@ -346,7 +430,7 @@ export class Juego {
     const mov = congelado ? { adelante: 0, derecha: 0 } : e.movimiento();
     const antes = [s.x, s.z];
     pasoFisico(s, { ...mov, saltar: !congelado && e.consumir('saltar'), agachar: e.mantener.agachar,
-      caminar: e.mantener.caminar, arrastrarse: e.mantener.arrastrarse }, dt, this.mapa, factorMovimiento(yo, this.apuntando));
+      caminar: e.mantener.caminar, arrastrarse: e.mantener.arrastrarse, inclinar: e.inclinar() }, dt, this.mapa, factorMovimiento(yo, this.apuntando));
     if (s.barrida > 0) e.soltar('arrastrarse'); // la barrida usa la pulsación: al terminar no queda tendido
     const recorrido = Math.hypot(s.x - antes[0], s.z - antes[1]);
 
@@ -380,6 +464,8 @@ export class Juego {
     if (ataque.vacio) this.audio.vacio();
     if (ataque.inicioGolpe) this.efectoAtaquePropio('cuchillo', ataque.inicioGolpe);
     if (ataque.disparo) this.disparar(ataque.disparo);
+    const granada = this.granadaPedida();
+    if (granada) this.lanzarGranadaLocal(granada);
   }
 
   efectoRecarga() {
@@ -447,7 +533,7 @@ export class Juego {
       this.rival.salud -= dano;
       frenarPorImpacto(this.rival);
       this.rival.recibioDano = true;
-      this.hud.golpe(imp.zona);
+      this.hud.golpe(imp.zona, this.rival.salud <= 0);
       this.audio.impacto(fusil && imp.zona === 'cabeza');
       this.modeloRival.recibirImpacto();
       this.hud.aviso(`Impacto: ${imp.zona}${imp.atravesadas?.length ? ' a través de madera' : ''}${dano !== imp.dano ? ' con chaleco' : ''} (−${dano})`, 2.5);
@@ -473,6 +559,7 @@ export class Juego {
   // ------------------------------------------------------------------ rival de práctica
   pasoRival(dt) {
     const r = this.rival, s = r.estado;
+    if (r.ciego > 0) r.ciego = Math.max(0, r.ciego - dt);
     if (!r.vivo || this.modoRival === 'quieto' || this.fase === 'previa') { r.velocidad = 0; return; }
     if (this.modoRival === 'reactivo') {
       if (this.fase !== 'jugando' || !this.yo.vivo) { r.velocidad = 0; return; }
@@ -513,15 +600,18 @@ export class Juego {
     const dx = objetivo.x - s.x, dz = objetivo.z - s.z, distancia = Math.hypot(dx, dz);
     const yaw = Math.atan2(-dx, -dz);
     const origen = [s.x, s.y + alturaOjos(s), s.z];
-    const blanco = [objetivo.x, objetivo.y + alturaOjos(objetivo) - .27, objetivo.z];
+    const ojosObjetivo = puntoOjos(objetivo); // asomado, solo se le ve (y se le apunta) donde está la cabeza
+    const blanco = [ojosObjetivo[0], ojosObjetivo[1] - .27, ojosObjetivo[2]];
     r.avisoDisparo = Math.max(0, r.avisoDisparo - dt);
+    // Cegado por una cegadora: no ve ni dispara mientras dure (sigue caminando su ruta).
+    if (r.ciego > 0) { r.vio = false; r.atento = 0; return false; }
     r.tiempoCombate += dt;
     r.sensor -= dt;
     if (r.sensor <= 0) {
       r.sensor = .085;
       const oye = distancia < 15 && Math.hypot(objetivo.vx, objetivo.vz) > 3.2;
       const alFrente = Math.abs(giroCorto(s.yaw, yaw)) < 1.05;
-      const lineaLibre = hayLineaDeVision(this.mapa.cajas, origen, blanco);
+      const lineaLibre = hayLineaDeVision(this.mapa.cajas, origen, blanco) && !ocultaHumo(this.nubesSim, origen, blanco);
       r.vio = distancia < p.alcance && lineaLibre && (alFrente || oye || r.avisoDisparo > 0 || r.atento > 0);
       if (!lineaLibre) r.ultimoCubierto = [s.x, s.z];
     }
@@ -562,7 +652,7 @@ export class Juego {
         const dano = danoConChaleco(golpe.dano,golpe.zona,this.cuenta.chaleco);
         this.yo.salud = Math.max(0,this.yo.salud - dano);
         frenarPorImpacto(this.yo);
-        this.audio.dolor(); this.hud.dano();
+        this.audio.dolor(); this.hud.dano(); this.hud.danoDesde(s.x, s.z);
         if (!this.yo.salud) { this.yo.vivo = false; this.terminarRonda('derrota'); }
       }
     }
@@ -682,6 +772,7 @@ export class Juego {
 
   actualizarEfectos(dt) {
     this.actualizarTrazadoras(dt);
+    this.granadasVista?.actualizar(dt, this.mapa);
     this.chispas?.actualizar(dt);
     this.esquirlas?.actualizar(dt);
     if (this.luzBoca) {
@@ -772,7 +863,7 @@ export class Juego {
       mr.equiparArma(this.rival.arma ?? this.armaRival);
       mr.actualizar(dt, {
         adelante: this.rival.velocidad, derecha: this.rival.velocidadLateral ?? 0,
-        agachado: r.agachado, tendido: r.tendido, enSuelo: r.enSuelo, pitch: r.pitch,
+        agachado: r.agachado, tendido: r.tendido, enSuelo: r.enSuelo, pitch: r.pitch, inclinacion: r.inclinacion || 0,
       });
     }
 
@@ -782,7 +873,8 @@ export class Juego {
     const [ojoX, , ojoZ] = this.yo.vivo ? puntoOjos(s) : [s.x, 0, s.z];
     this.camara.position.set(ojoX, this.ojoSuave, ojoZ);
     const [yaw, pitch] = this.orientacionCamara(s);
-    this.camara.rotation.set(pitch, yaw, 0);
+    // Asomado, la cámara se ladea un poco hacia el lado.
+    this.camara.rotation.set(pitch, yaw, this.yo.vivo ? -(s.inclinacion || 0) * 0.14 : 0);
     const fovObjetivo = this.apuntando ? this.opciones.fov * armaPorId(this.yo.armaPrincipal).zoom : this.opciones.fov;
     this.camara.fov += (fovObjetivo - this.camara.fov) * Math.min(1, dt * 14);
     this.camara.aspect = aspecto;
@@ -830,7 +922,9 @@ export class Juego {
       arma: this.yo.arma, armaPrincipal: this.yo.armaPrincipal, apuntando: this.apuntando,
       recargando: this.yo.vivo && this.yo.recarga > 0, progresoRecarga: 1 - this.yo.recarga / armaPorId(this.yo.armaPrincipal).tiempoRecarga,
       dispersion: this.dispersionActual(), ocultarMira: !this.yo.vivo || this.vistaPlano,
-      telescopica, dinero: this.cuenta?.dinero ?? 0, chaleco: !!this.cuenta?.chaleco, compra: !!this.cuenta && this.puedeComprar(), tactil: this.movil,
+      telescopica, dinero: this.cuenta?.dinero ?? 0, chaleco: !!this.cuenta?.chaleco, granadas: this.cuenta?.granadas,
+      compra: this.cuenta ? this.opcionesCompra() : null, tactil: this.movil,
+      vista: { x: s.x, z: s.z, yaw }, humo: this.granadasVista?.densidadEn(...this.camara.position.toArray()) ?? 0,
     });
     if (this.medir) this.hud.medicion(this.textoMedicion());
   }

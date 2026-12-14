@@ -675,7 +675,7 @@ export class Personaje {
 
   revivir() { this.muerto = false; this.tMuerte = 0; this.tendidoSuave = 0; this.pivote.rotation.set(0, 0, 0); this.pivote.position.set(0, 0, 0); }
 
-  // e: { adelante, derecha (velocidad local en m/s), agachado, tendido, enSuelo, pitch }
+  // e: { adelante, derecha (velocidad local en m/s), agachado, tendido, enSuelo, pitch, inclinacion (-1..1) }
   actualizar(dt, e) {
     dt = Math.min(0.1, Math.max(0, dt || 0));
     this.t += dt;
@@ -746,7 +746,9 @@ export class Personaje {
     this.giroTorso += (giroObjetivo - this.giroTorso) * (1 - Math.exp(-dt * 10));
     this.columna.rotation.y = -this.cadera.rotation.y + this.giroTorso;
     this.cuello.rotation.y = -this.giroTorso;
-    this.columna.rotation.z = this.sacudida * 0.1 * Math.sin(this.t * 40);
+    // Asomarse: el torso se ladea hacia el lado (x local = derecha); tendido no se inclina.
+    this.inclinacionSuave = lerp(this.inclinacionSuave ?? 0, (e.inclinacion || 0) * (1 - pr), k);
+    this.columna.rotation.z = this.sacudida * 0.1 * Math.sin(this.t * 40) - this.inclinacionSuave * 0.3;
     this.cabeza.rotation.x = pitch * .4 + .12 * carrera + .83 * pr;
     this.fusil.grupo.rotation.x = pitch * .4 + 1.32 * pr;
     // El arma queda fija respecto del cuerpo sin girar: su posición se lleva al marco girado del torso.
