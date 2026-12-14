@@ -16,6 +16,7 @@ export const BOTONES_POR_DEFECTO = {
   saltar: { x: 0.93, y: 0.8, tam: 62, texto: 'Saltar', tipo: 'pulso' },
   agachar: { x: 0.83, y: 0.9, tam: 52, texto: 'Agachar', tipo: 'alternar' },
   arrastrarse: { x: 0.705, y: 0.64, tam: 54, texto: 'Arrastrarse', tipo: 'alternar' },
+  usar: { x: 0.6, y: 0.62, tam: 50, texto: 'Usar', tipo: 'pulso' }, // visible solo junto a una puerta
   medir: { x: 0.06, y: 0.12, tam: 44, texto: 'Medir', tipo: 'pulso' },
   vista: { x: 0.14, y: 0.12, tam: 44, texto: 'Plano', tipo: 'pulso' },
 };

@@ -74,10 +74,10 @@
 <rect x="596" y="130" width="14" height="14" fill="#4a4640" stroke="#000"/><text x="618" y="141" fill="#ddd" font-size="11">Muro perimetral</text>
 <rect x="596" y="150" width="14" height="14" fill="#aa7648" stroke="#000"/><text x="618" y="161" fill="#ddd" font-size="11">Madera (penetrable con daño reducido)</text>
 <rect x="596" y="176" width="14" height="14" fill="none" stroke="#fff" stroke-dasharray="4 3"/><text x="618" y="187" fill="#ddd" font-size="11">Techo (no bloquea el paso)</text>
-<text x="596" y="210" fill="#f0e6d2" font-size="14" font-weight="bold">Rutas A → B (a 5,2 m/s)</text>
-<line x1="596" y1="234" x2="612" y2="234" stroke="#57bbed" stroke-width="3"/><text x="618" y="238" fill="#ddd" font-size="11">Sendero de la laguna: 61,7 m · 11,9 s</text>
-<line x1="596" y1="254" x2="612" y2="254" stroke="#ff865e" stroke-width="3"/><text x="618" y="258" fill="#ddd" font-size="11">Paso del granito: 50,7 m · 9,7 s</text>
-<line x1="596" y1="274" x2="612" y2="274" stroke="#88d3a5" stroke-width="3"/><text x="618" y="278" fill="#ddd" font-size="11">Cornisa seca: 61,4 m · 11,8 s</text>
+<text x="596" y="210" fill="#f0e6d2" font-size="14" font-weight="bold">Rutas A → B (a 5,4 m/s)</text>
+<line x1="596" y1="234" x2="612" y2="234" stroke="#57bbed" stroke-width="3"/><text x="618" y="238" fill="#ddd" font-size="11">Sendero de la laguna: 61,7 m · 11,5 s</text>
+<line x1="596" y1="254" x2="612" y2="254" stroke="#ff865e" stroke-width="3"/><text x="618" y="258" fill="#ddd" font-size="11">Paso del granito: 50,7 m · 9,5 s</text>
+<line x1="596" y1="274" x2="612" y2="274" stroke="#88d3a5" stroke-width="3"/><text x="618" y="278" fill="#ddd" font-size="11">Cornisa seca: 61,4 m · 11,5 s</text>
 <text x="596" y="296" fill="#aaa" font-size="10">Línea continua: desde A. Punteada: desde B.</text>
 <text x="596" y="322" fill="#f0e6d2" font-size="14" font-weight="bold">Comprobaciones</text>
 <text x="596" y="338" fill="#ddd" font-size="11">Simetría puntual: 15/15 cajas</text>

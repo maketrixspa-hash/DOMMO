@@ -237,6 +237,33 @@ export function modeloArena(b, mapa) {
       caja(g, w + .3, .18, d + .3, M.estuco, 0, h - .09);
       break;
     }
+    case 'carrito_sopaipillas': { // carro de fritura con toldo a rayas, ruedas y vitrina
+      caja(g, w, h * .62, d, M.pintura, 0, h * .31 + .18, 0, .04);
+      caja(g, w * .9, h * .22, d * .55, M.cristal, 0, h * .76, -d * .15);
+      for (const s of [-1, 1]) colocar(g, new THREE.CylinderGeometry(.2, .2, .08, 12).rotateZ(Math.PI / 2), M.goma, s * (w / 2 + .02), .2, d * .25);
+      for (let i = 0; i < 4; i++) caja(g, w + .1, .05, d / 4 - .01, i % 2 ? M.pintura : M.rojo, 0, h + .55, -d / 2 + (i + .5) * d / 4);
+      for (const sz of [-1, 1]) caja(g, .04, .6, .04, M.metal, w / 2 - .05, h + .25, sz * (d / 2 - .05));
+      caja(g, .5, .18, .35, M.metal, 0, h * .66, d * .3);
+      break;
+    }
+    case 'puerta_corrediza': { // portón de tablas con marco metálico y riel arriba
+      const largo = Math.max(w, d), enX = w >= d, grosor = Math.min(w, d);
+      const tabla = (ancho, alto, x, y, mat) => caja(g, enX ? ancho : grosor, alto, enX ? grosor : ancho, mat, enX ? x : 0, y, enX ? 0 : x);
+      for (let i = 0; i < 7; i++) tabla(largo / 7 - .03, h - .1, -largo / 2 + (i + .5) * largo / 7, h / 2, M.madera);
+      tabla(largo, .09, 0, .3, M.metal); tabla(largo, .09, 0, h - .25, M.metal);
+      for (const s of [-1, 1]) tabla(.08, h, s * (largo / 2 - .04), h / 2, M.metal);
+      tabla(.12, .3, largo * .32, h * .5, M.marco);
+      break;
+    }
+    case 'andamio': { // plataforma de tablones sobre caños, con baranda hacia afuera
+      caja(g, w, h * .4, d, M.madera, 0, h * .8);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) caja(g, .07, b.y0 + h + 1, .07, M.metal, sx * (w / 2 - .05), -b.y0 + (b.y0 + h + 1) / 2, sz * (d / 2 - .05));
+      for (const sz of [-1, 1]) caja(g, w, .05, .05, M.metal, 0, h + .95, sz * (d / 2 - .05));
+      caja(g, .05, .05, d, M.metal, -w / 2 + .05, h + .95, 0);
+      for (const y of [.9, 1.7]) caja(g, .05, .05, d, M.metal, w / 2 - .05, -b.y0 + y, 0);
+      break;
+    }
+    case 'techo_ducto': caja(g, w, h, d, M.chapa); for (let z = -d / 2 + .5; z < d / 2; z += 1) caja(g, w + .04, .04, .06, M.marco, 0, h, z); break;
     case 'vidrio_muelle': { // vitrina: se ve a través y no para las balas
       caja(g, w, h, d, M.cristal);
       const largo = Math.max(w, d), enX = w >= d;
@@ -302,6 +329,14 @@ export function decoracionArena(mapa, ligero) {
   switch (mapa.ambiente) {
     case 'paine': case 'rapanui': paisaje(g, M, mapa, ligero); break;
     case 'calle': {
+      // Murales comunitarios en el segundo piso de las fachadas interiores (uno por lado, simétricos).
+      for (const s of [-1, 1]) {
+        const mural = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.3), new THREE.MeshStandardMaterial({ map: texturaMural(s > 0 ? 1 : 2), roughness: .9 }));
+        mural.position.set(s * 15.5, 4.75, s * 10); // segundo piso: sobre los toldos de los locales
+        mural.rotation.y = -s * Math.PI / 2;
+        g.add(mural);
+      }
+      if (fiestas()) for (const z of [-14, 14]) banderines(g, M, [-15.5, 5.5, z], [15.5, 5.5, z], 3.6);
       for (const s of [-1, 1]) {
         caja(g, 4.3, .08, 55.3, M.cemento, s * 13.96, .029, 0);
         caja(g, .11, .004, 53, M.pintura, s * 9.8, .004, 0);
@@ -320,6 +355,14 @@ export function decoracionArena(mapa, ligero) {
       break;
     }
     case 'torre': {
+      // Tambores, cañerías y cables por fuera del muro; manchas de aceite y líneas pintadas en el patio.
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) colocar(g, new THREE.CylinderGeometry(.32, .32, .9, 12), i % 2 ? M.rojo : M.chapa, s * (16.4 + (i % 2) * .7), .45, s * (-12 + i * 2.2));
+        caja(g, .22, .22, 38, M.metal, s * 15.6, 3.45, 0, .05);
+        caja(g, 3, .01, .12, M.pintura, s * 5, .006, s * 12);
+        colocar(g, new THREE.CylinderGeometry(1.1, 1.1, .005, 16), M.goma, s * 6, .004, s * -9).material = M.goma;
+      }
+      for (const [x, z, w, h] of [[-24, -10, 12, 9], [25, 8, 10, 12], [0, 30, 26, 7], [-6, -31, 18, 10]]) caja(g, w, h, 8, M.estucoFrio, x, h / 2, z, .1);
       // Estanque arriba de la torre central y patas metálicas.
       colocar(g, new THREE.CylinderGeometry(3.1, 3.1, 3.2, ligero ? 12 : 24), M.chapa, 0, 8.1, 0);
       colocar(g, new THREE.ConeGeometry(3.3, 1.2, ligero ? 12 : 24), M.techoRojo, 0, 10.3, 0);
@@ -328,11 +371,29 @@ export function decoracionArena(mapa, ligero) {
     }
     case 'muelle': {
       for (const a of mapa.agua ?? []) caja(g, a.hw * 2, .05, a.hd * 2, M.aguaBaja, a.x, .03, a.z);
+      // Tablas del muelle, botes de pescadores en el agua de afuera, boyas y faroles.
+      for (let z = -24; z <= 24; z += .9) caja(g, 26, .006, .03, M.marco, 0, .004, z);
+      for (const [x, z, giro, color] of [[-26, -8, .3, M.rojo], [27, 12, -.4, M.techoAzul], [-24, 18, 1.2, M.verde], [25, -20, 2.4, M.pintura]]) {
+        const bote = new THREE.Group();
+        bote.position.set(x, -.1, z); bote.rotation.y = giro;
+        caja(bote, 1.8, .55, 5, color, 0, .27, 0, .2);
+        caja(bote, 1.5, .05, 4.4, M.madera, 0, .5, 0);
+        caja(bote, .9, .7, 1.2, M.pintura, 0, .85, -.8, .08);
+        g.add(bote);
+      }
+      for (const [x, z] of [[-30, 0], [30, -4], [0, 34], [4, -34]]) colocar(g, new THREE.SphereGeometry(.35, 10, 8), M.rojo, x, .1, z);
+      for (const s of [-1, 1]) for (const z of [-18, 0, 18]) {
+        caja(g, .1, 3.6, .1, M.marco, s * 18.6, 1.8, z);
+        colocar(g, new THREE.SphereGeometry(.18, 8, 6), M.luz, s * 18.6, 3.7, z);
+      }
       for (const s of [-1, 1]) for (let z = -22; z <= 22; z += 4) caja(g, .3, .9, .3, M.madera, s * 13, .45, z);
       break;
     }
     case 'casas': {
       caja(g, 5.9, .03, 39.8, M.cemento, 0, .005, 0);
+      micro(g, M, 21.5, 3, 0);
+      kiosko(g, M, -20.5, 6);
+      if (fiestas()) banderines(g, M, [-14, 6, 0], [14, 6, 0], 4.2);
       for (const s of [-1, 1]) {
         caja(g, 8.1, .022, 4.75, M.cemento, s * 8.3, .004, s * 14.4);
         for (const [x, z] of [[17.6, 3.8], [17.4, -12.2], [9, 25.7]]) {
@@ -353,9 +414,88 @@ export function ambienteArena(mapa, ligero) {
     case 'rapanui': return { piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, niebla: [0xa4bac5, 68, 280] };
     case 'calle': return { piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, niebla: [0xaeb0b2, 46, 145] };
     case 'mall': return { piso: M.pisoMall, exterior: M.cemento, cielo: 0xa6b4c3, interior: true, extra: ligero ? .36 : .48 };
-    case 'torre': return { piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, niebla: [0xb4b8b6, 48, 160] };
+    case 'torre': case 'propio': return { piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, niebla: [0xb4b8b6, 48, 160] };
     case 'muelle': return { piso: M.madera, exterior: M.agua, cielo: 0x7fa9cf, horizonte: 0xd3e2e8, niebla: [0xa9bfc9, 52, 200] };
     case 'casas': return { piso: M.pasto, exterior: M.pasto, cielo: 0x879cbd, horizonte: 0xefe0cc, niebla: [0xb7b5ad, 53, 185] };
     default: return null;
   }
+}
+
+// Fiestas Patrias: banderines solo en septiembre (o con ?fiestas en el enlace para probar).
+function fiestas() {
+  try { return new Date().getMonth() === 8 || new URLSearchParams(location.search).has('fiestas'); } catch { return false; }
+}
+
+// Guirnalda de banderines triangulares rojos, blancos y azules entre dos puntos, con su comba.
+function banderines(g, M, [x1, y1, z1], [x2, y2, z2], comba = 1) {
+  const n = Math.round(Math.hypot(x2 - x1, z2 - z1) / .55);
+  const mats = [0xc8323a, 0xf2f2ee, 0x2f4fa8].map((color) => new THREE.MeshStandardMaterial({ color, roughness: .8, side: THREE.DoubleSide }));
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-.17, 0, 0, .17, 0, 0, 0, -.36, 0], 3));
+  geo.computeVertexNormals();
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, y = y1 + (y2 - y1) * t - Math.sin(Math.PI * t) * comba * .35;
+    const m = new THREE.Mesh(geo, mats[i % 3]);
+    m.position.set(x1 + (x2 - x1) * t, y, z1 + (z2 - z1) * t);
+    m.rotation.y = Math.atan2(-(z2 - z1), x2 - x1);
+    g.add(m);
+  }
+}
+
+// Micro antigua estacionada afuera: carrocería amarilla, ventanas en fila y ruedas.
+function micro(g, M, x, z, giro) {
+  const m = new THREE.Group();
+  m.position.set(x, 0, z); m.rotation.y = giro;
+  const amarillo = liso(0xd8a634, { rugosidad: .6, metalico: .2 });
+  caja(m, 2.5, 2.2, 10, amarillo, 0, 1.55, 0, .25);
+  caja(m, 2.4, .25, 9.8, M.pintura, 0, 2.72, 0, .1);
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) caja(m, .04, .75, 1.05, M.vidrio, s * 1.26, 2.05, -4 + i * 1.3);
+  caja(m, 2.2, .9, .05, M.vidrio, 0, 2.05, 5.01);
+  for (const zr of [-3.2, 3.4]) for (const s of [-1, 1]) colocar(m, new THREE.CylinderGeometry(.48, .48, .3, 14).rotateZ(Math.PI / 2), M.goma, s * 1.18, .48, zr);
+  caja(m, 2.52, .12, 10.02, M.marco, 0, .62, 0);
+  g.add(m);
+}
+
+// Kiosko de diarios y dulces con cortina metálica a medio subir.
+function kiosko(g, M, x, z) {
+  caja(g, 2.4, 2.4, 2, M.verde, x, 1.2, z, .05);
+  caja(g, 2.8, .14, 2.4, M.techoRojo, x, 2.5, z);
+  caja(g, 2.0, .9, .05, M.chapa, x, 1.95, z + 1.01);
+  caja(g, 2.0, .7, .3, M.madera, x, .9, z + 1.15);
+}
+
+// Mural pintado a mano (dibujo propio): cordillera, sol, mar y figuras; dos variantes.
+const murales = new Map();
+function texturaMural(variante) {
+  if (murales.has(variante)) return murales.get(variante);
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 232;
+  const x = c.getContext('2d');
+  const cielo = x.createLinearGradient(0, 0, 0, 232);
+  cielo.addColorStop(0, variante === 1 ? '#f2a65a' : '#5aa6c8'); cielo.addColorStop(1, variante === 1 ? '#f6d68a' : '#bfe3d6');
+  x.fillStyle = cielo; x.fillRect(0, 0, 512, 232);
+  x.fillStyle = variante === 1 ? '#fff1b8' : '#ffe27a';
+  x.beginPath(); x.arc(variante === 1 ? 380 : 110, 70, 38, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#5b5f86';
+  x.beginPath(); x.moveTo(0, 170);
+  for (let i = 0; i <= 8; i++) x.lineTo(i * 64, i % 2 ? 80 + (i * 37 % 40) : 150);
+  x.lineTo(512, 232); x.lineTo(0, 232); x.fill();
+  x.fillStyle = '#ffffff';
+  for (let i = 1; i < 8; i += 2) { x.beginPath(); x.moveTo(i * 64 - 18, 112); x.lineTo(i * 64, 80 + (i * 37 % 40)); x.lineTo(i * 64 + 18, 112); x.fill(); }
+  x.fillStyle = variante === 1 ? '#2e7d6b' : '#2b5c8a';
+  x.fillRect(0, 190, 512, 42);
+  // Figuras tomadas de la mano a lo largo del borde inferior.
+  const colores = ['#c8443a', '#2d2d2d', '#e9c46a', '#6a4c93', '#f4f1de'];
+  for (let i = 0; i < 9; i++) {
+    x.fillStyle = colores[i % colores.length];
+    const px = 40 + i * 54;
+    x.beginPath(); x.arc(px, 168, 10, 0, Math.PI * 2); x.fill();
+    x.fillRect(px - 9, 178, 18, 34);
+    x.fillRect(px + 9, 186, 18, 5);
+  }
+  x.fillStyle = 'rgba(0,0,0,.65)'; x.font = 'bold 22px sans-serif';
+  x.fillText(variante === 1 ? 'LA CALLE ES DE TODOS' : 'NUESTRO BARRIO', 24, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  murales.set(variante, t);
+  return t;
 }

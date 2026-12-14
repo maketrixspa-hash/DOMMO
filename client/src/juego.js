@@ -6,11 +6,14 @@ import { pasoFisico, alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, frenarPorImpacto } from '../../shared/jugador.js';
 import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
 import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
-import { zonaEn } from '../../shared/mapas/construir.js';
+import { zonaEn, zonaRuidosa } from '../../shared/mapas/construir.js';
 import { ECONOMIA, CHALECO, ARTICULOS, comprar, motivoRechazo, pagarRonda, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
 import { GRANADAS, TIPOS_GRANADA, sinGranadas, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, ocultaHumo } from '../../shared/granadas.js';
 import { EfectosGranadas } from './render/granadas.js';
 import { construirRejilla, buscarRuta, puntoEnRuta } from '../../shared/nav.js';
+import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, puertaCerca } from '../../shared/dinamicos.js';
+import { huellaToca } from '../../shared/geometria.js';
+import { danoPorZona } from '../../shared/constantes.js';
 import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara, perfilRetroceso } from '../../shared/retroceso.js';
 import { construirEscenario } from './render/escenario.js';
 import { Personaje } from './render/personaje.js';
@@ -22,6 +25,8 @@ import { fijarCalidad, calidadActual } from './render/materiales.js';
 import { nivelGrafico } from './calidades.js';
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
+import { aplicarHora, Clima, climaDeMapa } from './render/ambiente.js';
+import { MarcasLibre } from './render/marcasLibre.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -74,7 +79,9 @@ export class Juego {
     window.__dommo = this;
   }
 
-  iniciar({ mapa, personaje, personajeRival, lado, rival, arma, armaRival, situacion, tutorial = false }) {
+  iniciar({ mapa, personaje, personajeRival, lado, rival, arma, armaRival, situacion, tutorial = false, hora = 'dia', clima = null }) {
+    this.clima?.quitar();
+    this.clima = null;
     this.tutorial = tutorial ? { paso: 0, recorrido: 0, ultimo: null } : null;
     const calidad = nivelGrafico(this.opciones.calidad, this.movil);
     fijarCalidad(calidad);
@@ -86,13 +93,20 @@ export class Juego {
     this.aplicarImagen();
     this.composer?.passes.forEach((pass) => pass.dispose());
     this.composer?.dispose();
+    mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian en la partida
     this.mapa = mapa;
+    this.calor = { ruta: [], muertes: [], bajas: [] }; // mapa de calor del duelo (fin de partida)
+    this.tCalor = 0;
     this.idPersonaje = personaje;
     this.idRival = personajeRival ?? (personaje === 'vega' ? 'risco' : 'vega');
     this.armaPrincipal = armaPorId(arma).id;
     this.armaRival = armaPorId(armaRival ?? arma).id;
     this.lado = lado;
     this.modoRival = rival;
+    // Recorrido libre: sin rival ni reloj, humo infinito y marcas de rutas y de caída del humo.
+    this.libre = rival === 'libre';
+    this.marcasLibre?.quitar();
+    this.marcasLibre = null;
     this.escenarioBot = ESCENARIOS_BOT[situacion] ?? null;
     this.escenarioBotId = this.escenarioBot ? situacion : null;
 
@@ -103,6 +117,11 @@ export class Juego {
     this.escena.add(this.camara);
     this.escena.environment = this.calidad.reflejos > 0 ? entornoCielo(this.renderer) : null;
     this.escena.environmentIntensity = 0.65 * this.calidad.reflejos;
+    // Hora del día y clima (lo mismo para los dos jugadores en línea).
+    this.hora = hora;
+    aplicarHora(this.escenario, this.escena, mapa, hora, { ligero: calidad === 'minima' });
+    this.tipoClima = clima ?? climaDeMapa(mapa);
+    if (this.opciones.clima !== false) this.clima = new Clima(this.escena, this.tipoClima, { ligero: calidad === 'minima' || this.movil });
     this.composer = null;
     if (this.calidad.oclusion) {
       // Oclusión ambiental (sombras de contacto entre objetos y suelo) solo en PC.
@@ -216,6 +235,8 @@ export class Juego {
   // ------------------------------------------------------------------ rondas
   nuevaRonda() {
     this.ronda++;
+    reiniciarDinamicos(this.mapa);
+    this.escenario?.reiniciarDinamicos?.();
     const aparicion = this.mapa.apariciones[this.lado];
     const otra = this.mapa.apariciones[this.lado === 'A' ? 'B' : 'A'];
     this.yo = crearJugadorSim(aparicion.x, 0, aparicion.z, aparicion.yaw, this.armaPrincipal);
@@ -238,6 +259,12 @@ export class Juego {
     // El rival de práctica compra chaleco cuando le alcanza (para probar los 4 tiros al cuerpo).
     if (!this.cuentaRival.chaleco && this.cuentaRival.dinero >= CHALECO.precio) comprar(this.cuentaRival, 'chaleco', 'previa', 0);
     this.modeloRival?.revivir();
+    if (this.libre) {
+      Object.assign(this.rival.estado, { x: 9999, y: -500, z: 9999 });
+      if (this.modeloRival) this.modeloRival.grupo.visible = false;
+      this.cuenta.granadas = { humo: 1, cegadora: 1 };
+      this.marcasLibre ??= this.escena ? new MarcasLibre(this.escena, this.mapa) : null;
+    }
     this.brazos.sacar();
     this.tiempo = DUELO.duracionRonda;
     this.fase = 'previa';
@@ -312,7 +339,7 @@ export class Juego {
 
   // Práctica: la granada propia se simula aquí (en línea la simula el servidor).
   lanzarGranadaLocal(tipo) {
-    this.cuenta.granadas[tipo]--;
+    if (!this.libre) this.cuenta.granadas[tipo]--;
     this.practica.granadas++;
     if (tipo === 'humo') this.humoEnRonda = true;
     const g = crearGranada(tipo, this.yo.estado, ++this.idGranada, this.mapa);
@@ -330,6 +357,7 @@ export class Juego {
         const nube = crearNube(g);
         this.nubesSim.push(nube);
         this.granadaEstalla({ tipo: 'humo', granada: g.id, x: g.x, y: g.y, z: g.z, nube });
+        this.marcasLibre?.tirada(g.x, g.y, g.z);
       } else {
         const r = this.rival;
         if (r?.vivo) r.ciego = Math.max(r.ciego || 0, GRANADAS.cegadora.ceguera * cegueraDe(r.estado, punto, this.mapa));
@@ -417,7 +445,7 @@ export class Juego {
       this.revisarInterior(dt);
       if (this.tutorial) this.pasoTutorial();
       if (this.fase === 'previa' && this.tFase <= 0) { this.fase = 'jugando'; this.hud.centro('¡Adelante!', 1); this.audio.aviso('inicio'); }
-      if (this.fase === 'jugando') {
+      if (this.fase === 'jugando' && !this.libre) {
         this.tiempo -= dt;
         if (this.tiempo <= 0) { this.tiempo = 0; this.terminarRonda('empate'); }
       }
@@ -430,12 +458,14 @@ export class Juego {
       e.tomarMirada();
     }
     this.actualizarEfectos(dt);
+    this.escenario?.animar?.(dt);
     this.dibujar(dt);
   }
 
   pasoJugador(dt) {
     const e = this.entrada, yo = this.yo, s = yo.estado;
     const congelado = this.fase === 'previa';
+    if (e.consumir('usar') && yo.vivo) this.usar();
     const apuntar = e.mantener.apuntar;
     const cambiarArma = e.consumir('cambiarArma');
     const [dy, dp] = e.tomarMirada();
@@ -452,8 +482,7 @@ export class Juego {
     const recorrido = Math.hypot(s.x - antes[0], s.z - antes[1]);
 
     // Pasos audibles al correr (caminar o ir agachado es silencioso, como en los tácticos clásicos).
-    const vel = Math.hypot(s.vx, s.vz);
-    if (s.enSuelo && vel > 3) {
+    if (s.enSuelo && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
       this.distPaso += recorrido;
       if (this.distPaso > 1.7) { this.distPaso = 0; this.sonidoPaso(s); }
     }
@@ -508,7 +537,8 @@ export class Juego {
     const zona = zonaEn(this.mapa, x, z);
     const metal = soporte?.tipo === 'vagon' || (this.mapa.id === 'central_invernal' && ['anden', 'escalera'].includes(soporte?.tipo));
     const enAgua = this.mapa.agua?.some((a) => Math.abs(x - a.x) <= a.hw && Math.abs(z - a.z) <= a.hd && y < .3);
-    const superficie = enAgua ? 'agua' : metal ? 'metal' : soporte?.material === 'madera' ? 'madera'
+    const ruido = y < .3 && zonaRuidosa(this.mapa, x, z);
+    const superficie = ruido ? ruido : enAgua ? 'agua' : metal ? 'metal' : soporte?.material === 'madera' ? 'madera'
       : soporte || /Bodega|Casa de Máquinas|Sala de Turbinas/.test(zona) ? 'hormigon'
         : this.mapa.superficie ?? (this.mapa.id === 'central_invernal' ? 'nieve' : 'tierra');
     const pan = rival ? ((x - propio.x) * Math.cos(propio.yaw) - (z - propio.z) * Math.sin(propio.yaw)) / Math.max(1, distancia) : 0;
@@ -556,6 +586,7 @@ export class Juego {
     for (let i = 0; i < conos.length; i++) {
       const d = direccionDisparo(s.yaw + this.retro.yaw, s.pitch + this.retro.pitch, conos[i], () => [Math.random() * 2 - 1, Math.random() * 2 - 1]);
       const r = resolverAtaque(this.mapa, objetivos, 'yo', origen, d, arma, golpe);
+      if (fusil) this.danarMundo(origen, d, r, arma);
       if (i === 0 && conos.length === 1) { imp = r; break; }
       if (fusil) this.trazadora(this.bocaPropia(), r?.punto ?? sumar(origen, d, armaPorId(arma).alcance));
       if (!r) continue;
@@ -605,8 +636,40 @@ export class Juego {
   }
 
   // ------------------------------------------------------------------ rival de práctica
+  // ------------------------------------------------------------------ vidrio, madera y puertas
+  danarMundo(origen, dir, r, arma) {
+    const a = armaPorId(arma);
+    for (const id of danarCajas(this.mapa, origen, dir, r ? r.t : a.alcance, danoPorZona('torso', a))) this.cambioDinamico({ id, rota: true });
+  }
+
+  usar(estado = this.yo.estado) {
+    const r = alternarPuerta(this.mapa, estado, [this.yo, this.rival].filter((j) => j?.vivo).map((j) => j.estado));
+    if (r) this.cambioDinamico(r);
+    return r;
+  }
+
+  // 'abierta' o 'cerrada' si hay una puerta al alcance (para el aviso y el botón Usar).
+  puertaHud(s) {
+    if (!this.yo?.vivo || !puertaCerca(this.mapa, s)) return null;
+    let mejor = null, d = Infinity;
+    for (const b of this.mapa.cajas) if (b.puerta) { const dd = Math.hypot(b.cx - s.x, b.cz - s.z); if (dd < d) { d = dd; mejor = b; } }
+    return mejor?.abierta ? 'abierta' : 'cerrada';
+  }
+
+  // Un cambio llegó (local o del servidor): escena y sonido en la posición de la pieza.
+  cambioDinamico(c) {
+    const b = this.escenario?.dinamica?.(c.id, c);
+    if (!b) return;
+    const pos = this.posicionAudio?.(b.cx, b.cz, (b.y0 + b.y1) / 2) ?? [Math.hypot(b.cx - this.yo.estado.x, b.cz - this.yo.estado.z), 0];
+    if (c.rota) this.audio.rotura?.(b.material === 'vidrio' ? 'vidrio' : 'madera', ...pos);
+    if (c.abierta !== undefined) this.audio.puerta?.(c.abierta, ...pos);
+  }
+
   pasoRival(dt) {
+    if (this.libre) return;
     const r = this.rival, s = r.estado;
+    // El bot abre la puerta cerrada que tenga en el camino.
+    if (r.vivo && this.mapa.cajas.some((b) => b.puerta && !b.abierta && huellaToca(b, s.x, s.z, 1.3))) this.usar(s);
     if (r.ciego > 0) r.ciego = Math.max(0, r.ciego - dt);
     if (!r.vivo || this.modoRival === 'quieto' || this.fase === 'previa') { r.velocidad = 0; return; }
     if (this.modoRival === 'reactivo') {
@@ -926,7 +989,20 @@ export class Juego {
   // ------------------------------------------------------------------ cámara de la muerte
   // Guarda ~3,5 s de las dos posiciones. Al morir, en la pausa entre rondas se repite el final desde los ojos
   // del rival: se ve por dónde te vio y desde dónde te disparó.
+  // Mapa de calor: tu posición cada medio segundo, dónde caíste (y desde dónde) y dónde lograste cada baja.
+  registrarCalor() {
+    const c = this.calor;
+    if (!c || this.fase !== 'jugando') { this.vivosCalor = null; return; }
+    const yo = this.yo.estado, rival = this.rival.estado, ahora = performance.now();
+    if (this.yo.vivo && ahora - this.tCalor > 500 && c.ruta.length < 4000) { this.tCalor = ahora; c.ruta.push([+yo.x.toFixed(1), +yo.z.toFixed(1)]); }
+    const antes = this.vivosCalor;
+    if (antes?.yo && !this.yo.vivo) c.muertes.push({ x: yo.x, z: yo.z, desde: this.rival.vivo !== false ? { x: rival.x, z: rival.z } : null });
+    if (antes?.rival && this.rival.vivo === false) c.bajas.push({ x: yo.x, z: yo.z });
+    this.vivosCalor = { yo: this.yo.vivo, rival: this.rival.vivo !== false };
+  }
+
   grabarMuerte() {
+    this.registrarCalor();
     const copia = (e) => ({ x: e.x, y: e.y, z: e.z, yaw: e.yaw, pitch: e.pitch, agachado: e.agachado, tendido: e.tendido,
       enSuelo: e.enSuelo, inclinacion: e.inclinacion || 0, vx: e.vx, vz: e.vz });
     const ahora = performance.now() / 1000;
@@ -1006,6 +1082,8 @@ export class Juego {
   // ------------------------------------------------------------------ dibujo
   dibujar(dt) {
     this.grabarMuerte();
+    if (this.marcasLibre && this.yo.vivo) this.marcasLibre.actualizar(this.yo.estado);
+    this.clima?.actualizar(dt, this.camara);
     const s = this.yo.estado;
     const w = this.tamCaptura ? this.tamCaptura[0] : this.lienzo.clientWidth, h = this.tamCaptura ? this.tamCaptura[1] : this.lienzo.clientHeight;
     if (this.lienzo.width !== Math.floor(w * this.renderer.getPixelRatio()) || this.lienzo.height !== Math.floor(h * this.renderer.getPixelRatio())) {
@@ -1091,7 +1169,7 @@ export class Juego {
       recargando: this.yo.vivo && this.yo.recarga > 0, progresoRecarga: 1 - this.yo.recarga / armaPorId(this.yo.armaPrincipal).tiempoRecarga,
       dispersion: this.dispersionActual(), ocultarMira: !this.yo.vivo || this.vistaPlano,
       telescopica, dinero: this.cuenta?.dinero ?? 0, chaleco: !!this.cuenta?.chaleco, granadas: this.cuenta?.granadas,
-      compra: this.cuenta ? this.opcionesCompra() : null, tactil: this.movil,
+      compra: this.cuenta ? this.opcionesCompra() : null, tactil: this.movil, puerta: this.puertaHud(s),
       vista: { x: s.x, z: s.z, yaw }, humo: this.granadasVista?.densidadEn(...this.camara.position.toArray()) ?? 0,
     });
     if (this.medir) this.hud.medicion(this.textoMedicion());

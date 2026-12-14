@@ -10,7 +10,7 @@ const TECLAS = {
   Space: ['pulso', 'saltar'], KeyR: ['pulso', 'recargar'],
   KeyQ: ['pulso', 'cambiarArma'], KeyB: ['pulso', 'comprar'],
   KeyZ: ['hold', 'asomarIzq'], KeyX: ['hold', 'asomarDer'],
-  KeyG: ['pulso', 'humo'], KeyH: ['pulso', 'cegadora'],
+  KeyG: ['pulso', 'humo'], KeyH: ['pulso', 'cegadora'], KeyE: ['pulso', 'usar'],
   KeyM: ['pulso', 'medir'], KeyV: ['pulso', 'vista'], KeyT: ['pulso', 'estilo'],
   KeyF: ['pulso', 'animRival'], KeyN: ['pulso', 'reiniciarRonda'],
 };
@@ -21,7 +21,7 @@ export const ACCIONES_REASIGNABLES = {
 };
 
 // K queda para hablar con el rival (voz en línea), por eso no se ofrece para reasignar.
-export const teclasLibres = ['KeyE', 'KeyJ', 'KeyL', 'KeyI', 'KeyO', 'KeyU'];
+export const teclasLibres = ['KeyY', 'KeyJ', 'KeyL', 'KeyI', 'KeyO', 'KeyU'];
 export const TECLA_VOZ = 'KeyK';
 
 export function conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero } = {}) {

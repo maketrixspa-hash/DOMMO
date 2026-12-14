@@ -8,7 +8,8 @@ export function construirRejilla(mapa, celda = 0.25) {
   const nz = Math.round((maxZ - minZ) / celda);
   const altura = new Float32Array(nx * nz);
   const libre = new Uint8Array(nx * nz);
-  const cajas = mapa.cajas.filter((b) => b.colision);
+  // Las puertas cuentan como paso libre: el bot las abre y las rutas se miden con ellas abiertas.
+  const cajas = mapa.cajas.filter((b) => b.colision && !b.puerta);
   for (let iz = 0; iz < nz; iz++) {
     const z = minZ + (iz + 0.5) * celda;
     for (let ix = 0; ix < nx; ix++) {

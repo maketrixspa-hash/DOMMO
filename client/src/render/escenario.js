@@ -10,6 +10,7 @@ import { texturaSombraRect, material } from './materiales.js';
 import { crearLuzTarde } from './iluminacion.js';
 import { ambienteArena, decoracionArena, modeloArena } from './arenas.js';
 import { BODEGA_ABIERTA } from '../../../shared/mapas/patioFerroviario.js';
+import { esDinamica } from '../../../shared/dinamicos.js';
 import {
   materialesMapa, pilaCajas, bloqueHormigon, contenedor, barreraJersey, vagon, bodega, losaBahia, galpon, techoAnden,
   pilar, baranda, torre, muroPerimetral, anden, peldano, via, entrepiso, peldanoBodega, turbina, naveNevada } from './props.js';
@@ -181,9 +182,41 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
 
   // ---------------------------------------------------------------- estilo
   const crudo = new THREE.Group(), crudoTechos = new THREE.Group();
+  // Vidrio, madera destructible y puertas no se funden: se esconden, se rompen o se deslizan durante la ronda.
+  const grupoDinamico = new THREE.Group(), piezas = new Map();
   for (const b of mapa.cajas) {
     const g = modeloDe(b, mapa);
-    if (g) (b.tipo === 'techo' ? crudoTechos : crudo).add(g);
+    if (!g) continue;
+    if (esDinamica(b)) {
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = sombras && b.material !== 'vidrio'; o.receiveShadow = sombras; } });
+      grupoDinamico.add(g);
+      piezas.set(b.id, { g, b, base: g.position.clone(), objetivo: 0, actual: 0 });
+    } else (b.tipo === 'techo' ? crudoTechos : crudo).add(g);
+  }
+  grupo.add(grupoDinamico);
+  const esquirlas = [];
+  const matEsquirla = {
+    vidrio: new THREE.MeshStandardMaterial({ color: 0xcfeaf2, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55 }),
+    madera: new THREE.MeshStandardMaterial({ color: 0x9b7a52, roughness: 0.9 }),
+  };
+  const geoEsquirla = new THREE.BoxGeometry(1, 1, 1);
+  function romperVisual(p) {
+    p.g.visible = false;
+    const vidrio = p.b.material === 'vidrio';
+    const n = ligero ? 8 : 18;
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(geoEsquirla, vidrio ? matEsquirla.vidrio : matEsquirla.madera);
+      const tam = vidrio ? 0.06 + Math.random() * 0.14 : 0.08 + Math.random() * 0.3;
+      m.scale.set(tam, vidrio ? 0.012 : tam * 0.25, tam * (vidrio ? 0.7 : 0.4));
+      const lx = (Math.random() - 0.5) * p.b.hw * 2, lz = (Math.random() - 0.5) * p.b.hd * 2;
+      const c = Math.cos(p.b.rot), s = Math.sin(p.b.rot);
+      m.position.set(p.b.cx + lx * c + lz * s, p.b.y0 + Math.random() * (p.b.y1 - p.b.y0), p.b.cz - lx * s + lz * c);
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      m.userData.v = new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2.2, (Math.random() - 0.5) * 3);
+      m.userData.vida = 2.4 + Math.random();
+      grupo.add(m);
+      esquirlas.push(m);
+    }
   }
   // Vía central con balasto, durmientes y rieles con perfil.
   if (mapa.id === 'patio_ferroviario') crudo.add(via(70));
@@ -206,6 +239,19 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   suelo.userData.tipo = 'suelo';
   grupo.add(suelo);
 
+  const colorRuido = { grava: 0x6f6a62, vidrio: 0xbfdde6, chapa: 0x6b7378 };
+  for (const r of mapa.ruidosas ?? []) {
+    const mat = new THREE.MeshStandardMaterial({ color: colorRuido[r.material] ?? 0x777777, roughness: r.material === 'vidrio' ? .2 : .95, metalness: r.material === 'grava' ? 0 : .4 });
+    const parche = new THREE.Mesh(new THREE.BoxGeometry(r.hw * 2, .03, r.hd * 2), mat);
+    parche.position.set(r.x, .016, r.z);
+    parche.receiveShadow = sombras;
+    grupo.add(parche);
+    if (r.material !== 'chapa') for (let i = 0; i < (ligero ? 12 : 40); i++) { // piedras o trozos de vidrio sueltos
+      const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.035 + (i % 4) * .012, 0), mat);
+      p.position.set(r.x + Math.sin(i * 12.9898) * r.hw * .95, .04, r.z + Math.sin(i * 78.233) * r.hd * .95);
+      grupo.add(p);
+    }
+  }
   const exterior = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), pisoExterior);
   exterior.rotation.x = -Math.PI / 2;
   exterior.position.y = -0.02;
@@ -258,17 +304,107 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   return {
     grupo,
     sol: luz.sol,
+    hemi: luz.hemi,
+    cielo: luz.cielo,
+    // Cambio de una pieza dinámica: { rota } o { abierta }.
+    dinamica(id, cambio) {
+      const p = piezas.get(id);
+      if (!p) return null;
+      if (cambio.rota === true && p.g.visible) romperVisual(p);
+      if (cambio.rota === false) p.g.visible = true;
+      if (cambio.abierta !== undefined) p.objetivo = cambio.abierta ? 1 : 0;
+      return p.b;
+    },
+    reiniciarDinamicos() {
+      for (const p of piezas.values()) { p.g.visible = true; p.objetivo = p.actual = 0; p.g.position.copy(p.base); }
+      for (const m of esquirlas.splice(0)) grupo.remove(m);
+    },
+    animar(dt) {
+      for (const p of piezas.values()) {
+        if (p.actual === p.objetivo) continue;
+        p.actual += Math.sign(p.objetivo - p.actual) * Math.min(Math.abs(p.objetivo - p.actual), dt * 2.6);
+        // La puerta corre a lo largo de su lado largo, hasta quedar casi entera fuera del vano.
+        const largo = Math.max(p.b.hw, p.b.hd) * 2 * 0.92 * p.actual;
+        const enX = p.b.hw >= p.b.hd, c = Math.cos(p.b.rot), s = Math.sin(p.b.rot);
+        p.g.position.set(p.base.x + (enX ? c : s) * largo, p.base.y, p.base.z + (enX ? -s : c) * largo);
+      }
+      for (let i = esquirlas.length - 1; i >= 0; i--) {
+        const m = esquirlas[i], v = m.userData.v;
+        m.userData.vida -= dt;
+        if (m.position.y > 0.02) { v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); m.rotation.x += dt * 6; }
+        else { m.position.y = 0.01; v.set(0, 0, 0); }
+        if (m.userData.vida <= 0) { grupo.remove(m); esquirlas.splice(i, 1); }
+      }
+    },
     cambiarModo: aplicarModo,
     get modo() { return modo; },
     niebla: luz.niebla,
   };
 }
 
+// Central Invernal por fuera: bosque de coigües nevados, cordillera, chimeneas de la central, torres de
+// alta tensión y montículos de nieve contra el muro. Todo fuera del área de juego, sin colisión.
+function decoracionInvernal(g) {
+  const nieve = new THREE.MeshStandardMaterial({ color: 0xf1f5fa, roughness: .95 });
+  const hoja = new THREE.MeshStandardMaterial({ color: 0x2f4a3c, roughness: .9 });
+  const tronco = new THREE.MeshStandardMaterial({ color: 0x4a3a2e, roughness: .95 });
+  const roca = new THREE.MeshStandardMaterial({ color: 0x6d7682, roughness: 1, flatShading: true });
+  const acero = new THREE.MeshStandardMaterial({ color: 0x7c848c, roughness: .5, metalness: .6 });
+  const ladrillo = new THREE.MeshStandardMaterial({ color: 0x8a5a48, roughness: .9 });
+  const pino = (x, z, alto) => {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, alto * .3, 6), tronco);
+    t.position.set(x, alto * .15, z); g.add(t);
+    for (let i = 0; i < 3; i++) {
+      const r = alto * (.34 - i * .08), y = alto * (.3 + i * .22);
+      const c = new THREE.Mesh(new THREE.ConeGeometry(r, alto * .36, 7), hoja); c.position.set(x, y + alto * .18, z); g.add(c);
+      const n = new THREE.Mesh(new THREE.ConeGeometry(r * .82, alto * .16, 7), nieve); n.position.set(x, y + alto * .3, z); g.add(n);
+    }
+  };
+  // Bosque a ambos lados (pseudoaleatorio estable).
+  for (let i = 0; i < 70; i++) {
+    const lado = i % 2 ? 1 : -1, z = -60 + ((i * 37) % 120), x = lado * (31 + ((i * 53) % 22));
+    pino(x, z, 6 + (i * 7) % 6);
+  }
+  for (let i = 0; i < 26; i++) pino(-40 + ((i * 29) % 80), (i % 2 ? 1 : -1) * (46 + (i * 13) % 14), 7 + (i % 4));
+  // Cordillera nevada al fondo.
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2, r = 190 + (i % 3) * 30, alto = 70 + (i * 23) % 50;
+    const cerro = new THREE.Mesh(new THREE.ConeGeometry(alto * 1.1, alto, 6, 1), roca);
+    cerro.position.set(Math.cos(a) * r, alto / 2 - 4, Math.sin(a) * r); g.add(cerro);
+    const cumbre = new THREE.Mesh(new THREE.ConeGeometry(alto * .45, alto * .41, 6, 1), nieve);
+    cumbre.position.set(cerro.position.x, alto - 4 - alto * .2, cerro.position.z); g.add(cumbre);
+  }
+  // Chimeneas de ladrillo de la central, con anillos de acero.
+  for (const [x, z] of [[-38, -30], [-44, -22], [40, 32]]) {
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 24, 12), ladrillo);
+    ch.position.set(x, 12, z); g.add(ch);
+    for (const y of [6, 14, 22]) { const a = new THREE.Mesh(new THREE.TorusGeometry(1.35 - y * .012, .09, 6, 16).rotateX(Math.PI / 2), acero); a.position.set(x, y, z); g.add(a); }
+    const tope = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.1, .5, 12), nieve); tope.position.set(x, 24.2, z); g.add(tope);
+  }
+  // Torres de alta tensión en fila hacia la cordillera.
+  for (const z of [-90, -55, 55, 90]) {
+    const t = new THREE.Group(); t.position.set(-52, 0, z);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const pata = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 22, 4), acero);
+      pata.position.set(sx * 1.2, 11, sz * 1.2); pata.rotation.set(sz * .06, 0, -sx * .06); t.add(pata);
+    }
+    for (const [y, l] of [[16, 9], [20, 7]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.15, .2, l), acero); b.position.y = y; t.add(b); }
+    g.add(t);
+  }
+  // Montículos de nieve contra el muro, por fuera.
+  for (let i = 0; i < 24; i++) {
+    const lado = i % 2 ? 1 : -1, z = -38 + (i >> 1) * 7;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), nieve);
+    m.scale.set(.9, .45, 1.6); m.position.set(lado * 27.6, 0, z); g.add(m);
+  }
+  return g;
+}
+
 // Elementos fuera del área de juego: solo ambiente (sin colisión).
 function construirDecoracion(mapa) {
   const g = new THREE.Group();
   g.userData.base = 0;
-  if (mapa.ambiente === 'nieve') return g;
+  if (mapa.ambiente === 'nieve') return decoracionInvernal(g);
   const M = materialesMapa();
 
   // Vagones estacionados fuera del muro.

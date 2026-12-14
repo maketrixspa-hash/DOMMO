@@ -41,7 +41,7 @@ export class Hud {
     this.prev = {};
   }
 
-  mostrar(v) { this.raiz.hidden = !v; }
+  mostrar(v) { this.raiz.hidden = !v; if (!v) { this.avisoZona?.classList.remove('visible'); this.ultimoLugar = undefined; } }
 
   poner(clave, valor) {
     if (this.prev[clave] === valor) return;
@@ -81,6 +81,16 @@ export class Hud {
     this.poner('nombreA', e.nombres[0]);
     this.poner('nombreB', e.nombres[1]);
     this.poner('lugar', e.lugar || '—');
+    if (e.lugar && e.lugar !== this.ultimoLugar) {
+      if (this.ultimoLugar !== undefined) {
+        this.avisoZona ??= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'aviso-zona' }));
+        this.avisoZona.textContent = e.lugar;
+        this.avisoZona.classList.add('visible');
+        clearTimeout(this.tAvisoZona);
+        this.tAvisoZona = setTimeout(() => this.avisoZona.classList.remove('visible'), 1600);
+      }
+      this.ultimoLugar = e.lugar;
+    }
     this.poner('dinero', `$${e.dinero ?? 0}`);
     if (this.r.chaleco.hidden === Boolean(e.chaleco)) this.r.chaleco.hidden = !e.chaleco;
     const humo = (e.granadas?.humo ?? 0) > 0, cegadora = (e.granadas?.cegadora ?? 0) > 0;
@@ -92,6 +102,13 @@ export class Hud {
     const cuerpo = document.body.classList;
     cuerpo.toggle('compra-abierta', compra);
     for (const a of ['chaleco', 'humo', 'cegadora']) cuerpo.toggle(`compra-${a}`, !!opciones[a]);
+    cuerpo.toggle('puerta-cerca', !!e.puerta);
+    if (!this.cajaUsar) {
+      this.cajaUsar = Object.assign(document.createElement('div'), { className: 'hud-usar', hidden: true });
+      this.raiz.append(this.cajaUsar);
+    }
+    const textoUsar = e.puerta && !e.tactil ? `<b>E</b> ${e.puerta === 'abierta' ? 'Cerrar' : 'Abrir'} puerta` : '';
+    if (this.prev.usar !== textoUsar) { this.prev.usar = textoUsar; this.cajaUsar.innerHTML = textoUsar; this.cajaUsar.hidden = !textoUsar; }
     cuerpo.toggle('tiene-humo', humo);
     cuerpo.toggle('tiene-cegadora', cegadora);
     const textoCompra = [opciones.chaleco && '<b>B</b> Chaleco $20', opciones.humo && '<b>G</b> Humo $10', opciones.cegadora && '<b>H</b> Cegadora $10']

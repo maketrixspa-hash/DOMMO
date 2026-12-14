@@ -6,6 +6,8 @@ import { alturaOjos } from '../../shared/fisica.js';
 import { copiarSim, crearJugadorSim, pasoSim, puedeApuntar } from '../../shared/jugador.js';
 import { motivoRechazo } from '../../shared/economia.js';
 import { sinGranadas } from '../../shared/granadas.js';
+import { aplicarEstadoDinamicos } from '../../shared/dinamicos.js';
+import { zonaRuidosa } from '../../shared/mapas/construir.js';
 import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara } from '../../shared/retroceso.js';
 
 const ENTRADAS_POR_ENVIO = Math.round(RED.hz / RED.envioHz);
@@ -100,6 +102,8 @@ export class JuegoEnLinea extends Juego {
     const resincronizar = cambioRonda || this.esperandoEstado;
     const nuevoApoyo = !this.instantanea || resincronizar;
     this.instantanea = estado;
+    // Vidrio roto, madera destruida y puertas: el servidor manda el estado completo; se aplican las diferencias.
+    if (estado.dinamicos) for (const c of aplicarEstadoDinamicos(this.mapa, estado.dinamicos)) this.cambioDinamico(c);
     this.actualizarDesempate(estado.desempate);
     this.instanteEstado = performance.now();
     this.fase = estado.fase;
@@ -215,6 +219,7 @@ export class JuegoEnLinea extends Juego {
     }
     this.interpolarRival(puedeSimular);
     this.actualizarEfectos(dt);
+    this.escenario?.animar?.(dt);
     this.dibujar(dt);
   }
 
@@ -270,6 +275,7 @@ export class JuegoEnLinea extends Juego {
       saltar: !this.entradaBloqueada && e.consumir('saltar'),
       lanzar: (!this.entradaBloqueada && this.granadaPedida()) || undefined, // solo viaja cuando se lanza
       recargar: !this.entradaBloqueada && e.consumir('recargar'),
+      usar: (!this.entradaBloqueada && e.consumir('usar')) || undefined, // abrir o cerrar puertas: lo decide el servidor
       disparar: !this.entradaBloqueada && e.mantener.disparar,
     };
     if (env.lanzar) this.cuenta.granadas[env.lanzar]--; // el servidor lo confirma con el aviso 'granada'
@@ -285,7 +291,7 @@ export class JuegoEnLinea extends Juego {
       // El gancho ya se animó al lanzarlo; su golpe no repite la animación.
       if (r.disparo.golpe !== 'gancho') this.efectoAtaquePropio(r.disparo.arma, r.disparo.golpe);
     }
-    if (s.enSuelo && Math.hypot(s.vx, s.vz) > 3) {
+    if (s.enSuelo && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
       this.distPaso += Math.hypot(s.x - x, s.z - z);
       if (this.distPaso > 1.7) {
         this.distPaso = 0;
@@ -332,7 +338,7 @@ export class JuegoEnLinea extends Juego {
     const animar = enJuego && this.rival.vivo;
     this.rival.velocidad = animar ? -sen * s.vx - cos * s.vz : 0;
     this.rival.velocidadLateral = animar ? cos * s.vx - sen * s.vz : 0;
-    if (animar && s.enSuelo && Math.hypot(s.vx, s.vz) > 3) {
+    if (animar && s.enSuelo && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
       this.rival.pasos += Math.hypot(x - s.x, z - s.z);
       if (this.rival.pasos > 1.7) {
         this.rival.pasos = 0;

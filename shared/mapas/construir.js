@@ -29,6 +29,12 @@ export function definirMapa(meta, defs, extras = []) {
   return { ...meta, cajas };
 }
 
+// Material de la zona ruidosa bajo (x, z), o null: ahí hasta caminar se oye.
+export function zonaRuidosa(mapa, x, z) {
+  for (const r of mapa.ruidosas ?? []) if (Math.abs(x - r.x) <= r.hw && Math.abs(z - r.z) <= r.hd) return r.material;
+  return null;
+}
+
 export function zonaEn(mapa, x, z) {
   for (const zn of mapa.zonas ?? []) {
     if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) return zn.nombre;

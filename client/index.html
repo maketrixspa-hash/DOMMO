@@ -105,6 +105,7 @@
         <button class="tarjeta" data-rival="reactivo"><b>Rival reactivo</b><small>Patrulla, dispara y retrocede a cobertura</small></button>
         <button class="tarjeta" data-rival="patrulla"><b>Rival patrullando</b><small>Recorre las rutas del mapa</small></button>
         <button class="tarjeta" data-rival="quieto"><b>Rival quieto</b><small>Espera en su aparición</small></button>
+        <button class="tarjeta" data-rival="libre"><b>Recorrido libre</b><small>Sin rival ni reloj: rutas marcadas, humo infinito y su caída</small></button>
       </div>
       <label class="opcion">Nivel del rival reactivo
         <select id="nivel-bot"><option value="inicial">Inicial</option><option value="intermedio">Intermedio</option><option value="avanzado">Avanzado</option></select>
@@ -134,6 +135,7 @@
         <div id="entrada-competitiva" hidden>
         <p class="ayuda">Rival con habilidad, latencia y tipo de control parecidos. Cambia tu puntaje y tu rango (requiere cuenta para guardarlo).</p>
         <p id="estado-rango" class="ayuda"></p>
+        <p id="rotacion-mapas" class="ayuda"></p>
         <label class="opcion"><input type="checkbox" id="juego-cruzado" /> Aceptar juego cruzado (PC contra celular)</label>
         <div class="acciones">
           <button class="primario" type="button" id="buscar-rival">Buscar rival competitivo</button>
@@ -199,6 +201,7 @@
       <div class="acciones" id="acciones-practica">
         <button class="primario" id="jugar" type="button">Jugar práctica</button>
         <button id="continuar" type="button" hidden>Continuar</button>
+        <button id="abrir-editor" type="button">Editor de mapas</button>
       </div>
       <footer class="arena-pie" aria-label="Acciones del panel">
         <p id="resumen-arena" aria-label="Configuración de la próxima partida"></p>
@@ -393,6 +396,10 @@
       <p class="lema" id="fin-detalle"></p>
       <div id="fin-resumen" class="arena-resumen" hidden></div>
       <details id="fin-estadisticas" hidden><summary>Estadísticas del duelo</summary><p id="fin-dano"></p><ol id="fin-rondas"></ol></details>
+      <details id="fin-calor" hidden><summary>Mapa de calor</summary>
+        <canvas id="lienzo-calor" width="320" height="240"></canvas>
+        <p class="ayuda">Naranjo: por donde anduviste. <b class="calor-x">✕</b> donde caíste (la línea sale desde donde te dispararon). <b class="calor-o">○</b> donde lograste una baja.</p>
+      </details>
       <details id="fin-repeticion" hidden>
         <summary>Último intercambio</summary>
         <canvas id="repeticion-plano" width="540" height="288" aria-label="Posiciones de ambos jugadores en la última ronda"></canvas>

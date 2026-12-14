@@ -273,6 +273,15 @@ export class Audio {
     } else if (superficie === 'nieve') { // crujido suave
       this.rafaga(s, t, .14, { frec: 3200 + Math.random() * 800, tipo: 'bandpass', q: .9, ganancia: .22, caida: .12 });
       this.rafaga(s, t + .02, .1, { frec: 500, ganancia: .12, caida: .09 });
+    } else if (superficie === 'grava') { // crujido de piedras: se oye aunque se camine
+      this.rafaga(s, t, .16, { frec: 1700 + Math.random() * 900, tipo: 'bandpass', q: .6, ganancia: .42, caida: .14 });
+      this.rafaga(s, t + .04, .1, { frec: 600, ganancia: .18, caida: .08 });
+    } else if (superficie === 'vidrio') { // vidrio molido bajo la bota
+      this.rafaga(s, t, .12, { frec: 4800, tipo: 'highpass', ganancia: .35, caida: .1 });
+      for (let i = 0; i < 3; i++) this.tono(s, t + .02 + i * .03, { frec: 3000 + Math.random() * 2500, dur: .03, ganancia: .07, tipo: 'triangle' });
+    } else if (superficie === 'chapa') { // lámina que retumba
+      this.tono(s, t, { frec: 160 + Math.random() * 40, hasta: 110, dur: .22, ganancia: .2, tipo: 'square' });
+      this.rafaga(s, t, .08, { frec: 2200, tipo: 'bandpass', q: 3, ganancia: .3, caida: .07 });
     } else if (superficie === 'agua') { // chapoteo
       this.rafaga(s, t, .2, { frec: 1800 + Math.random() * 900, tipo: 'bandpass', q: .7, ganancia: .32, caida: .18 });
       this.tono(s, t + .03, { frec: 520, hasta: 900, dur: .07, ganancia: .06 });
@@ -291,6 +300,29 @@ export class Audio {
     const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'impacto');
     if (!s) return;
     this.rafaga(s, t, 0.06, { frec: 2400, tipo: 'bandpass', q: 1.5, ganancia: 0.3, caida: 0.05 });
+  }
+
+  // Vidrio que se triza y cae, o madera que se astilla al romperse una cobertura.
+  rotura(material = 'vidrio', distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'impacto');
+    if (!s) return;
+    if (material === 'vidrio') {
+      this.rafaga(s, t, 0.12, { frec: 5200, tipo: 'highpass', q: 0.7, ganancia: 0.55, caida: 0.1 });
+      for (let i = 0; i < 6; i++) this.tono(s, t + 0.05 + i * 0.045, { frec: 2800 + ((i * 937) % 2400), dur: 0.05, ganancia: 0.12, tipo: 'triangle' });
+    } else {
+      this.rafaga(s, t, 0.18, { frec: 700, tipo: 'bandpass', q: 0.9, ganancia: 0.6, caida: 0.15 });
+      this.rafaga(s, t + 0.08, 0.25, { frec: 320, tipo: 'lowpass', ganancia: 0.4, caida: 0.22 });
+    }
+  }
+
+  // Puerta corrediza: chirrido corto y golpe al llegar al tope.
+  puerta(abierta = true, distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, s = this.salida(distancia, pan, 'impacto');
+    if (!s) return;
+    this.tono(s, t, { frec: abierta ? 380 : 300, hasta: abierta ? 260 : 420, dur: 0.32, ganancia: 0.12, tipo: 'sawtooth' });
+    this.rafaga(s, t + 0.34, 0.08, { frec: 260, tipo: 'lowpass', ganancia: 0.5, caida: 0.07 });
   }
 
   // Granadas: lanzamiento (seguro y silbido), humo saliendo, estallido de la cegadora y pitido al quedar ciego.

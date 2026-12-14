@@ -1,5 +1,7 @@
 // Menú, opciones guardadas y arranque del prototipo.
-import { MAPAS } from '../../shared/mapas/index.js';
+import { MAPAS, rotacionCompetitiva } from '../../shared/mapas/index.js';
+import { semanaDe } from '../../shared/progreso.js';
+import { HORAS, CLIMAS, horaDeCodigo } from './render/ambiente.js';
 import { PERFILES } from './perfiles.js';
 import { Red } from './red.js';
 import { Voz } from './voz.js';
@@ -66,7 +68,7 @@ for (const [, , , botones] of Object.values(panelArena)) for (const id of botone
 }
 
 // ----------------------------------------------------------------- menú
-const imagenMapa = (id) => `${import.meta.env.BASE_URL}portada/${id === 'patio_ferroviario' ? 'patio-sur' : id.replaceAll('_', '-')}.webp`;
+const imagenMapa = (id) => `${import.meta.env.BASE_URL}portada/${id === 'patio_ferroviario' ? 'patio-sur' : id === 'mapa_propio' ? 'torre-de-agua' : id.replaceAll('_', '-')}.webp`;
 function tarjetas(contenedor, items, clave) {
   contenedor.innerHTML = '';
   for (const it of items) {
@@ -291,6 +293,10 @@ function elegirModo(nuevo) {
   $('#campo-codigo').hidden = !privada;
   $('#entrada-privada').hidden = !privada;
   $('#entrada-competitiva').hidden = !competitiva;
+  if (competitiva) {
+    const { descansa, activos } = rotacionCompetitiva(semanaDe(Date.now()));
+    $('#rotacion-mapas').textContent = `Rotación de esta semana: ${activos.length} mapas. Descansa ${MAPAS[descansa].nombre} hasta el lunes.`;
+  }
   $('#ajustes-minijuegos').hidden = !mini;
   $('#ajustes-practica').hidden = !practica;
   $('#academia').hidden = !practica;
@@ -499,14 +505,14 @@ function liberarJuego() {
   hud.mostrar(false);
 }
 
-async function empezar(escenario) {
+async function empezar(escenario, mapaPropio = null) {
   audio.iniciar();
   liberarJuego();
   const tutorial = escenario === 'tutorial';
   const tactil = usaTactil();
   const situacion = typeof escenario === 'string' && Object.hasOwn(ESCENARIOS_BOT, escenario) ? escenario : null;
-  const mapa = MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = opciones.arma, personaje = opciones.personaje;
-  const carga = abrirCarga(mapa, arma, 'Entrenamiento', () => empezar(situacion));
+  const mapa = mapaPropio ?? MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = opciones.arma, personaje = opciones.personaje;
+  const carga = abrirCarga(mapa, arma, mapaPropio ? 'Mapa propio' : 'Entrenamiento', () => empezar(situacion, mapaPropio));
   try {
     const modulo = await prepararModo(carga, () => import('./juego.js'), mapa, [personaje === 'vega' ? 'risco' : 'vega'], arma, tactil);
     if (!modulo) return;
@@ -518,7 +524,10 @@ async function empezar(escenario) {
         if (premio && !premio.repetido) avisoBreve(`Primera partida guiada: +${premio.xp} XP y ${premio.fichas} fichas`);
       };
     }
-    juego.iniciar({ mapa, personaje, lado: opciones.lado, rival: tutorial ? 'quieto' : opciones.rival, arma, situacion, tutorial });
+    // Práctica: hora al azar (o la del enlace ?hora=noche) y el clima del mapa (o ?clima=lluvia).
+    const hora = Object.hasOwn(HORAS, params.get('hora')) ? params.get('hora') : tutorial ? 'dia' : horaDeCodigo(String(Math.random()));
+    const clima = Object.hasOwn(CLIMAS, params.get('clima')) ? params.get('clima') : undefined;
+    juego.iniciar({ mapa, personaje, lado: opciones.lado, rival: tutorial ? 'quieto' : opciones.rival, arma, situacion, tutorial, hora, clima });
     montarEntrada(tactil, false);
     iniciarVistaJuego();
   } catch (e) { console.error(e); errorCarga(carga); }
@@ -569,6 +578,10 @@ function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticio
   const indicadores = $('#fin-resumen');
   indicadores.hidden = !estadisticas;
   mostrarRepeticion(repeticion);
+  const calor = juego?.calor, panelCalor = $('#fin-calor');
+  panelCalor.hidden = !calor?.ruta.length;
+  panelCalor.open = false;
+  panelCalor.ontoggle = () => { if (panelCalor.open && calor) import('./render/plano.js').then(({ dibujarCalor }) => dibujarCalor($('#lienzo-calor'), juego?.mapa ?? MAPAS[opciones.mapa], calor)); };
   const detalle = $('#fin-estadisticas');
   detalle.hidden = !estadisticas;
   detalle.open = false;
@@ -884,7 +897,9 @@ async function entrarDuelo() {
     });
     juego = partida;
     partida.rivalDeCarga = rival.id;
-    partida.iniciar({ mapa, personaje: propio.personaje, personajeRival: rival.personaje, lado: propio.lado, id: propio.id, estado: ultimoEstado });
+    // La hora sale del código de la sala: los dos jugadores ven la misma luz.
+    partida.iniciar({ mapa, personaje: propio.personaje, personajeRival: rival.personaje, lado: propio.lado, id: propio.id, estado: ultimoEstado,
+      hora: horaDeCodigo(red.sala?.codigo ?? mapa) });
     actualizarEntradaOnline();
     partida.recibirEventos(eventosPendientes);
     eventosPendientes = [];
@@ -930,7 +945,14 @@ function volverAlMenu() {
   elegirModo(modo);
 }
 
-$('#jugar').onclick = empezar;
+$('#jugar').onclick = () => empezar();
+// Editor de mapas (se carga al abrirlo). Un enlace ?editor=… abre el mapa compartido.
+async function abrirEditorMapas(codigo) {
+  const { abrirEditor } = await import('./editor.js');
+  abrirEditor({ codigo, alJugar: (mapa) => empezar(null, mapa) });
+}
+$('#abrir-editor').onclick = () => abrirEditorMapas();
+if (params.get('editor')) abrirEditorMapas(params.get('editor'));
 $('#continuar').onclick = reanudar;
 $('#revancha').onclick = () => {
   if (!juego) return;
@@ -1237,7 +1259,7 @@ function arrancar() {
     abrirProgreso('perfil', params.get('perfil'));
   } else if (params.has('auto')) {
     if (['A', 'B'].includes(params.get('lado'))) opciones.lado = params.get('lado');
-    if (['reactivo', 'patrulla', 'quieto'].includes(params.get('rival'))) opciones.rival = params.get('rival');
+    if (['reactivo', 'patrulla', 'quieto', 'libre'].includes(params.get('rival'))) opciones.rival = params.get('rival');
     empezar();
   } else {
     const invitacion = params.get('sala')?.toUpperCase();

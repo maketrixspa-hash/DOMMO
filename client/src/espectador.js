@@ -2,6 +2,7 @@
 // el marcador, el tiempo, el humo y las bajas. Sirve para que un amigo mire o para transmitir. Solo lectura.
 import { urlWebSocket } from './servidor.js';
 import { MAPAS } from '../../shared/mapas/index.js';
+import { clonarMundo, aplicarEstadoDinamicos } from '../../shared/dinamicos.js';
 import { ARMAS } from '../../shared/constantes.js';
 
 const $ = (s) => document.querySelector(s);
@@ -25,10 +26,11 @@ export function abrirEspectador(codigo) {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'espectador') {
-        mapa = MAPAS[m.mapa];
+        mapa = MAPAS[m.mapa] ? clonarMundo(MAPAS[m.mapa]) : null; // copia: puertas y vidrios cambian durante el duelo
         $('#titulo-espectador').textContent = `${mapa?.nombre ?? 'Sala'} · ${ARMAS[m.arma]?.nombre ?? ''} · sala ${m.codigo}`;
       } else if (m.t === 'estado') {
         anterior = estado; estado = m; tEstado = performance.now();
+        if (mapa && m.dinamicos) aplicarEstadoDinamicos(mapa, m.dinamicos);
         for (const j of m.jugadores) nombres[j.id] = j.nombre;
       } else if (m.t === 'eventos') {
         for (const ev of m.e) {

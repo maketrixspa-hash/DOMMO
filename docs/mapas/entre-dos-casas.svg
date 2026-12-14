@@ -62,10 +62,10 @@
 <rect x="464" y="150" width="14" height="14" fill="#4a4640" stroke="#000"/><text x="486" y="161" fill="#ddd" font-size="11">Muro perimetral</text>
 <rect x="464" y="170" width="14" height="14" fill="#aa7648" stroke="#000"/><text x="486" y="181" fill="#ddd" font-size="11">Madera (penetrable con daño reducido)</text>
 <rect x="464" y="196" width="14" height="14" fill="none" stroke="#fff" stroke-dasharray="4 3"/><text x="486" y="207" fill="#ddd" font-size="11">Techo (no bloquea el paso)</text>
-<text x="464" y="230" fill="#f0e6d2" font-size="14" font-weight="bold">Rutas A → B (a 5,2 m/s)</text>
-<line x1="464" y1="254" x2="480" y2="254" stroke="#57bbed" stroke-width="3"/><text x="486" y="258" fill="#ddd" font-size="11">Jardín oeste: 47,7 m · 9,2 s</text>
-<line x1="464" y1="274" x2="480" y2="274" stroke="#ff865e" stroke-width="3"/><text x="486" y="278" fill="#ddd" font-size="11">Pasaje entre casas: 37,5 m · 7,2 s</text>
-<line x1="464" y1="294" x2="480" y2="294" stroke="#88d3a5" stroke-width="3"/><text x="486" y="298" fill="#ddd" font-size="11">Jardín este: 47,7 m · 9,2 s</text>
+<text x="464" y="230" fill="#f0e6d2" font-size="14" font-weight="bold">Rutas A → B (a 5,4 m/s)</text>
+<line x1="464" y1="254" x2="480" y2="254" stroke="#57bbed" stroke-width="3"/><text x="486" y="258" fill="#ddd" font-size="11">Jardín oeste: 47,7 m · 8,9 s</text>
+<line x1="464" y1="274" x2="480" y2="274" stroke="#ff865e" stroke-width="3"/><text x="486" y="278" fill="#ddd" font-size="11">Pasaje entre casas: 37,5 m · 7,0 s</text>
+<line x1="464" y1="294" x2="480" y2="294" stroke="#88d3a5" stroke-width="3"/><text x="486" y="298" fill="#ddd" font-size="11">Jardín este: 47,7 m · 8,9 s</text>
 <text x="464" y="316" fill="#aaa" font-size="10">Línea continua: desde A. Punteada: desde B.</text>
 <text x="464" y="342" fill="#f0e6d2" font-size="14" font-weight="bold">Comprobaciones</text>
 <text x="464" y="358" fill="#ddd" font-size="11">Simetría puntual: 13/13 cajas</text>

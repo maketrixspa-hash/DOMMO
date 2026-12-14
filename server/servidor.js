@@ -18,7 +18,8 @@ import { crearApi } from './api.js';
 import { Torneos } from './torneos.js';
 import { Progreso } from './progreso.js';
 import { Duelo, RED, limitarDatosRival } from '../shared/duelo.js';
-import { MAPAS } from '../shared/mapas/index.js';
+import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
+import { semanaDe } from '../shared/progreso.js';
 import { ARMA, esArma } from '../shared/constantes.js';
 import { desglose, aporteValido } from '../shared/apuesta.js';
 import { elegirRival } from '../shared/emparejamiento.js';
@@ -342,7 +343,7 @@ export function crearServidor({
     metricas.colasEmparejadas += 2;
     metricas.esperaColaMs += Date.now() * 2 - a.desde - b.desde;
     quitarDeCola(a.con); quitarDeCola(b.con);
-    const mapas = mapasHabilitados();
+    const mapas = rotacionCompetitiva(semanaDe(Date.now())).activos;
     const sala = crearSala(arma, { publica: true, mapa: mapas[randomInt(mapas.length)] });
     entrarSala(sala, a.con, a);
     entrarSala(sala, b.con, b);

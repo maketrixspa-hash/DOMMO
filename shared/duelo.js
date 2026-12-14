@@ -1,6 +1,7 @@
 // Duelo autoritativo 1 contra 1 (entrega 2). Lo ejecuta el servidor: decide movimiento, impactos, rondas y resultado.
 // No depende de la red: recibe entradas y entrega instantáneas y eventos, así se puede probar sin sockets.
-import { DUELO, armaPorId, rayosDeDisparo } from './constantes.js';
+import { DUELO, armaPorId, rayosDeDisparo, danoPorZona } from './constantes.js';
+import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, estadoDinamicos, PUERTA } from './dinamicos.js';
 import { puntoOjos } from './fisica.js';
 import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './jugador.js';
 import { resolverAtaque, direccionDisparo } from './impactos.js';
@@ -32,7 +33,7 @@ const nuevasMarcas = () => ({ enganches: 0, impactosCabeza: 0, impactos: 0 });
 
 export class Duelo {
   constructor({ mapa, semilla = Date.now(), zonaDesempate = false, aparicionesCercanas = false }) {
-    this.mapa = mapa;
+    this.mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian por duelo
     this.zonaDesempate = zonaDesempate ? mapa.zonaDesempate : null;
     this.aparicionesCercanas = aparicionesCercanas;
     this.azar = azarConSemilla(semilla);
@@ -184,6 +185,7 @@ export class Duelo {
     this.historial = [];
     this.granadas = [];
     this.nubes = [];
+    reiniciarDinamicos(this.mapa);
     for (const j of this.jugadores) {
       j.cola.length = 0;
       j.apuntando = false;
@@ -304,6 +306,7 @@ export class Duelo {
     }
     if (Number.isFinite(ent.yaw)) j.ultimoYaw = ent.yaw;
     if (GRANADAS[ent.lanzar]) this.lanzar(j, ent.lanzar);
+    if (ent.usar) this.usarPuerta(j);
     const ctx = { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
     const r = pasoSim(j.sim, ent, PASO, this.mapa, ctx);
     j.apuntando = r.apuntando;
@@ -311,6 +314,16 @@ export class Duelo {
     // El gancho se ve desde que se lanza; su daño llega después, con el evento disparo.
     if (r.inicioGolpe) this.emitir({ tipo: 'golpe', id: j.id, golpe: r.inicioGolpe });
     if (r.disparo) this.disparar(j, ent, r.disparo);
+  }
+
+  // Abrir o cerrar la puerta más cercana (con una pausa corta para que no parpadee).
+  usarPuerta(j) {
+    if (!j.sim.vivo || this.fase === 'espera' || this.fase === 'fin_duelo') return;
+    if (this.tick - (j.tickPuerta ?? -1e9) < PUERTA.espera * RED.hz) return;
+    const r = alternarPuerta(this.mapa, j.sim.estado, this.jugadores.filter((o) => o.sim.vivo).map((o) => o.sim.estado));
+    if (!r) return;
+    j.tickPuerta = this.tick;
+    this.emitir({ tipo: 'puerta', id: j.id, caja: r.id, abierta: r.abierta });
   }
 
   // Lanzar una granada: solo con la ronda en juego, vivo y si se tiene (se compró antes).
@@ -371,6 +384,10 @@ export class Duelo {
         tipo: 'disparo', id: j.id, arma, origen, dir, ...(golpe ? { golpe } : {}), ...(i ? { perdigon: i } : {}),
         impacto: r && { tipo: r.tipo, punto: r.punto, n: r.n, zona: r.zona, dano: r.dano, id: r.id, t: r.t, caja: r.caja, atravesadas: r.atravesadas },
       });
+      if (arma !== 'cuchillo') {
+        const a = armaPorId(arma);
+        for (const caja of danarCajas(this.mapa, origen, dir, r ? r.t : a.alcance, danoPorZona('torso', a))) this.emitir({ tipo: 'rompe', caja });
+      }
       if (r?.tipo !== 'jugador' || !rival) return;
       danoTotal += danoConChaleco(r.dano, r.zona, rival.chaleco);
       danoSinChaleco += r.dano;
@@ -430,6 +447,7 @@ export class Duelo {
       puntos: { ...this.puntos }, empates: this.empates, resultado: this.resultado,
       desempate: this.fase === 'jugando' ? this.desempate : null,
       nubes: this.nubes.map((n) => ({ ...n })),
+      dinamicos: estadoDinamicos(this.mapa),
       pausa: caido ? { id: caido.id, resta: Math.max(0, caido.tDesconexion) } : null,
       jugadores: this.jugadores.map((j) => ({
         id: j.id, lado: j.lado, nombre: j.nombre, personaje: j.personaje, control: j.control,

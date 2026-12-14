@@ -4,6 +4,116 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Quince mejoras de mapas · 14 de diciembre de 2026
+
+Los cambios de esta sección son de mapa y presentación: no se compran ventajas y el dinero real sigue apagado.
+
+**1. Pasada de arte.**
+- Torre de Agua: tambores, cañería, manchas de aceite y edificios de fondo.
+- Muelle de Vidrio: tablas del muelle, botes de pescadores afuera, boyas y faroles.
+- Central Invernal: tenía la decoración exterior vacía. Ahora tiene un bosque nevado, la cordillera, chimeneas de ladrillo, torres de alta tensión y montículos de nieve.
+- Todo queda fuera del área de juego y no tiene colisión.
+
+**2. Vidrio que se rompe.**
+- Las vitrinas del Muelle (`vida: 45`) se rompen con dos balas, sueltan esquirlas y luego se pueden cruzar.
+- El servidor decide la rotura (`shared/dinamicos.js`, `danarCajas`) y la manda en la instantánea (`dinamicos.rotas`).
+- Al empezar cada ronda, todo vuelve a su estado inicial.
+
+**3. Puertas.**
+- Portón corredizo en el callejón este de Torre de Agua, con su gemela en el otro lado.
+- Se usa con E en PC o con el botón "Usar" en celular, que aparece solo junto a una puerta.
+- No se cierra encima de un jugador.
+- La navegación la cuenta como paso libre, así que el bot de práctica la abre.
+
+**4. Zonas ruidosas.**
+- `mapa.ruidosas` se refleja al lado B.
+- En esas zonas también suena caminar (agachado no): grava bajo el andamio de Calle Volcada, vidrio molido junto a las vitrinas y la chapa del ducto en Torre de Agua.
+- Cada material tiene su propio sonido sintetizado.
+
+**5. Hora del día.**
+- Hay día, atardecer y noche. De noche hay focos en las esquinas con zonas de sombra.
+- En línea, la hora sale del código de la sala, así que los dos jugadores ven la misma luz. En práctica sale al azar; se puede fijar con `?hora=noche`.
+
+**6. Clima por mapa.**
+- Lluvia en Calle Volcada y el Muelle, neblina en Rapa Nui, nieve con viento en Paine y Central Invernal.
+- Se puede forzar con `?clima=`.
+- Con calidad mínima y en celular hay menos partículas.
+
+**7. Rutas en altura.**
+- Andamio con escalera sobre la vereda este de Calle Volcada (2,5 m).
+- Escalera al techo del contenedor del Muelle.
+
+**8. Flanco angosto.**
+- Ducto junto al muro oeste de Torre de Agua: hay que pasar agachado y el piso de chapa suena.
+
+**9. Madera destructible.**
+- Las cajas y pallets de Torre de Agua y del Muelle aguantan de 5 a 8 tiros antes de romperse.
+
+**10. Nombre de zona en el HUD.**
+- Además de la esquina, al entrar a una zona nueva su nombre aparece un momento al centro de la pantalla.
+
+**11. Mapa de calor al terminar.**
+- Nuevo panel "Mapa de calor" en la pantalla final.
+- Muestra por dónde anduviste (naranjo), dónde caíste (✕) con una línea desde donde te dispararon, y dónde lograste cada baja (○).
+- Se dibuja con el plano compartido de `render/plano.js`.
+
+**12. Rotación competitiva semanal.**
+- Cada lunes (hora de Chile) descansa un mapa distinto en la cola competitiva (`rotacionCompetitiva`).
+- El panel Competitivo dice cuál descansa.
+- Las salas privadas, la práctica y los torneos pueden usar todos los mapas.
+
+**13. Recorrido libre.**
+- Nuevo rival "Recorrido libre": sin rival y sin reloj, con humo infinito.
+- Columnas de color en el paso de cada ruta y un anillo en la zona de desempate.
+- Muestra la trayectoria del humo antes de lanzarlo y numera dónde cayó cada humo.
+- El cronómetro de recorrido existente mide los tiempos de cada ruta.
+
+**14. Detalles chilenos.** Todos son originales y sin marcas.
+- Carrito de sopaipillas como cobertura baja en Calle Volcada.
+- Murales comunitarios dibujados por código en el segundo piso.
+- Micro amarilla y kiosko junto a Entre Dos Casas.
+- Banderines rojo, blanco y azul solo en septiembre; se pueden ver con `?fiestas`.
+
+**15. Editor de mapas.**
+- Se abre con "Editor de mapas" en Práctica.
+- Cada pieza (muro, cobertura alta o baja, vitrina, tablas, portón) se refleja por el centro.
+- "Validar" usa el mismo análisis que las pruebas, que ahora vive en `shared/mapas/analisis.js`. Revisa:
+  - bases protegidas;
+  - tres rutas transitables;
+  - rutas parejas;
+  - simetría.
+- El mapa se guarda en el navegador y se comparte con un enlace `?editor=…`. "Probar en práctica" solo deja jugar un mapa válido.
+
+**Pruebas.**
+- `tests/mapas15.test.js` tiene 9 pruebas:
+  - el vidrio se rompe y el mapa original no cambia;
+  - la madera aguanta varios tiros;
+  - el portón abre, deja pasar y no se cierra sobre nadie;
+  - el estado se sincroniza entre servidor y cliente;
+  - en un duelo de servidor, usar abre la puerta y disparar rompe el vidrio;
+  - las zonas ruidosas se reflejan;
+  - la rotación pasa por todos los mapas;
+  - la hora es la misma para los dos jugadores;
+  - el enlace del editor y su validación funcionan.
+- `npm test`: 139 de 139. `npm run build`: OK.
+- En un navegador contra un servidor local de prueba (no el de 8787) revisé, con capturas:
+  - la noche con focos y el atardecer con lluvia;
+  - la nieve y la decoración de Central Invernal;
+  - las marcas del recorrido libre;
+  - el vidrio roto con esquirlas;
+  - el portón con la tecla E y el aviso del HUD;
+  - el ducto, el andamio y el techo del contenedor;
+  - el carrito, el mural, la micro, el kiosko y los banderines;
+  - el editor (validación, reflejo y jugar el mapa);
+  - el mapa de calor en la pantalla final.
+- Durante las pruebas, el juego quedó expuesto en `window` solo en una compilación local. Lo revertí antes del commit.
+
+**Límites.**
+- Los mapas del editor se juegan solo en práctica. Las salas en línea usan los mapas oficiales: el servidor no acepta geometría enviada por un cliente.
+- El dueño del mapa tiene que conectar la puerta y el vidrio en línea con dos clientes reales. La lógica del servidor está probada, pero no hubo un duelo con dos navegadores.
+- La validación de "rutas parejas" del editor tolera 1 m, porque la rejilla de navegación de 25 cm da diferencias aunque el mapa sea simétrico.
+- El clima es solo visual: no cambia la física ni el sonido.
+
 ### Veinte mejoras de retención, competencia y contenido · 13 de diciembre de 2026
 
 Todo lo de esta sección es visual o de juego: no hay ventaja pagada y el dinero real sigue apagado.

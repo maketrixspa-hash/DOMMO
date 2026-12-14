@@ -6,12 +6,14 @@ const madera = (id, x, z, w, d, h, rot = 0) => pieza(id, 'empalizada', x, z, w, 
 const roca = (id, x, z, w, d, h, rot = 0) => pieza(id, 'peñasco', x, z, w, d, h, { tipo: h < 2.5 ? 'cobertura_baja' : 'cobertura_alta', rot });
 const gemela = (b) => ({ ...b, id: `${b.id}_b`, x: -b.x, z: -b.z, rot: (b.rot ?? 0) + Math.PI });
 
-function arena(meta, { ancho, largo, base, bordes, medios, lado, pasos, carteles = [] }) {
+// ruido: zonas del lado A donde hasta caminar se oye (grava, vidrio roto, chapa); se reflejan al lado B.
+function arena(meta, { ancho, largo, base, bordes, medios, lado, pasos, carteles = [], ruido = [] }) {
   const x = ancho / 2, z = largo / 2;
   const rutas = pasos.map(([nombre, px, pz], i) => ({ id: `ruta_${i + 1}`, nombre, color: colores[i], paso: [px, pz] }));
   const zona = (nombre, minX, maxX, minZ, maxZ) => ({ nombre, minX, maxX, minZ, maxZ });
   return definirMapa({
     habilitado: true, ...meta, carteles,
+    ruidosas: [...ruido, ...ruido.map((r) => ({ ...r, x: -r.x, z: -r.z }))],
     limites: { minX: -x, maxX: x, minZ: -z, maxZ: z },
     suelo: [[-x, -z], [x, -z], [x, z], [-x, z]],
     apariciones: {
@@ -28,6 +30,11 @@ function arena(meta, { ancho, largo, base, bordes, medios, lado, pasos, carteles
       { nombre: meta.extremos[0], x: 0, z: z - 1.5 }, { nombre: meta.extremos[1], x: 0, z: -z + 1.5 }],
     rutas, luces: [],
   }, [...bordes, ...medios, ...lado, ...lado.map(gemela)]);
+}
+
+// Escalera de peldaños macizos hacia +z o −z (cada uno sube 0,42 m: menos que el paso máximo de 0,45 m).
+function escalera(id, x, zInicio, paso, peldanos, ancho = 1.4) {
+  return Array.from({ length: peldanos }, (_, i) => pieza(`${id}_${i}`, 'escalera', x, zInicio + paso * i, ancho, Math.abs(paso), .42 * (i + 1), { tipo: 'escalera' }));
 }
 
 function perimetro(x, z, visual, h, w = .65) {
@@ -81,8 +88,13 @@ export const calleVolcada = arena({
     pieza('sedan_vereda', 'auto_techo', -12, -9.5, 1.86, 4.3, 1.46, { tipo: 'cobertura_baja', rot: 1.05 }),
     madera('cierre_obra', 0, 17.2, 6.4, .31, 2.6),
     pieza('contenedor_esquina', 'contenedor', 9.9, 17, 2.2, 3.8, 2.66, { rot: .06 }),
+    // Andamio de obra a 2,5 m sobre la vereda este: domina la calzada, pero arriba no hay dónde esconderse.
+    pieza('carrito', 'carrito_sopaipillas', -9.6, 2, 1.1, 1.9, 1.15, { tipo: 'cobertura_baja' }),
+    pieza('andamio', 'andamio', 14.1, -4, 3, 5, .3, { y0: 2.22, tipo: 'entrepiso' }),
+    ...escalera('peldano_andamio', 15, 1.91, -.62, 6, 1.2),
   ],
   pasos: [['Vereda oeste', -13.4, 0], ['Calzada', -3.65, 0], ['Vereda este', 13.4, 0]],
+  ruido: [{ x: 13.6, z: -4, hw: 2, hd: 3, material: 'grava' }],
 });
 
 export const mall = arena({
@@ -119,11 +131,6 @@ export const entreDosCasas = arena({
   pasos: [['Jardín oeste', -13.7, 0], ['Pasaje entre casas', -3.7, 0], ['Jardín este', 13.7, 0]],
 });
 
-// Escalera de peldaños macizos hacia +z o −z (cada uno sube 0,42 m: menos que el paso máximo de 0,45 m).
-function escalera(id, x, zInicio, paso, peldanos, ancho = 1.4) {
-  return Array.from({ length: peldanos }, (_, i) => pieza(`${id}_${i}`, 'escalera', x, zInicio + paso * i, ancho, Math.abs(paso), .42 * (i + 1), { tipo: 'escalera' }));
-}
-
 // Mapa chico y vertical: pasarelas a 2,5 m a los costados y la torre de agua al centro tapando el eje.
 export const torreDeAgua = arena({
   id: 'torre_de_agua', nombre: 'Torre de Agua', resumen: 'Mapa chico y vertical: pasarelas en altura y torre central', ambiente: 'torre',
@@ -137,11 +144,18 @@ export const torreDeAgua = arena({
     pieza('pasarela', 'entrepiso', -10.5, 3.5, 4, 6, .3, { y0: 2.22, tipo: 'entrepiso' }),
     pieza('baranda_pasarela', 'baranda', -8.6, 3.5, .12, 6, 1.0, { y0: 2.52, tipo: 'baranda' }),
     ...escalera('peldano', -11.8, 11.4, -.62, 6),
-    pieza('estanque', 'cajas', 9, 8.5, 2.6, 2.6, 1.3, { tipo: 'cobertura_baja' }),
+    pieza('estanque', 'cajas', 9, 8.5, 2.6, 2.6, 1.3, { tipo: 'cobertura_baja', vida: 260 }),
     madera('cierre', 0, 9.2, 5, .28, 2.4),
-    pieza('bidones', 'cajas', 7.5, -4, 1.6, 1.6, 1.1, { tipo: 'cobertura_baja' }),
+    pieza('bidones', 'cajas', 7.5, -4, 1.6, 1.6, 1.1, { tipo: 'cobertura_baja', vida: 180 }),
+    // Callejón este: tabique y portón corredizo (E o Usar para abrir; cerrado, la madera deja pasar balas).
+    pieza('tabique_callejon', 'muro_vecinal', 6.6, 2.5, 3.8, .3, 2.6, { tipo: 'muro' }),
+    pieza('porton_callejon', 'puerta_corrediza', 11.6, 2.5, 5.6, .2, 2.5, { tipo: 'cobertura_alta', material: 'madera', puerta: true }),
+    // Ducto de flanqueo junto al muro oeste: hay que ir agachado y el piso de chapa suena.
+    pieza('ducto_tabique', 'muro_vecinal', -12.9, 3, .2, 8, 2.4, { tipo: 'muro' }),
+    pieza('ducto_techo', 'techo_ducto', -13.65, 3, 1.5, 8, .25, { y0: 1.45, tipo: 'techo' }),
   ],
   pasos: [['Bajo la pasarela', -10.5, 0], ['Patio de la torre', -3.9, 0], ['Callejón este', 11.2, 0]],
+  ruido: [{ x: -13.65, z: 3, hw: .75, hd: 4, material: 'chapa' }],
   carteles: [['PORTÓN SUR', 0, 2.6, 19.6, 0], ['PORTÓN NORTE', 0, 2.6, -19.6, Math.PI]],
 });
 
@@ -155,16 +169,49 @@ export const muelleDeVidrio = {
     bordes: perimetro(18, 25, 'muro_vecinal', 2.6, .6),
     medios: [pieza('caseta', 'quiosco_urbano', 0, 0, 4.6, 4.6, 3.1)],
     lado: [
-      pieza('vitrina', 'vidrio_muelle', -6.5, 7.5, 5.5, .16, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio' }),
-      pieza('vitrina_lateral', 'vidrio_muelle', 7, -2.5, .16, 5, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio' }),
+      pieza('vitrina', 'vidrio_muelle', -6.5, 7.5, 5.5, .16, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio', vida: 45 }),
+      pieza('vitrina_lateral', 'vidrio_muelle', 7, -2.5, .16, 5, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio', vida: 45 }),
       pieza('contenedor_muelle', 'contenedor', 10.5, 9.5, 2.4, 6, 2.6),
-      madera('pallets', -11, -7, 3, 1.2, 1.25),
-      pieza('cajas_pesca', 'cajas', 4, 15, 2.2, 1.4, 1.2, { tipo: 'cobertura_baja' }),
+      // Escalera al techo del contenedor: mirador sobre la orilla este.
+      ...escalera('peldano_contenedor', 10.5, 3.09, .62, 6),
+      { ...madera('pallets', -11, -7, 3, 1.2, 1.25), vida: 220 },
+      pieza('cajas_pesca', 'cajas', 4, 15, 2.2, 1.4, 1.2, { tipo: 'cobertura_baja', vida: 200 }),
     ],
     pasos: [['Orilla oeste', -15.5, 0], ['Paseo de vitrinas', -4.4, 0], ['Orilla este', 15.5, 0]],
+    ruido: [{ x: -6.5, z: 8.6, hw: 2.8, hd: .9, material: 'vidrio' }],
     carteles: [['EMBARCADERO SUR', 0, 2.6, 24.6, 0], ['EMBARCADERO NORTE', 0, 2.6, -24.6, Math.PI]],
   }),
   agua: [{ x: -15.5, z: 0, hw: 2.4, hd: 24.3 }, { x: 15.5, z: 0, hw: 2.4, hd: 24.3 }],
 };
 
 export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas, torreDeAgua, muelleDeVidrio];
+
+// Mapa hecho en el editor: piezas del lado A ({tipo, x, z, w, d, rot}) que se reflejan por el centro.
+// Tipos: muro (3,2 m), alta (1,9 m), baja (1,1 m), vidrio (se rompe), madera (se rompe), puerta (corrediza).
+export const PIEZAS_EDITOR = {
+  muro: { nombre: 'Muro', h: 3.2, visual: 'muro_vecinal', extra: { tipo: 'muro' } },
+  alta: { nombre: 'Cobertura alta', h: 1.9, visual: 'cajas', extra: { tipo: 'cobertura_alta' } },
+  baja: { nombre: 'Cobertura baja', h: 1.1, visual: 'cajas', extra: { tipo: 'cobertura_baja' } },
+  vidrio: { nombre: 'Vitrina (se rompe)', h: 2.6, visual: 'vidrio_muelle', extra: { tipo: 'vidrio', opaca: false, material: 'vidrio', vida: 45 } },
+  madera: { nombre: 'Tablas (se rompen)', h: 2.4, visual: 'empalizada', extra: { tipo: 'cobertura_alta', material: 'madera', vida: 240 } },
+  puerta: { nombre: 'Portón corredizo', h: 2.5, visual: 'puerta_corrediza', extra: { tipo: 'cobertura_alta', material: 'madera', puerta: true } },
+};
+export const TAMANOS_EDITOR = { chico: [30, 40], mediano: [34, 50], grande: [40, 58] };
+
+export function mapaDelEditor({ nombre = 'Mi mapa', tamano = 'chico', piezas = [], pasos }) {
+  const [ancho, largo] = TAMANOS_EDITOR[tamano] ?? TAMANOS_EDITOR.chico;
+  const x = ancho / 2;
+  return arena({
+    id: 'mapa_propio', nombre: String(nombre).slice(0, 32) || 'Mi mapa', resumen: 'Hecho en el editor', ambiente: 'propio',
+    extremos: ['Base Sur', 'Base Norte'], superficie: 'hormigon', habilitado: false, propio: true,
+  }, {
+    ancho, largo, base: largo / 2 - 3.5,
+    bordes: perimetro(x, largo / 2, 'muro_vecinal', 3.2, .6),
+    medios: [],
+    lado: piezas.filter((p) => PIEZAS_EDITOR[p.tipo]).map((p, i) => {
+      const t = PIEZAS_EDITOR[p.tipo];
+      return pieza(`pieza_${i}`, t.visual, +p.x, +p.z, Math.max(.2, +p.w), Math.max(.2, +p.d), t.h, { ...t.extra, rot: +p.rot || 0 });
+    }),
+    pasos: pasos ?? [['Flanco oeste', -x * .7, 0], ['Centro', -x * .2, 0], ['Flanco este', x * .7, 0]],
+  });
+}
