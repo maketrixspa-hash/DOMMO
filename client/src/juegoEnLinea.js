@@ -104,7 +104,7 @@ export class JuegoEnLinea extends Juego {
     this.instantanea = estado;
     // Vidrio roto, madera destruida y puertas: el servidor manda el estado completo; se aplican las diferencias.
     if (estado.dinamicos) for (const c of aplicarEstadoDinamicos(this.mapa, estado.dinamicos)) this.cambioDinamico(c);
-    this.actualizarDesempate(estado.desempate);
+    this.bomba = !!estado.bomba && estado.fase === 'jugando';
     this.instanteEstado = performance.now();
     this.fase = estado.fase;
     this.ronda = estado.ronda;
@@ -183,21 +183,6 @@ export class JuegoEnLinea extends Juego {
 
   contexto() {
     return { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
-  }
-
-  actualizarDesempate(desempate) {
-    const zona = this.mapa.zonaDesempate;
-    if (zona && desempate && !this.anilloDesempate) {
-      const geometria = new THREE.RingGeometry(zona.radio * .94, zona.radio, 32);
-      const material = new THREE.MeshBasicMaterial({ color: 0xffda80, side: THREE.DoubleSide });
-      this.anilloDesempate = new THREE.Mesh(geometria, material);
-      this.anilloDesempate.rotation.x = -Math.PI / 2;
-      this.anilloDesempate.position.set(zona.x, .025, zona.z);
-      this.escena.add(this.anilloDesempate);
-    }
-    if (this.anilloDesempate) this.anilloDesempate.visible = Boolean(desempate);
-    if (desempate && this.anilloDesempate) this.anilloDesempate.material.color.setHex(desempate.lado === this.lado ? 0x8cf0cf : desempate.lado ? 0xff9679 : 0xffda80);
-    this.hud.zonaDesempate(desempate, this.lado);
   }
 
   cuadro(dt) {
@@ -312,7 +297,8 @@ export class JuegoEnLinea extends Juego {
 
   orientacionCamara() {
     const [sy, sp] = sacudidaCamara(this.retro, performance.now() / 1000);
-    return [this.yawMirada + this.retro.yaw + sy, limitarPitch(this.pitchMirada + this.retro.pitch) + sp];
+    const [ty, tp] = this.temblor();
+    return [this.yawMirada + this.retro.yaw + sy + ty, limitarPitch(this.pitchMirada + this.retro.pitch) + sp + tp];
   }
 
   interpolarRival(enJuego) {
@@ -365,6 +351,9 @@ export class JuegoEnLinea extends Juego {
         case 'adelante':
           this.hud.centro('¡Adelante!', 1);
           this.audio.aviso('inicio');
+          break;
+        case 'bomba':
+          this.explotaBomba(e);
           break;
         case 'recarga':
           if (e.id === this.idRemoto) {
@@ -493,8 +482,6 @@ export class JuegoEnLinea extends Juego {
   detener() {
     super.detener();
     this.hud.pausaRed('');
-    this.hud.zonaDesempate(null);
-    this.anilloDesempate?.geometry.dispose();
-    this.anilloDesempate?.material.dispose();
+    this.hud.muerteSubita(false);
   }
 }

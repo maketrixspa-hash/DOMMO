@@ -18,6 +18,7 @@ export class Torneos {
   crear(cuenta, { nombre, arma, mapa, horario }) {
     const titulo = typeof nombre === 'string' ? nombre.trim().slice(0, 48) : '';
     if (titulo.length < 3 || !esArma(arma) || !Object.hasOwn(MAPAS, mapa) || !MAPAS[mapa].habilitado) throw new ErrorCuenta('torneo_datos');
+    arma = MAPAS[mapa].soloArma ?? arma; // mapas de francotirador: el arma la fija el mapa
     const programado = horario == null ? null : Number(horario);
     if (programado !== null && (!Number.isFinite(programado) || programado < this.ahora() || programado > this.ahora() + 30 * 86400e3)) throw new ErrorCuenta('torneo_horario');
     if (Object.values(this.torneos).some((t) => t.creador === cuenta && !t.ganador && this.ahora() - t.creado < 24 * 3600e3)) {
@@ -41,7 +42,7 @@ export class Torneos {
     if (sabado(semana) + 3 * 3600e3 < this.ahora()) semana++;
     const codigo = ('C' + semana.toString(16).padStart(7, '0')).toUpperCase();
     if (!this.torneos[codigo]) {
-      const mapas = Object.values(MAPAS).filter((m) => m.habilitado).map((m) => m.id);
+      const mapas = Object.values(MAPAS).filter((m) => m.habilitado && !m.soloArma).map((m) => m.id);
       const armas = ['m4a1', 'ak47', 'subfusil', 'escopeta', 'pistola', 'sniper'].filter(esArma);
       this.torneos[codigo] = { codigo, nombre: `Copa semanal ${semana + 1}`, arma: armas[semana % armas.length], mapa: mapas[semana % mapas.length],
         horario: sabado(semana), creador: null, semanal: semana, creado: this.ahora(), participantes: [], cruces: [], ganador: null };

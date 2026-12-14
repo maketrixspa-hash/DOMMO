@@ -1,5 +1,5 @@
 // Menú, opciones guardadas y arranque del prototipo.
-import { MAPAS, rotacionCompetitiva } from '../../shared/mapas/index.js';
+import { MAPAS, rotacionCompetitiva, armaDelMapa } from '../../shared/mapas/index.js';
 import { semanaDe } from '../../shared/progreso.js';
 import { HORAS, CLIMAS, horaDeCodigo } from './render/ambiente.js';
 import { PERFILES, rivalPractica } from './perfiles.js';
@@ -106,8 +106,14 @@ function marcar() {
     b.classList.toggle('activo', activo);
     b.setAttribute('aria-pressed', activo);
   });
-  const equipo = `${PERFILES[opciones.personaje].nombre} · ${ARMAS[opciones.arma].nombre}`;
+  // En práctica y salas privadas, un mapa de solo francotirador fija el arma.
+  const arma = $('#mapas').hidden ? opciones.arma : armaDelMapa(MAPAS[opciones.mapa], opciones.arma);
+  const equipo = `${PERFILES[opciones.personaje].nombre} · ${ARMAS[arma].nombre}`;
   const mapa = $('#mapas').hidden ? '' : ` · ${MAPAS[opciones.mapa].nombre}`;
+  const { descansa, activos } = rotacionCompetitiva(semanaDe(Date.now()), opciones.arma);
+  $('#rotacion-mapas').textContent = descansa
+    ? `Rotación de esta semana: ${activos.length} mapas. Descansa ${MAPAS[descansa].nombre} hasta el lunes. Con francotirador se juegan los mapas largos.`
+    : `Francotirador: se juega solo en los mapas largos (${activos.map((id) => MAPAS[id].nombre).join(' y ')}).`;
   $('#equipo-elegido').textContent = equipo + mapa;
   $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
 }
@@ -321,10 +327,6 @@ function elegirModo(nuevo) {
   $('#campo-codigo').hidden = !privada;
   $('#entrada-privada').hidden = !privada;
   $('#entrada-competitiva').hidden = !competitiva;
-  if (competitiva) {
-    const { descansa, activos } = rotacionCompetitiva(semanaDe(Date.now()));
-    $('#rotacion-mapas').textContent = `Rotación de esta semana: ${activos.length} mapas. Descansa ${MAPAS[descansa].nombre} hasta el lunes.`;
-  }
   $('#ajustes-minijuegos').hidden = !mini;
   $('#ajustes-practica').hidden = !practica;
   $('#academia').hidden = !practica;
@@ -542,7 +544,7 @@ async function empezar(escenario, mapaPropio = null) {
   const tutorial = escenario === 'tutorial';
   const tactil = usaTactil();
   const situacion = typeof escenario === 'string' && Object.hasOwn(ESCENARIOS_BOT, escenario) ? escenario : null;
-  const mapa = mapaPropio ?? MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = opciones.arma, personaje = opciones.personaje;
+  const mapa = mapaPropio ?? MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = armaDelMapa(mapa, opciones.arma), personaje = opciones.personaje;
   const carga = abrirCarga(mapa, arma, mapaPropio ? 'Mapa propio' : 'Entrenamiento', () => empezar(situacion, mapaPropio));
   try {
     const modulo = await prepararModo(carga, () => import('./juego.js'), mapa, [rivalPractica(personaje)], arma, tactil);
@@ -777,7 +779,7 @@ function solicitarSala(unirse) {
   mostrarSala();
   const jugador = { nombre, personaje: opciones.personaje, arma: opciones.arma, control: usaTactil() ? 'tactil' : 'pc', sesion: tokenCuenta() };
   if (unirse) red.unir(codigo, jugador);
-  else red.crear({ ...jugador, mapa: opciones.mapa, apuesta: apuestaPedida, desempate: $('#desempate-sala').checked,
+  else red.crear({ ...jugador, mapa: opciones.mapa, apuesta: apuestaPedida,
     aparicionesCercanas: $('#apariciones-cercanas').checked });
 }
 

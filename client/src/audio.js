@@ -352,6 +352,17 @@ export class Audio {
     this.rafaga(s, t + 0.18, 0.45, { frec: 900, ganancia: 0.22, caida: 0.45 });
   }
 
+  // Bomba del fin del tiempo: estampido grave que se oye en todo el mapa y un retumbo largo.
+  bomba(distancia = 0, pan = 0) {
+    if (!this.ctx) return;
+    const s = this.salida(Math.min(distancia, 25), pan, 'disparo');
+    if (!s) return;
+    const t = this.ctx.currentTime;
+    this.rafaga(s, t, 0.9, { frec: 2600, ganancia: 1, caida: 0.8 });
+    this.tono(s, t, { frec: 70, hasta: 24, dur: 1.6, ganancia: 1 });
+    this.rafaga(s, t + 0.25, 1.8, { frec: 380, ganancia: 0.45, caida: 1.7 });
+  }
+
   pitido(segundos = 2, intensidad = 1) {
     if (!this.ctx || intensidad <= 0) return;
     const t = this.ctx.currentTime;

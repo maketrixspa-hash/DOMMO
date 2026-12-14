@@ -66,32 +66,26 @@ test('un tiro a la cabeza elimina, suma la ronda y la siguiente empieza en las a
   assert.equal(d.jugador('b').sim.estado.z, -10);
 });
 
-test('desempate privado: la captura se disputa, vence por control y conserva el empate si nadie ocupa', () => {
-  const mapa = { ...CAMPO, zonaDesempate: { x: 0, z: 0, radio: 1.3 } };
-  const d = new Duelo({ mapa, zonaDesempate: true });
-  d.agregar({ id: 'a' });
-  d.agregar({ id: 'b' });
+test('a los 2 minutos explota la bomba: sin daño, sin reloj, y la primera baja gana la ronda', () => {
+  assert.equal(DUELO.duracionRonda, 120);
+  const d = nuevoDuelo();
   hastaJugando(d);
-  d.tiempo = 0;
-  d.paso();
-  assert.equal(d.fase, 'jugando');
-  assert.equal(d.tiempo, 15);
-  const a = d.jugador('a'), b = d.jugador('b');
-  a.sim.estado.z = b.sim.estado.z = 0;
-  correr(d, 2.2);
-  assert.equal(d.desempate.lado, null);
-  assert.equal(d.puntos.A, 0);
-  b.sim.estado.z = -3;
-  correr(d, 2.2);
+  d.tomarEventos();
+  correr(d, DUELO.duracionRonda + 0.1);
+  const bomba = d.tomarEventos().find((e) => e.tipo === 'bomba');
+  assert.ok(bomba, 'se avisa la explosión');
+  assert.equal(typeof bomba.x, 'number');
+  assert.equal(d.fase, 'jugando', 'la ronda sigue: muerte súbita');
+  assert.equal(d.instantanea().bomba, true);
+  for (const id of ['a', 'b']) assert.equal(d.jugador(id).sim.salud, 100, 'la bomba no hace daño');
+  correr(d, 60);
+  assert.equal(d.fase, 'jugando', 'sigue sin reloj');
+  tiroCabeza(d, 'a');
   assert.equal(d.fase, 'fin_ronda');
   assert.equal(d.puntos.A, 1);
-
-  correr(d, DUELO.pausaEntreRondas + RED.cuentaRegresiva + .1);
-  d.tiempo = 0;
-  d.paso();
-  correr(d, 15.1);
-  assert.equal(d.fase, 'fin_ronda');
-  assert.equal(d.empates, 1);
+  correr(d, DUELO.pausaEntreRondas + 0.1);
+  assert.equal(d.instantanea().bomba, false, 'la ronda nueva vuelve a tener reloj');
+  assert.equal(d.tiempo, DUELO.duracionRonda);
 });
 
 test('una ronda nueva ignora la mira acumulada y los paquetes tardíos de la ronda anterior', () => {
@@ -143,17 +137,17 @@ test('gana quien se lleva tres rondas; la revancha necesita a los dos', () => {
   assert.equal(d.resumenRondas.length, 0);
 });
 
-test('a los 60 s la ronda termina en empate y se repite; dos empates seguidos cierran sin ganador', () => {
+test('sin bajas ni tras la muerte súbita (tope de seguridad) la ronda es empate y se repite; dos empates seguidos cierran sin ganador', () => {
   const d = nuevoDuelo();
   hastaJugando(d);
-  correr(d, DUELO.duracionRonda + 0.1);
+  correr(d, DUELO.duracionRonda + DUELO.muerteSubitaMax + 0.1);
   assert.equal(d.fase, 'fin_ronda');
   assert.equal(d.empates, 1);
   assert.deepEqual(d.puntos, { A: 0, B: 0 });
   correr(d, DUELO.pausaEntreRondas + 0.1);
   assert.equal(d.ronda, 2, 'la ronda se repite');
   hastaJugando(d);
-  correr(d, DUELO.duracionRonda + 0.1);
+  correr(d, DUELO.duracionRonda + DUELO.muerteSubitaMax + 0.1);
   correr(d, DUELO.pausaEntreRondas + 0.1);
   assert.equal(d.fase, 'fin_duelo');
   assert.equal(d.resultado.tipo, 'sin_ganador');
@@ -163,7 +157,8 @@ test('a los 60 s la ronda termina en empate y se repite; dos empates seguidos ci
 test('una ronda decidida reinicia la cuenta de empates', () => {
   const d = nuevoDuelo();
   hastaJugando(d);
-  correr(d, DUELO.duracionRonda + 0.1);
+  correr(d, DUELO.duracionRonda + DUELO.muerteSubitaMax + 0.1);
+  assert.equal(d.empates, 1);
   correr(d, DUELO.pausaEntreRondas + 0.1);
   hastaJugando(d);
   tiroCabeza(d, 'a');

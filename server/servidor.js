@@ -147,10 +147,11 @@ export function crearServidor({
     }
   }
 
-  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, zonaDesempate = false, aparicionesCercanas = false } = {}) {
+  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false } = {}) {
     const codigo = nuevoCodigo();
+    arma = MAPAS[mapa]?.soloArma ?? arma; // mapas de francotirador: el arma la fija el mapa
     const sala = {
-      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31), zonaDesempate: zonaDesempate && !aporte,
+      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31),
         aparicionesCercanas: aparicionesCercanas && !aporte && !publica }),
       conexiones: new Map(), tokens: new Map(), cuentas: new Map(), vaciaDesde: null, creada: Date.now(),
       apuesta: aporte ? { aporte, ...desglose(aporte), confirmados: new Set(), estado: 'pendiente' } : null,
@@ -374,7 +375,7 @@ export function crearServidor({
     metricas.colasEmparejadas += 2;
     metricas.esperaColaMs += Date.now() * 2 - a.desde - b.desde;
     quitarDeCola(a.con); quitarDeCola(b.con);
-    const mapas = rotacionCompetitiva(semanaDe(Date.now())).activos;
+    const mapas = rotacionCompetitiva(semanaDe(Date.now()), arma).activos;
     const claves = [a, b].map(p => p.cuenta ? 'cuenta:' + p.cuenta : 'invitado:' + String(p.nombre ?? '').trim().toLowerCase().slice(0, 64));
     const anteriores = claves.map(k => ultimoMapa.get(k));
     const nuevos = mapas.filter(id => !anteriores.includes(id));
@@ -465,7 +466,7 @@ export function crearServidor({
           if (!aporteValido(aporte)) return con.enviar({ t: 'error', motivo: 'apuesta_monto' });
           if (billeteras.saldo(con.cuenta).disponible < aporte) return con.enviar({ t: 'error', motivo: 'saldo_insuficiente' });
         }
-        const s = crearSala(arma, { mapa, aporte, zonaDesempate: m.desempate === true, aparicionesCercanas: m.aparicionesCercanas === true });
+        const s = crearSala(arma, { mapa, aporte, aparicionesCercanas: m.aparicionesCercanas === true });
         if (s.apuesta) s.apuesta.confirmados.add(con.cuenta); // quien crea confirmó el desglose al crear
         entrarSala(s, con, m);
         break;
@@ -491,7 +492,8 @@ export function crearServidor({
         const s = salas.get(String(m.codigo || '').toUpperCase().trim());
         if (!s || s.publica || s.torneo) return con.enviar({ t: 'error', motivo: 'sala_inexistente' });
         if (s.duelo.jugadores.length >= 2) return con.enviar({ t: 'error', motivo: 'sala_llena' });
-        if (s.arma !== arma) return con.enviar({ t: 'error', motivo: 'arma_distinta', arma: s.arma });
+        // En un mapa de solo francotirador se entra con el arma del mapa, sin pedir cambiarla.
+        if (s.arma !== arma && !MAPAS[s.mapa]?.soloArma) return con.enviar({ t: 'error', motivo: 'arma_distinta', arma: s.arma });
         if (s.apuesta && !con.cuenta) return con.enviar({ t: 'error', motivo: 'apuesta_sin_cuenta' });
         if (con.cuenta && [...s.cuentas.values()].includes(con.cuenta)) return con.enviar({ t: 'error', motivo: 'misma_cuenta' });
         entrarSala(s, con, m);

@@ -140,7 +140,7 @@ test('dos clientes juegan en una sala privada: código, inicio, movimiento y mar
     const fin = await pc.esperar((m) => m.t === 'estado' && m.jugadores[0].ultimaEnt === 30, 2000);
     assert.notEqual(fin.jugadores[0].estado.z, z0);
     assert.deepEqual(fin.puntos, { A: 0, B: 0 });
-    assert.ok(fin.tiempo < 60);
+    assert.ok(fin.tiempo < 120, 'el reloj de 2 minutos corre');
 
     // Ping con el tick del servidor (sincronía de relojes del cliente).
     pc.enviar({ t: 'ping', c: 123 });
@@ -151,7 +151,7 @@ test('dos clientes juegan en una sala privada: código, inicio, movimiento y mar
   } finally { await srv.cerrar(); }
 });
 
-test('las cinco arenas abren un duelo privado y sincronizan arrastre y cuchillo', async () => {
+test('las arenas (incluidas las de francotirador) abren un duelo privado y sincronizan arrastre y cuchillo', async () => {
   const { srv, puerto } = await montar();
   try {
     await Promise.all(arenasNuevas.map(async (mapa) => {
@@ -161,6 +161,7 @@ test('las cinco arenas abren un duelo privado y sincronizan arrastre y cuchillo'
         pc.enviar({ t: 'crear', mapa: mapa.id, arma: 'm4a1', personaje: 'vega' });
         const sala = await pc.esperar((m) => m.t === 'sala');
         assert.equal(sala.mapa, mapa.id);
+        if (mapa.soloArma) assert.equal(sala.arma, mapa.soloArma, 'el mapa de francotirador fija el arma');
         cel.enviar({ t: 'unir', codigo: sala.codigo, arma: 'm4a1', personaje: 'risco', control: 'tactil' });
         const rival = await cel.esperar((m) => m.t === 'sala');
         assert.equal(rival.mapa, mapa.id);

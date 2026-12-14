@@ -41,3 +41,9 @@ export function zonaEn(mapa, x, z) {
   }
   return '';
 }
+
+// Dónde explota la bomba al agotarse el tiempo: el punto medio del mapa (la antigua zona neutral, o el centro).
+export function puntoBomba(mapa) {
+  const z = mapa.zonaDesempate, l = mapa.limites;
+  return z ? { x: z.x, z: z.z } : { x: l ? (l.minX + l.maxX) / 2 : 0, z: l ? (l.minZ + l.maxZ) / 2 : 0 };
+}

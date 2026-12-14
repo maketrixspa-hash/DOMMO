@@ -150,7 +150,10 @@ export const ZONAS_IMPACTO = {
 // Reglas del duelo (la entrega 2 las ejecuta en el servidor).
 export const DUELO = {
   rondasParaGanar: 3,
-  duracionRonda: 60,
+  duracionRonda: 120, // al llegar a 0 explota la bomba y sigue la muerte súbita
+  // Muerte súbita sin reloj tras la bomba. Tope de seguridad: si en 3 minutos más nadie cae, la ronda queda empatada
+  // (evita salas eternas si los dos se esconden o dejan el control).
+  muerteSubitaMax: 180,
   empatesConsecutivosParaCerrar: 2,
   pausaEntreRondas: 4,
 };

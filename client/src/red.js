@@ -70,8 +70,8 @@ export class Red extends EventTarget {
   get variacion() { return this.#rttAnterior === null ? null : this.#variacion; }
 
   // sesion: token de la cuenta (opcional; sin él se juega como invitado).
-  crear({ nombre, personaje, control, arma, mapa, apuesta, desempate, aparicionesCercanas, sesion }) {
-    return this.#iniciar({ t: 'crear', nombre, personaje, control, arma, mapa, apuesta, desempate, aparicionesCercanas, sesion, carga: true });
+  crear({ nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, sesion }) {
+    return this.#iniciar({ t: 'crear', nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, sesion, carga: true });
   }
 
   unir(codigo, { nombre, personaje, control, arma, sesion }) {

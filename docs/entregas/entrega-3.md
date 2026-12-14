@@ -4,6 +4,50 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Rondas de 2 minutos con bomba y muerte súbita; dos mapas largos solo de francotirador · 14 de diciembre de 2026
+
+Pedido del usuario: rondas de 2 minutos; al terminar el tiempo explota una bomba y, si nadie ha muerto, los jugadores siguen disparando. Además, mapas solo de francotirador con más distancia. Opciones elegidas: la bomba es solo un aviso (no hace daño), con muerte súbita; dos mapas nuevos que juega solo la fila de francotirador.
+
+**Rondas y bomba**
+- `DUELO.duracionRonda` pasa de 60 a 120 s (`shared/constantes.js`).
+- **Al llegar a 0 sin bajas:**
+  - el servidor emite el evento `bomba` con el punto medio del mapa (`puntoBomba` en `shared/mapas/construir.js`);
+  - el reloj desaparece y la ronda sigue hasta la primera baja.
+- **Tope de seguridad:** si en 3 minutos más (`DUELO.muerteSubitaMax`) nadie cae, la ronda queda empatada como antes. Evita salas eternas si los dos se esconden o dejan el control.
+- **La bomba reemplaza la zona neutral de desempate.** Se quitaron la lógica de captura en `shared/duelo.js`, el anillo y el aviso del cliente, y la casilla "Zona neutral…" de la sala privada.
+- **En pantalla:**
+  - bola de fuego grande y luz que alcanza todo el mapa;
+  - columna de humo oscuro solo decorativa, que no tapa la vista ni cuenta como humo de granada;
+  - estampido grave que se oye en todo el mapa (`audio.bomba`) y temblor de cámara;
+  - aviso "¡BOMBA! Muerte súbita", y el reloj muestra "BOMBA".
+- Funciona igual en línea (`juegoEnLinea.js`) y en la práctica sin conexión (`juego.js`).
+
+**Mapas solo de francotirador**
+- **Valle del Glaciar** (ambiente Paine): 40 × 110 m, 100 m entre bases, morrena central y bloques de granito escalonados.
+- **Costa Larga · Rapa Nui**: 44 × 120 m, 110 m entre bases, ahu central y basaltos.
+- **Reglas de los dos mapas** (marcados con `soloArma: 'sniper'`):
+  - La fila competitiva de francotirador juega solo estos dos (`rotacionCompetitiva(semana, arma)`), y las demás filas nunca los reciben.
+  - La rotación de las demás armas y la copa semanal no cambian, porque excluyen estos mapas.
+  - En la práctica, las salas privadas y los torneos, el mapa fija el arma: el servidor la fuerza en `crearSala`. Quien se une entra con francotirador sin el error "la sala usa otra arma".
+- **Ajustes en pantalla:**
+  - La niebla empieza a 110 m en los mapas largos.
+  - La sombra del sol cubre todo el largo (`ambiente.sombra`).
+  - El paisaje (mar, moáis y cerros) se ubica según el tamaño del mapa.
+
+**Pruebas**
+- `npm test`: 166 de 166 pasan.
+  - Nuevas: la bomba a los 120 s no hace daño, la ronda sigue sin reloj y la primera baja la gana.
+  - Nuevas: mapas de francotirador de 100 m o más, solo en su fila, y el arma la fija el mapa.
+  - Ajustadas: empate tras el tope de seguridad; las arenas abren sala privada, también las de francotirador.
+- **En el navegador**, práctica en Valle del Glaciar con la M4A1 guardada:
+  - entra con francotirador (5 balas), en Campamento Sur;
+  - el reloj parte en 2:00;
+  - a los 0 aparece "¡BOMBA! Muerte súbita", el reloj dice "BOMBA", la vida sigue en 100 y la ronda continúa.
+- **Sin probar:**
+  - La explosión quedó tapada por el refugio de madera que está frente a la salida, así que no la vi.
+  - Falta la bomba en una partida en línea, porque el servidor del puerto 8790 del usuario corre el código anterior hasta que se reinicie.
+  - Falta un celular real.
+
 ### Revisión del commit d28dcab (personajes 3D) y arreglo de Entrenar y Cambiar arma · 14 de diciembre de 2026
 
 El usuario pidió revisar todo lo que hizo (commit `d28dcab`: cuatro personajes 3D, rotación competitiva sin repetir mapa, `npm run estado`, ajuste de `client/src/servidor.js`) y avisó que "Cambiar arma" fallaba.

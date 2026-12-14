@@ -7,7 +7,7 @@ import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './ju
 import { resolverAtaque, direccionDisparo } from './impactos.js';
 import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
 import { GRANADAS, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
-import { zonaEn } from './mapas/construir.js';
+import { zonaEn, puntoBomba } from './mapas/construir.js';
 
 export const RED = {
   hz: 60, // pasos de simulación por segundo (iguales en cliente y servidor)
@@ -23,7 +23,6 @@ const LADOS = ['A', 'B'];
 const otroLado = (l) => (l === 'A' ? 'B' : 'A');
 const nuevasEstadisticas = () => ({ tiros: 0, impactos: 0, dano: { cabeza: 0, torso: 0, brazos: 0, piernas: 0 },
   bajas: 0, cabeza: 0, granadas: 0, rondas: 0, rondasConHumo: 0 });
-const DURACION_DESEMPATE = 15, CAPTURA = 2;
 // Antitrampas: el servidor ya decide movimiento, cadencia y si una bala atraviesa o no; aquí además se marcan
 // patrones raros para revisión humana (nunca se sanciona solo con esto).
 //  - giro brusco seguido de impacto en ≤ 2 ticks ("enganche" de mira asistida);
@@ -32,9 +31,9 @@ export const ANTITRAMPAS = { giroBrusco: 1.1, ticksEnganche: 2, enganchesParaMar
 const nuevasMarcas = () => ({ enganches: 0, impactosCabeza: 0, impactos: 0 });
 
 export class Duelo {
-  constructor({ mapa, semilla = Date.now(), zonaDesempate = false, aparicionesCercanas = false }) {
+  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false }) {
     this.mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian por duelo
-    this.zonaDesempate = zonaDesempate ? mapa.zonaDesempate : null;
+    this.puntoBomba = puntoBomba(mapa);
     this.aparicionesCercanas = aparicionesCercanas;
     this.azar = azarConSemilla(semilla);
     this.jugadores = [];
@@ -181,7 +180,8 @@ export class Duelo {
     this.ultimoImpacto = null;
     this.danoPorRonda = { A: 0, B: 0 };
     this.tiempoJugado = 0;
-    this.desempate = null;
+    this.bomba = false; // explotó: muerte súbita sin reloj hasta que alguien caiga
+    this.tMuerteSubita = 0;
     this.historial = [];
     this.granadas = [];
     this.nubes = [];
@@ -209,15 +209,6 @@ export class Duelo {
       encuentro: this.encuentro, ultimoImpacto: this.ultimoImpacto, dano: { ...this.danoPorRonda } });
     for (const j of this.jugadores) pagarRonda(j, { gano: j.lado === res, murio: !j.sim.vivo });
     this.emitir({ tipo: 'fin_ronda', resultado: res, puntos: { ...this.puntos }, empates: this.empates });
-  }
-
-  pasoDesempate() {
-    const zona = this.zonaDesempate;
-    const dentro = this.jugadores.filter(({ sim: { vivo, estado: { x, y, z } } }) => vivo && y < .9 && Math.hypot(x - zona.x, z - zona.z) <= zona.radio);
-    const lado = dentro.length === 1 ? dentro[0].lado : null;
-    const avance = lado && lado === this.desempate.lado ? this.desempate.avance + PASO : 0;
-    this.desempate = { lado, avance, captura: CAPTURA };
-    if (avance >= CAPTURA) this.finRonda(lado);
   }
 
   revisarFin() {
@@ -269,12 +260,17 @@ export class Duelo {
     if (this.fase === 'previa' && this.tFase <= 0) { this.fase = 'jugando'; this.emitir({ tipo: 'adelante' }); }
     else if (this.fase === 'jugando') {
       this.tiempoJugado += PASO;
-      this.tiempo -= PASO;
-      if (this.tiempo <= 0) {
-        if (this.zonaDesempate && !this.desempate) {
-          this.desempate = { lado: null, avance: 0, captura: CAPTURA };
-          this.tiempo = DURACION_DESEMPATE;
-        } else { this.tiempo = 0; this.finRonda('empate'); }
+      if (this.bomba) {
+        // Muerte súbita: sin reloj; la ronda termina con la primera baja (o con el tope de seguridad).
+        this.tMuerteSubita += PASO;
+        if (this.tMuerteSubita >= DUELO.muerteSubitaMax) this.finRonda('empate');
+      } else {
+        this.tiempo -= PASO;
+        if (this.tiempo <= 0) {
+          this.tiempo = 0;
+          this.bomba = true;
+          this.emitir({ tipo: 'bomba', ...this.puntoBomba });
+        }
       }
     } else if (this.fase === 'fin_ronda' && this.tFase <= 0) {
       if (!this.revisarFin()) this.nuevaRonda();
@@ -289,7 +285,6 @@ export class Duelo {
         this.procesar(j, j.cola.shift());
       }
     }
-    if (this.fase === 'jugando' && this.desempate) this.pasoDesempate();
     this.pasoGranadas();
 
     this.historial.push({ tick: this.tick, pos: Object.fromEntries(this.jugadores.map((j) => [j.id, posicion(j.sim)])) });
@@ -445,7 +440,7 @@ export class Duelo {
     return {
       tick: this.tick, fase: this.fase, tFase: this.tFase, tiempo: this.tiempo, ronda: this.ronda,
       puntos: { ...this.puntos }, empates: this.empates, resultado: this.resultado,
-      desempate: this.fase === 'jugando' ? this.desempate : null,
+      bomba: this.bomba,
       nubes: this.nubes.map((n) => ({ ...n })),
       dinamicos: estadoDinamicos(this.mapa),
       pausa: caido ? { id: caido.id, resta: Math.max(0, caido.tDesconexion) } : null,

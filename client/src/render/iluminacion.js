@@ -91,7 +91,8 @@ export function crearLuzTarde({ sombras = true, nieve = false, ligero = false, a
   if (interior) sol.position.set(-11, 5, 4);
   if (sol.castShadow) {
     sol.shadow.mapSize.set(q.sombras, q.sombras);
-    Object.assign(sol.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 20, far: 200 });
+    const alcance = ambiente?.sombra ?? 48; // mapas largos: la sombra cubre todo el largo
+    Object.assign(sol.shadow.camera, { left: -alcance, right: alcance, top: alcance, bottom: -alcance, near: 20, far: 200 });
     sol.shadow.bias = -0.0004;
     sol.shadow.normalBias = 0.04;
     sol.shadow.radius = 3;

@@ -304,7 +304,7 @@ function moai(g, M, x, z, alto, variante) {
 function paisaje(g, M, mapa, ligero) {
   const paine = mapa.ambiente === 'paine';
   pradera(g, M, mapa, ligero);
-  const orilla = paine ? -29 : -40;
+  const orilla = -(mapa.limites.maxX + (paine ? 7.5 : 18)); // mar a un costado, más allá del perímetro
   caja(g, 210, .05, 275, M.agua, orilla - 105, -.035, 0);
   if (paine) {
     for (const [x, z, w, h] of [[-60, -104, 24, 75], [-40, -110, 19, 89], [-20, -112, 16, 76], [25, 96, 20, 69], [52, 111, 23, 86], [74, 115, 19, 72]]) {
@@ -315,11 +315,11 @@ function paisaje(g, M, mapa, ligero) {
   } else {
     // Conjunto escultórico en una plataforma fuera del perímetro transitable.
     for (const s of [-1, 1]) {
-      const z = s * 33;
+      const z = s * (mapa.limites.maxZ + 7); // plataforma de moáis detrás de cada base
       caja(g, 25, 1.27, 5, M.basalto, s * 5, .33, z, .18);
       const plataforma = new THREE.Group(); plataforma.position.y = .96; g.add(plataforma);
       for (let i = 0; i < 5; i++) moai(plataforma, M, s * 5 + (i - 2) * 4.7, z, 6.8 + Math.sin(i * 2.7) * .52, i + (s > 0 ? 1 : 0));
-      for (const x of [-39, 30, 61]) piedra(g, 49, 11, 32, [[0, 1, 0], [.49, .82, -.05], [.82, .5, .12], [1, 0, .12]], 0x646f50, x, 0, s * 76, x);
+      for (const x of [-39, 30, 61]) piedra(g, 49, 11, 32, [[0, 1, 0], [.49, .82, -.05], [.82, .5, .12], [1, 0, .12]], 0x646f50, x, 0, s * (mapa.limites.maxZ + 50), x);
     }
   }
 }
@@ -407,11 +407,15 @@ export function decoracionArena(mapa, ligero) {
   return g;
 }
 
+const largo = (mapa) => mapa.limites.maxZ > 40;
+const sombraDe = (mapa) => Math.max(48, Math.ceil(mapa.limites.maxZ + 10));
+
 export function ambienteArena(mapa, ligero) {
   const M = materiales();
   switch (mapa.ambiente) {
-    case 'paine': return { piso: M.tierra, exterior: M.pasto, cielo: 0x6796bf, horizonte: 0xd4d2c6, niebla: [0x9bacb5, 59, 290] };
-    case 'rapanui': return { piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, niebla: [0xa4bac5, 68, 280] };
+    // Mapas largos de francotirador: la niebla empieza más lejos y la sombra cubre todo el largo.
+    case 'paine': return { piso: M.tierra, exterior: M.pasto, cielo: 0x6796bf, horizonte: 0xd4d2c6, niebla: [0x9bacb5, largo(mapa) ? 110 : 59, 290], sombra: sombraDe(mapa) };
+    case 'rapanui': return { piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, niebla: [0xa4bac5, largo(mapa) ? 110 : 68, 280], sombra: sombraDe(mapa) };
     case 'calle': return { piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, niebla: [0xaeb0b2, 46, 145] };
     case 'mall': return { piso: M.pisoMall, exterior: M.cemento, cielo: 0xa6b4c3, interior: true, extra: ligero ? .36 : .48 };
     case 'torre': case 'propio': return { piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, niebla: [0xb4b8b6, 48, 160] };

@@ -184,7 +184,44 @@ export const muelleDeVidrio = {
   agua: [{ x: -15.5, z: 0, hw: 2.4, hd: 24.3 }, { x: 15.5, z: 0, hw: 2.4, hd: 24.3 }],
 };
 
-export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas, torreDeAgua, muelleDeVidrio];
+// Mapas largos solo de francotirador (~100 m entre bases): rocas espaciadas para avanzar de cubierta en cubierta.
+// Solo se juegan con el francotirador: la fila competitiva de francotirador usa únicamente estos mapas.
+const soloFrancotirador = { soloArma: 'sniper', francotirador: true };
+
+export const valleDelGlaciar = arena({
+  id: 'valle_del_glaciar', nombre: 'Valle del Glaciar', resumen: 'Solo francotirador · valle largo con morrenas', ambiente: 'paine',
+  extremos: ['Campamento Sur', 'Campamento Norte'], ...soloFrancotirador,
+}, {
+  ancho: 40, largo: 110, base: 50,
+  bordes: perimetro(20, 55, 'murete_piedra', 1.57, 1.0),
+  medios: [roca('morrena_central', 0, 0, 7, 5, 4.4, .2)],
+  lado: [
+    madera('refugio_valle', 0, 46, 6, .32, 2.55),
+    roca('bloque_campamento', -11, 40, 4, 3.5, 2.9, .1), roca('pedrera_campamento', 14, 37, 3, 3, 1.2, -.3),
+    roca('bloque_bajo', 8, 30, 5, 3, 1.3, -.2), roca('bloque_ladera', -4, 22, 3.6, 4, 3.2, .3),
+    roca('bloque_este', 13, 15, 4.2, 4.8, 3.4, -.15), roca('pedrera_oeste', -13, 9, 3.2, 3, 1.1, .2),
+  ],
+  pasos: [['Ladera oeste', -15, 0], ['Morrena central', -5.5, 0], ['Ladera este', 15, 0]],
+});
+
+export const costaLarga = arena({
+  id: 'costa_larga', nombre: 'Costa Larga · Rapa Nui', resumen: 'Solo francotirador · pradera costera de punta a punta', ambiente: 'rapanui',
+  extremos: ['Caleta Sur', 'Caleta Norte'], ...soloFrancotirador,
+}, {
+  ancho: 44, largo: 120, base: 55,
+  bordes: perimetro(22, 60, 'murete_volcanico', 1.57, .95),
+  medios: [roca('ahu_central', 0, 0, 8, 3.5, 3.2, 0)],
+  lado: [
+    pieza('pirca_caleta', 'murete_volcanico', 0, 51, 6.1, .86, 2.35, { tipo: 'cobertura_alta' }),
+    roca('basalto_caleta', -12, 45, 4.5, 4, 3, -.1), roca('basalto_bajo_caleta', 10, 38, 5, 3.2, 1.2, .2),
+    roca('basalto_medio', -6, 27, 3.8, 4.4, 3.3, .35), roca('basalto_pradera', 14, 18, 4.6, 5, 3.4, -.2),
+    roca('basalto_costa_baja', -15, 12, 3.4, 2.8, 1.1, .1), roca('basalto_chico', 5, 9, 3, 2.6, 1, .3),
+  ],
+  pasos: [['Borde costero', -18, 0], ['Ahu central', -6, 0], ['Senda de la pradera', 18, 0]],
+});
+
+export const mapasFrancotirador = [valleDelGlaciar, costaLarga];
+export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas, torreDeAgua, muelleDeVidrio, ...mapasFrancotirador];
 
 // Mapa hecho en el editor: piezas del lado A ({tipo, x, z, w, d, rot}) que se reflejan por el centro.
 // Tipos: muro (3,2 m), alta (1,9 m), baja (1,1 m), vidrio (se rompe), madera (se rompe), puerta (corrediza).

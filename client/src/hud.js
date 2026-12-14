@@ -57,11 +57,10 @@ export class Hud {
     this.r.red.title = `Latencia de ida y vuelta. Variación estimada ${variacionMs} ms.`;
   }
 
-  zonaDesempate(estado, lado) {
-    this.r.zona.hidden = !estado;
-    if (!estado) return;
-    const porcentaje = Math.min(100, Math.round(estado.avance * 100 / estado.captura));
-    this.poner('zona', !estado.lado ? 'Desempate · Captura la zona central' : `${estado.lado === lado ? 'Capturando' : 'Rival capturando'} · ${porcentaje} %`);
+  // Tras la bomba: sin reloj, la primera baja gana la ronda.
+  muerteSubita(activa) {
+    this.r.zona.hidden = !activa;
+    if (activa) this.poner('zona', 'Muerte súbita · La primera baja gana la ronda');
   }
 
   actualizar(dt, e) {
@@ -76,8 +75,9 @@ export class Hud {
     this.r.panelMunicion.classList.toggle('equipo-cuchillo', cuchillo);
     this.poner('reserva', String(e.reserva));
     const s = Math.max(0, Math.ceil(e.tiempo));
-    this.poner('tiempo', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-    this.r.tiempo.classList.toggle('urgente', s <= 10);
+    this.poner('tiempo', e.bomba ? 'BOMBA' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    this.r.tiempo.classList.toggle('urgente', !!e.bomba || s <= 10);
+    if (!!e.bomba !== this.bombaVisible) { this.bombaVisible = !!e.bomba; this.muerteSubita(this.bombaVisible); }
     this.poner('puntosA', String(e.puntos[0]));
     this.poner('puntosB', String(e.puntos[1]));
     this.poner('nombreA', e.nombres[0]);

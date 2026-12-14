@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Duelo, RED } from '../shared/duelo.js';
 import { caja } from '../shared/geometria.js';
 import { crearEstadoJugador, pasoFisico } from '../shared/fisica.js';
-import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
+import { MAPAS, rotacionCompetitiva, armaDelMapa } from '../shared/mapas/index.js';
 import { mapaDelEditor } from '../shared/mapas/arenas.js';
 import { zonaRuidosa } from '../shared/mapas/construir.js';
 import { clonarMundo, danarCajas, alternarPuerta, estadoDinamicos, aplicarEstadoDinamicos, reiniciarDinamicos } from '../shared/dinamicos.js';
@@ -86,7 +86,7 @@ test('zonas ruidosas reflejadas y piezas nuevas sin romper la simetría', () => 
 });
 
 test('rotación competitiva: cada semana descansa un mapa distinto y vuelven todos', () => {
-  const total = Object.values(MAPAS).filter((m) => m.habilitado).length;
+  const total = Object.values(MAPAS).filter((m) => m.habilitado && !m.soloArma).length;
   const vistos = new Set();
   for (let s = 0; s < total; s++) {
     const { descansa, activos } = rotacionCompetitiva(s);
@@ -117,4 +117,20 @@ test('editor: el enlace guarda el mapa y la validación exige bases protegidas y
   assert.equal(bueno.ok, true, bueno.controles.filter((c) => !c[0]).map((c) => c[2]).join(' '));
   const tapado = validarMapa(mapaDelEditor({ piezas: [{ tipo: 'muro', x: 0, z: 0, w: 30, d: .6 }] }));
   assert.equal(tapado.controles[1][0], false, 'un muro de lado a lado corta las rutas');
+});
+
+test('mapas de francotirador: largos, solo en la fila de francotirador y fuera de las demás', () => {
+  const largos = Object.values(MAPAS).filter((m) => m.soloArma === 'sniper');
+  assert.deepEqual(largos.map((m) => m.id).sort(), ['costa_larga', 'valle_del_glaciar']);
+  for (const m of largos) {
+    const distancia = Math.abs(m.apariciones.A.z - m.apariciones.B.z);
+    assert.ok(distancia >= 100, `${m.nombre}: ${distancia} m entre bases`);
+    assert.ok(m.cajas.length > 10, 'tiene coberturas para avanzar');
+  }
+  for (let s = 0; s < 12; s++) {
+    assert.deepEqual(rotacionCompetitiva(s, 'sniper').activos.sort(), ['costa_larga', 'valle_del_glaciar']);
+    for (const arma of [null, 'm4a1', 'escopeta']) assert.ok(rotacionCompetitiva(s, arma).activos.every((id) => !MAPAS[id].soloArma));
+  }
+  assert.equal(armaDelMapa(MAPAS.valle_del_glaciar, 'm4a1'), 'sniper');
+  assert.equal(armaDelMapa(MAPAS.mall, 'm4a1'), 'm4a1');
 });

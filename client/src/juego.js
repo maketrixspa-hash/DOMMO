@@ -15,6 +15,7 @@ import { construirRejilla, buscarRuta, puntoEnRuta } from '../../shared/nav.js';
 import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, puertaCerca } from '../../shared/dinamicos.js';
 import { huellaToca } from '../../shared/geometria.js';
 import { danoPorZona } from '../../shared/constantes.js';
+import { puntoBomba } from '../../shared/mapas/construir.js';
 import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara, perfilRetroceso } from '../../shared/retroceso.js';
 import { construirEscenario } from './render/escenario.js';
 import { Personaje } from './render/personaje.js';
@@ -281,6 +282,8 @@ export class Juego {
     }
     this.brazos.sacar();
     this.tiempo = DUELO.duracionRonda;
+    this.bomba = false;
+    this.tMuerteSubita = 0;
     this.fase = 'previa';
     this.tFase = 2;
     this.recorrido = { activo: false, t: 0, metros: 0, hitos: [], visto: new Set() };
@@ -511,8 +514,14 @@ export class Juego {
       if (this.tutorial) this.pasoTutorial();
       if (this.fase === 'previa' && this.tFase <= 0) { this.fase = 'jugando'; this.hud.centro('¡Adelante!', 1); this.audio.aviso('inicio'); }
       if (this.fase === 'jugando' && !this.libre) {
-        this.tiempo -= dt;
-        if (this.tiempo <= 0) { this.tiempo = 0; this.terminarRonda('empate'); }
+        if (this.bomba) {
+          // Muerte súbita: sin reloj hasta la primera baja (con el mismo tope de seguridad que el servidor).
+          this.tMuerteSubita += dt;
+          if (this.tMuerteSubita >= DUELO.muerteSubitaMax) this.terminarRonda('empate');
+        } else {
+          this.tiempo -= dt;
+          if (this.tiempo <= 0) { this.tiempo = 0; this.bomba = true; this.explotaBomba(puntoBomba(this.mapa)); }
+        }
       }
       if (this.fase === 'fin' && this.tFase <= 0 && !this.revisarFinDuelo()) this.nuevaRonda();
 
@@ -952,6 +961,7 @@ export class Juego {
   }
 
   actualizarEfectos(dt) {
+    if (this.temblorBomba > 0) this.temblorBomba = Math.max(0, this.temblorBomba - dt);
     this.actualizarTrazadoras(dt);
     this.granadasVista?.actualizar(dt, this.mapa);
     this.chispas?.actualizar(dt);
@@ -1021,7 +1031,25 @@ export class Juego {
 
   orientacionCamara(s) {
     const [sy, sp] = sacudidaCamara(this.retro, performance.now() / 1000);
-    return [s.yaw + this.retro.yaw + sy, s.pitch + this.retro.pitch + sp];
+    const [ty, tp] = this.temblor();
+    return [s.yaw + this.retro.yaw + sy + ty, s.pitch + this.retro.pitch + sp + tp];
+  }
+
+  // Temblor de la bomba: fuerte al principio y se apaga en ~1,5 s (más suave si estalla lejos).
+  temblor() {
+    if (!(this.temblorBomba > 0)) return [0, 0];
+    const t = performance.now() / 1000, k = this.temblorBomba * this.temblorBomba * .02;
+    return [k * Math.sin(t * 47), k * Math.sin(t * 39 + 1.3)];
+  }
+
+  // Se acabaron los 2 minutos sin bajas: explota la bomba al medio del mapa (sin daño) y empieza la muerte súbita.
+  explotaBomba({ x, z }) {
+    this.bomba = true;
+    const [d, pan] = this.posicionAudio(x, z, 0);
+    this.granadasVista?.bomba(x, z);
+    this.audio.bomba?.(d, pan);
+    this.temblorBomba = Math.max(.5, 1.5 - d / 80);
+    this.hud.centro('¡BOMBA!<small>Muerte súbita: la primera baja gana la ronda</small>', 3);
   }
 
   // ------------------------------------------------------------------ primera partida guiada
@@ -1191,7 +1219,7 @@ export class Juego {
     this.camara.updateProjectionMatrix();
 
     if (!this.vistaPlano && this.dibujarMuerte(dt, aspecto)) {
-      this.hud.actualizar(dt, { salud: 0, cargador: 0, reserva: 0, tiempo: this.tiempo, puntos: this.puntos,
+      this.hud.actualizar(dt, { salud: 0, cargador: 0, reserva: 0, tiempo: this.tiempo, bomba: this.bomba, puntos: this.puntos,
         nombres: ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], lugar: zonaEn(this.mapa, s.x, s.z), arma: this.yo.arma,
         armaPrincipal: this.yo.armaPrincipal, ocultarMira: true, dinero: this.cuenta?.dinero ?? 0, tactil: this.movil,
         vista: { x: s.x, z: s.z, yaw }, humo: 0 });
@@ -1234,7 +1262,7 @@ export class Juego {
     }
 
     this.hud.actualizar(dt, {
-      salud: this.yo.salud, cargador: this.yo.cargador, reserva: this.yo.reserva, tiempo: this.tiempo,
+      salud: this.yo.salud, cargador: this.yo.cargador, reserva: this.yo.reserva, tiempo: this.tiempo, bomba: this.bomba,
       puntos: this.puntos, nombres: ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], lugar: zonaEn(this.mapa, s.x, s.z),
       arma: this.yo.arma, armaPrincipal: this.yo.armaPrincipal, apuntando: this.apuntando, granadaEnMano: this.granadaEnMano,
       recargando: this.yo.vivo && this.yo.recarga > 0, progresoRecarga: 1 - this.yo.recarga / armaPorId(this.yo.armaPrincipal).tiempoRecarga,

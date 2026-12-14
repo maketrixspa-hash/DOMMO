@@ -43,6 +43,7 @@ export class EfectosGranadas {
     this.voladoras = new Map(); // id → { g, malla, acumulado }
     this.nubes = new Map(); // id → { n, grupo, sprites }
     this.destellos = [];
+    this.columnas = []; // humo decorativo de la bomba
     this.geo = new THREE.CapsuleGeometry(0.035, 0.07, 3, 8);
     this.materiales = Object.fromEntries(Object.entries(COLORES).map(([tipo, color]) => [tipo, new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .4 })]));
     // Luz única y fija: agregar luces durante la partida obligaría a recompilar los materiales (tirón).
@@ -101,6 +102,32 @@ export class EfectosGranadas {
     this.destellos.push({ m, t: 0 });
   }
 
+  // Bomba del fin del tiempo: bola de fuego grande, luz que alcanza todo el mapa y columna de humo oscuro.
+  // El humo es solo decorativo: no entra en datosNubes, así que no tapa la vista ni cambia la ronda.
+  bomba(x, z) {
+    if (this.luz) {
+      this.luz.position.set(x, 4, z);
+      this.luz.distance = 70;
+      this.tLuz = .6;
+    }
+    const fuego = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaDestello(), color: 0xffb066, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    fuego.position.set(x, 2.5, z);
+    this.escena.add(fuego);
+    this.destellos.push({ m: fuego, t: 0, dur: 1.2, base: 4, crece: 14 });
+    if (!this.efectos) return;
+    const r = azar(Math.round(x * 13 + z * 7) + 3), sprites = [];
+    const grupo = new THREE.Group();
+    grupo.position.set(x, 0, z);
+    for (let i = 0; i < 16; i++) {
+      const tono = .16 + r() * .1;
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: bocanada(), color: new THREE.Color(tono, tono * .95, tono * .9), transparent: true, depthWrite: false, opacity: 0 }));
+      m.userData = { a: r() * Math.PI * 2, d: r() * 1.6, sube: 2 + r() * 9, tam: 3 + r() * 3 };
+      grupo.add(m); sprites.push(m);
+    }
+    this.escena.add(grupo);
+    this.columnas.push({ grupo, sprites, t: 0 });
+  }
+
   // Nubes activas en el formato de la física compartida (para ocultaHumo y la densidad en cámara).
   datosNubes() { return [...this.nubes.values()].map((v) => v.n); }
 
@@ -139,12 +166,26 @@ export class EfectosGranadas {
     }
     if (this.luz) {
       this.tLuz = Math.max(0, this.tLuz - dt);
-      this.luz.intensity = this.tLuz > 0 ? 900 * (this.tLuz / .18) : 0;
+      this.luz.intensity = this.tLuz > 0 ? 900 * Math.min(4, this.tLuz / .18) : 0;
+      if (this.tLuz <= 0) this.luz.distance = 22;
     }
+    const DURA = 9;
+    this.columnas = this.columnas.filter((c) => {
+      c.t += dt;
+      const k = Math.min(1, c.t / DURA), aparece = Math.min(1, c.t / .5);
+      for (const m of c.sprites) {
+        const { a, d, sube, tam } = m.userData;
+        m.position.set(Math.cos(a) * d * (1 + k * 2), 1 + sube * Math.sqrt(k), Math.sin(a) * d * (1 + k * 2));
+        m.scale.setScalar(tam * (1 + k * 1.6));
+        m.material.opacity = .85 * aparece * (1 - k);
+      }
+      if (k >= 1) { this.escena.remove(c.grupo); for (const m of c.sprites) m.material.dispose(); return false; }
+      return true;
+    });
     this.destellos = this.destellos.filter((d) => {
       d.t += dt;
-      const k = d.t / .35;
-      d.m.scale.setScalar(1.5 + k * 4);
+      const k = d.t / (d.dur ?? .35);
+      d.m.scale.setScalar((d.base ?? 1.5) + k * (d.crece ?? 4));
       d.m.material.opacity = 1 - k;
       if (k >= 1) { this.escena.remove(d.m); d.m.material.dispose(); return false; }
       return true;
@@ -164,6 +205,8 @@ export class EfectosGranadas {
     for (const id of [...this.nubes.keys()]) this.quitarNube(id);
     for (const d of this.destellos) { this.escena.remove(d.m); d.m.material.dispose(); }
     this.destellos = [];
+    for (const c of this.columnas) { this.escena.remove(c.grupo); for (const m of c.sprites) m.material.dispose(); }
+    this.columnas = [];
     if (this.luz) this.luz.intensity = this.tLuz = 0;
   }
 }
