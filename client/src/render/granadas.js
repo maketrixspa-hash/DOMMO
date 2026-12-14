@@ -2,10 +2,33 @@
 // destello de la cegadora. No decide nada: en línea lo decide el servidor y en la práctica el propio juego.
 import * as THREE from 'three';
 import { GRANADAS, pasoGranada, pasoNube, radioNube } from '../../../shared/granadas.js';
-import { texturaPolvo, texturaDestello } from './texturas.js';
+import { texturaDestello } from './texturas.js';
 
 const PASO = 1 / 60;
 const COLORES = { humo: 0x6f7a62, cegadora: 0x2e2f33 };
+
+// Bocanada de humo: núcleo casi opaco y borde suave con grumos. La textura de polvo de los impactos se desvanece
+// demasiado rápido: con ella la nube quedaba casi transparente y se confundía con los muros grises.
+let texturaHumo = null;
+function bocanada() {
+  if (texturaHumo) return texturaHumo;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const r = azar(91);
+  for (let i = 0; i < 9; i++) {
+    const cx = 64 + (r() - .5) * 34, cy = 64 + (r() - .5) * 34, rad = 30 + r() * 22;
+    const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.55, 'rgba(255,255,255,0.8)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 128, 128);
+  }
+  texturaHumo = new THREE.CanvasTexture(c);
+  texturaHumo.colorSpace = THREE.SRGBColorSpace;
+  return texturaHumo;
+}
 
 // Azar repetible por nube, para que la forma no cambie de un cuadro a otro.
 function azar(semilla) {
@@ -49,14 +72,15 @@ export class EfectosGranadas {
     const grupo = new THREE.Group();
     grupo.position.set(n.x, n.y, n.z);
     const r = azar(n.id + 7), sprites = [];
-    const cantidad = this.efectos ? 16 : 10;
+    const cantidad = this.efectos ? 22 : 14;
     for (let i = 0; i < cantidad; i++) {
-      const tono = 0.68 + r() * 0.12;
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaPolvo(), color: new THREE.Color(tono, tono * .99, tono * .95),
-        transparent: true, depthWrite: false, opacity: 0 }));
-      const a = r() * Math.PI * 2, b = (r() - .35) * 1.1, d = .25 + r() * .55;
+      // Gris claro sin el ajuste de tono de la escena: así se lee como humo denso contra muros y cielo.
+      const tono = 0.6 + r() * 0.1;
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: bocanada(), color: new THREE.Color(tono, tono * .99, tono * .96),
+        transparent: true, depthWrite: false, opacity: 0, toneMapped: false }));
+      const a = r() * Math.PI * 2, b = (r() - .35) * 1.1, d = .15 + r() * .6;
       m.userData.dir = [Math.cos(a) * Math.cos(b) * d, Math.sin(b) * d * .7, Math.sin(a) * Math.cos(b) * d];
-      m.userData.tam = 1.1 + r() * .6;
+      m.userData.tam = 1.2 + r() * .6;
       m.material.rotation = r() * Math.PI * 2;
       grupo.add(m);
       sprites.push(m);
@@ -104,7 +128,7 @@ export class EfectosGranadas {
     for (const [id, v] of this.nubes) {
       if (pasoNube(v.n, dt)) { this.quitarNube(id); continue; }
       const r = radioNube(v.n), resta = v.n.duracion - v.n.edad;
-      const opacidad = Math.min(1, v.n.edad / .4) * Math.min(1, resta / 2) * .9;
+      const opacidad = Math.min(1, v.n.edad / .4) * Math.min(1, resta / 2) * .95;
       for (const m of v.sprites) {
         const [dx, dy, dz] = m.userData.dir;
         m.position.set(dx * r, dy * r, dz * r);

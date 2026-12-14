@@ -748,7 +748,11 @@ export class Personaje {
     this.cuello.rotation.y = -this.giroTorso;
     // Asomarse: el torso se ladea hacia el lado (x local = derecha); tendido no se inclina.
     this.inclinacionSuave = lerp(this.inclinacionSuave ?? 0, (e.inclinacion || 0) * (1 - pr), k);
-    this.columna.rotation.z = this.sacudida * 0.1 * Math.sin(this.t * 40) - this.inclinacionSuave * 0.3;
+    // Asomarse: el torso se corre y se inclina para que la cabeza quede donde el servidor pone su zona de impacto
+    // (0,36 m al costado en shared/impactos.js); las piernas no se mueven, igual que sus zonas.
+    this.columnaX0 ??= this.columna.position.x;
+    this.columna.position.x = this.columnaX0 + this.inclinacionSuave * 0.1;
+    this.columna.rotation.z = this.sacudida * 0.1 * Math.sin(this.t * 40) - this.inclinacionSuave * 0.5;
     this.cabeza.rotation.x = pitch * .4 + .12 * carrera + .83 * pr;
     this.fusil.grupo.rotation.x = pitch * .4 + 1.32 * pr;
     // El arma queda fija respecto del cuerpo sin girar: su posición se lleva al marco girado del torso.

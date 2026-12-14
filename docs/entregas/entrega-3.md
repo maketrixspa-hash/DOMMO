@@ -42,10 +42,19 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
   - la compra y la pérdida al morir;
   - el flujo completo en el duelo autoritativo.
 - `npm run build`: OK.
-- **Pendiente:**
-  - Probarlo en el navegador. No se pudo porque la vista previa necesitaba aprobación en el PC.
-  - Revisar a la vista la inclinación del modelo rival y los efectos.
-  - Reiniciar el servidor del túnel (puerto 8790) para que use las reglas nuevas.
+**Revisión en pantalla y correcciones (sesión original, mismo día).**
+- Práctica en el navegador de la app (844×420, servidor de prueba con datos temporales y cuenta de prueba).
+- **Compra:** G y H en la previa compran humo y cegadora ($10 cada una; con $20 quedan en $0). Luego lanzan.
+- **Humo, problema:** la nube se creaba y la densidad en cámara funcionaba (pantalla gris al estar adentro), pero desde afuera la nube no se veía. Usaba la textura de polvo de los impactos, que se desvanece muy rápido. Con el gris de los muros quedaba casi transparente.
+- **Humo, corrección:** ahora usa una textura propia de bocanada (núcleo casi opaco y borde con grumos), 22 bocanadas, gris claro sin el ajuste de tono de la escena (`client/src/render/granadas.js`). Comprobado a 9 m: tapa la vista de verdad.
+- **Cegadora:** la pantalla queda en blanco (opacidad 1) y a los 3 s va en 0,5.
+- **Asomarse:** a la derecha la cámara se corre 0,36 m a la derecha y se ladea; a la izquierda, lo mismo al revés. Al soltar vuelve a 0.
+- **Flecha de daño:** un tiro desde la derecha la gira 90°, desde atrás 180° y desde la izquierda −90°. Se ve roja al costado de la mira.
+- **Modelo del rival, problema:** se inclinaba hacia el lado correcto, pero la cabeza se corría solo 0,14 m mientras el servidor corre su zona de impacto 0,36 m. Al apuntar a la cabeza visible se fallaba.
+- **Modelo del rival, corrección:** ahora el torso también se desplaza y se inclina más. La cabeza queda a 0,32 m (`client/src/render/personaje.js`).
+- `npm test`: 118 de 118.
+- **Túnel:** se reinició el servidor del puerto 8790 con esta versión. Mismo enlace.
+- **Pendiente:** un duelo en línea real entre dos personas con asomarse y granadas, y probarlo en un celular.
 
 ### Ingresar con la cuenta antes de jugar · 13 de diciembre de 2026
 
