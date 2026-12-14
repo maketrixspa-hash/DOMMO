@@ -23,7 +23,7 @@ import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
 import { semanaDe } from '../shared/progreso.js';
 import { ARMA, esArma } from '../shared/constantes.js';
 import { desglose, aporteValido } from '../shared/apuesta.js';
-import { elegirRival, aceptaOtraArma, EMPAREJAMIENTO } from '../shared/emparejamiento.js';
+import { elegirRival } from '../shared/emparejamiento.js';
 import { HABILIDAD, rangoDe } from '../shared/habilidad.js';
 
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L: se dictan sin confusión
@@ -173,8 +173,7 @@ export function crearServidor({
     quitarDeCola(con);
     const id = `j${siguienteId++}`;
     sala.duelo.agregar({ id, nombre: con.cuenta ? al.datos.cuentas[con.cuenta].alias : datos.nombre, personaje: datos.personaje,
-      // En la cola competitiva cada uno puede traer su arma (si no hubo rival con la misma).
-      control: datos.control, arma: sala.publica && esArma(datos.arma) ? datos.arma : sala.arma, requiereCarga: datos.carga === true });
+      control: datos.control, arma: sala.arma, requiereCarga: datos.carga === true });
     if (con.cuenta) sala.cuentas.set(id, con.cuenta);
     const token = randomBytes(18).toString('base64url');
     sala.tokens.set(token, id);
@@ -362,7 +361,7 @@ export function crearServidor({
     const latencia = Number(datos.latencia);
     return {
       con, cuenta: con.cuenta ?? null, nombre: datos.nombre, personaje: datos.personaje,
-      control: datos.control === 'tactil' ? 'tactil' : 'pc', cruzado: !!datos.cruzado, carga: datos.carga === true, arma: datos.arma,
+      control: datos.control === 'tactil' ? 'tactil' : 'pc', cruzado: !!datos.cruzado, carga: datos.carga === true,
       region: /^[a-z]{2,5}$/.test(datos.region ?? '') ? datos.region : null,
       latencia: Number.isFinite(latencia) ? Math.max(0, Math.min(1000, latencia)) : 80,
       puntaje: c ? c.puntaje : HABILIDAD.inicial, desde: Date.now(),
@@ -400,31 +399,23 @@ export function crearServidor({
       for (const p of [...cola.values()]) {
         if (!cola.has(p.con)) continue;
         if (!vigente(p)) { quitarDeCola(p.con); continue; }
-        const ahora = Date.now();
-        let rival = elegirRival(p, candidatosDe(cola, p), ahora);
-        // Nadie con la misma arma: tras unos segundos se cruza con quien busca con otra (escopeta contra M4, etc.).
-        if (!rival) {
-          const otras = [...colas].filter(([a]) => a !== arma).flatMap(([, c]) => candidatosDe(c, p)).filter((o) => aceptaOtraArma(p, o, ahora));
-          rival = elegirRival(p, otras, ahora);
-        }
+        // Cada arma tiene su propia cola: escopeta con escopeta, subfusil con subfusil.
+        const rival = elegirRival(p, candidatosDe(cola, p), Date.now());
         if (rival) emparejarPar(arma, rival, p);
       }
     }
     informarColas();
   }
 
-  // A quien espera se le cuenta cuántos buscan con la misma arma (y con cualquiera), por tipo de control,
-  // y cuánto lleva: así sabe si le conviene aceptar el juego cruzado sin salir de la búsqueda.
+  // A quien espera se le cuenta cuántos buscan con la misma arma, por tipo de control, y cuánto lleva:
+  // así sabe si le conviene aceptar el juego cruzado sin salir de la búsqueda.
   function informarColas() {
     const ahora = Date.now();
-    const total = { pc: 0, tactil: 0 };
-    for (const cola of colas.values()) for (const p of cola.values()) if (vigente(p)) total[p.control]++;
     for (const [arma, cola] of colas) {
       const esperan = { pc: 0, tactil: 0 };
       for (const p of cola.values()) if (vigente(p)) esperan[p.control]++;
       for (const p of cola.values()) {
-        if (vigente(p)) p.con.enviar({ t: 'cola_info', arma, ...esperan, total, otraArmaEn: Math.max(0, EMPAREJAMIENTO.esperaOtraArma - Math.floor((ahora - p.desde) / 1000)),
-          segundos: Math.round((ahora - p.desde) / 1000), cruzado: p.cruzado });
+        if (vigente(p)) p.con.enviar({ t: 'cola_info', arma, ...esperan, segundos: Math.round((ahora - p.desde) / 1000), cruzado: p.cruzado });
       }
     }
   }

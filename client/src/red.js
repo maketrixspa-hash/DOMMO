@@ -11,7 +11,7 @@ const MAX_BYTES_EN_COLA = 64 * 1024;
 const TEXTOS = {
   sala_inexistente: 'La sala indicada no existe.',
   sala_llena: 'La sala ya tiene dos jugadores.',
-  arma_invalida: 'Elige un arma para entrar.',
+  arma_invalida: 'El servidor de partidas todavía no tiene esta arma. Elige otra.',
   arma_distinta: 'La sala usa otra arma.',
   sin_conexion: 'No se pudo conectar al servidor.',
   servidor_perdido: 'Se perdió el servidor: duelo anulado sin ganador',
@@ -206,8 +206,7 @@ export class Red extends EventTarget {
         this.#emitir('cola', { arma: mensaje.arma, cruzado: mensaje.cruzado });
         break;
       case 'cola_info':
-        if (this.#enCola) this.#emitir('cola_info', { pc: mensaje.pc, tactil: mensaje.tactil, segundos: mensaje.segundos, cruzado: mensaje.cruzado,
-          total: mensaje.total, otraArmaEn: mensaje.otraArmaEn });
+        if (this.#enCola) this.#emitir('cola_info', { pc: mensaje.pc, tactil: mensaje.tactil, segundos: mensaje.segundos, cruzado: mensaje.cruzado });
         break;
       case 'estado': {
         if (!this.#vinculado) break;

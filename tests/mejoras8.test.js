@@ -1,11 +1,9 @@
-// Pruebas de la tanda de arreglos de diciembre: cola competitiva que cruza armas tras unos segundos (escopeta y
-// francotirador ya no quedan sin rival), cada jugador con su arma, el tiro sale del lado al que uno se asoma,
-// actividad en vivo para la portada y medallas en placas (perfil y progreso).
+// Pruebas de la tanda de arreglos de diciembre: colas competitivas de escopeta y subfusil (cada arma con la suya),
+// el tiro sale del lado al que uno se asoma, actividad en vivo para la portada y medallas en placas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Duelo, RED } from '../shared/duelo.js';
 import { JUGADOR } from '../shared/constantes.js';
-import { EMPAREJAMIENTO, aceptaOtraArma } from '../shared/emparejamiento.js';
 import { crearAlmacen } from '../server/almacen.js';
 import { crearServidor } from '../server/servidor.js';
 import { htmlVitrina, htmlPlaca } from '../client/src/placas.js';
@@ -24,18 +22,11 @@ function correr(d, seg, entradas = {}) {
   }
 }
 
-test('cruce de armas: solo después de la espera mínima de los dos', () => {
-  const ahora = 100_000, s = EMPAREJAMIENTO.esperaOtraArma * 1000;
-  const viejo = { desde: ahora - s - 1 }, nuevo = { desde: ahora - 2000 };
-  assert.equal(aceptaOtraArma(viejo, nuevo, ahora), false, 'quien recién entra todavía busca con su arma');
-  assert.equal(aceptaOtraArma(viejo, { desde: ahora - s }, ahora), true);
-});
-
-test('duelo con armas distintas: escopeta contra francotirador, y la escopeta tira sus 8 perdigones', () => {
+test('duelo con escopeta: cada disparo tira sus 8 perdigones', () => {
   const d = new Duelo({ mapa: CAMPO, semilla: 3 });
   d.agregar({ id: 'a', arma: 'escopeta' });
-  d.agregar({ id: 'b', arma: 'sniper' });
-  assert.deepEqual(d.jugadores.map((j) => j.armaPrincipal), ['escopeta', 'sniper']);
+  d.agregar({ id: 'b', arma: 'escopeta' });
+  assert.deepEqual(d.jugadores.map((j) => j.armaPrincipal), ['escopeta', 'escopeta']);
   correr(d, RED.cuentaRegresiva + 0.05);
   assert.equal(d.fase, 'jugando');
   d.tomarEventos();
@@ -104,28 +95,32 @@ async function montar(opciones = {}) {
   return { srv, puerto, api };
 }
 
-test('cola competitiva: escopeta y francotirador se emparejan tras la espera y cada uno juega con su arma', async () => {
-  const espera = EMPAREJAMIENTO.esperaOtraArma;
-  EMPAREJAMIENTO.esperaOtraArma = 1; // en la prueba, 1 s en vez de 8
+test('cola competitiva: escopeta con escopeta y subfusil con subfusil, sin mezclarse', async () => {
   const { srv, puerto, api } = await montar();
   try {
-    const a = new Cliente(puerto), b = new Cliente(puerto);
-    await a.abierto; await b.abierto;
-    a.enviar({ t: 'buscar', nombre: 'Ana', personaje: 'vega', control: 'tactil', arma: 'escopeta', latencia: 30 });
-    b.enviar({ t: 'buscar', nombre: 'Beto', personaje: 'risco', control: 'tactil', arma: 'sniper', latencia: 30 });
-    const info = await a.esperar((m) => m.t === 'cola_info');
-    assert.equal(info.total.tactil, 2, 'la cola cuenta a quienes buscan con otras armas');
-    assert.equal(a.mensajes.some((m) => m.t === 'sala'), false, 'no se cruzan antes de la espera');
-    const actividad = await api('actividad');
-    assert.deepEqual({ buscando: actividad.buscando, jugando: actividad.jugando }, { buscando: 2, jugando: 0 });
-    const s1 = await a.esperar((m) => m.t === 'sala', 5000), s2 = await b.esperar((m) => m.t === 'sala', 5000);
-    assert.equal(s1.codigo, s2.codigo);
-    const estado = await a.esperar((m) => m.t === 'estado' && m.jugadores?.length === 2);
-    const armas = Object.fromEntries(estado.jugadores.map((j) => [j.nombre, j.armaPrincipal]));
-    assert.deepEqual(armas, { Ana: 'escopeta', Beto: 'sniper' });
-    assert.equal((await api('actividad')).jugando, 2);
-    for (const c of [a, b]) await c.cerrar();
-  } finally { EMPAREJAMIENTO.esperaOtraArma = espera; await srv.cerrar(); }
+    const c = Object.fromEntries(['e1', 'e2', 's1', 's2'].map((n) => [n, new Cliente(puerto)]));
+    for (const x of Object.values(c)) await x.abierto;
+    const buscar = (x, nombre, arma) => x.enviar({ t: 'buscar', nombre, personaje: 'vega', control: 'tactil', arma, latencia: 30 });
+    buscar(c.e1, 'Ana', 'escopeta');
+    buscar(c.s1, 'Beto', 'subfusil');
+    const cola = await c.e1.esperar((m) => m.t === 'cola');
+    assert.equal(cola.arma, 'escopeta');
+    assert.equal((await c.s1.esperar((m) => m.t === 'cola')).arma, 'subfusil');
+    await new Promise((ok) => setTimeout(ok, 1500)); // dos revisiones de la cola: no se mezclan
+    assert.equal(c.e1.mensajes.some((m) => m.t === 'sala'), false, 'escopeta no se empareja con subfusil');
+    assert.deepEqual(await api('actividad').then((r) => [r.buscando, r.jugando]), [2, 0]);
+    buscar(c.e2, 'Caro', 'escopeta');
+    buscar(c.s2, 'Dani', 'subfusil');
+    const salas = await Promise.all(Object.values(c).map((x) => x.esperar((m) => m.t === 'sala')));
+    assert.equal(salas[0].codigo, salas[1].codigo);
+    assert.equal(salas[2].codigo, salas[3].codigo);
+    assert.notEqual(salas[0].codigo, salas[2].codigo);
+    assert.deepEqual(salas.map((s) => s.arma), ['escopeta', 'escopeta', 'subfusil', 'subfusil']);
+    const estado = await c.e1.esperar((m) => m.t === 'estado' && m.jugadores?.length === 2);
+    assert.ok(estado.jugadores.every((j) => j.armaPrincipal === 'escopeta'));
+    assert.equal((await api('actividad')).jugando, 4);
+    for (const x of Object.values(c)) await x.cerrar();
+  } finally { await srv.cerrar(); }
 });
 
 test('medallas: el perfil y el progreso traen insignias de temporada, copas ganadas y retos superados', async () => {

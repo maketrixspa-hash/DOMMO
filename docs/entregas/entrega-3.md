@@ -4,7 +4,7 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
-### Granadas en el cambio de arma, botón de puertas, tiro al asomarse, escopeta y francotirador en competitivo, portada y placas de medallas · 14 de diciembre de 2026
+### Granadas en el cambio de arma, botón de puertas, tiro al asomarse, escopeta y subfusil en competitivo, portada y placas de medallas · 14 de diciembre de 2026
 
 **Granadas en el cambio de arma**
 - Antes la granada comprada solo se lanzaba con su propio botón ("Humo", "Ceg.") o con la tecla G o H, y el botón "Arma" solo alternaba entre el arma y el cuchillo.
@@ -30,18 +30,17 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 - El problema era visual: el arma en primera persona se dibuja con su propia cámara y no se movía, así que parecía que el tiro seguía saliendo del centro.
 - Ahora, al asomarse, el arma se corre hacia ese lado y se ladea con la cámara. La trazadora también sale desde ahí.
 
-**Escopeta y francotirador en competitivo**
-- Las dos armas funcionaban dentro del duelo (lo probé en una partida competitiva real con escopeta). El problema era la cola: emparejaba solo con alguien que buscara con la misma arma, y con estas casi nunca había nadie.
-- Ahora, si en 8 s no aparece nadie con la misma arma, la cola cruza con quien busque con otra, siempre que los dos lleven al menos esos 8 s buscando. Cada jugador juega con su propia arma; el duelo ya lo permitía.
-- La espera informa "en N s también con otras armas" y cuántos buscan con otras armas.
-- El progreso (misiones, arma favorita) cuenta el arma de cada jugador, no la de la sala.
-- Archivos: `shared/emparejamiento.js` (`esperaOtraArma`, `aceptaOtraArma`), `server/servidor.js` y `client/src/red.js`.
+**Escopeta y subfusil en competitivo**
+- Causa: la página publicada en Vercel se conecta al servidor de Render, que quedó en una versión anterior a estas dos armas. Al buscar partida con escopeta o subfusil respondía `arma_invalida`, y el juego mostraba "Elige un arma para entrar.", así que no se podía entrar. Lo comprobé conectándome a los dos servidores: Render rechaza escopeta y subfusil y acepta M4A1 y francotirador; el servidor del túnel acepta todas.
+- El código actual ya tenía las dos armas habilitadas: cada arma tiene su propia cola (escopeta con escopeta, subfusil con subfusil) y el rival juega con la misma.
+- Primero agregué un cruce entre armas a los 8 s. El usuario aclaró que no lo quería: lo quité y las colas siguen separadas por arma.
+- Si un servidor desactualizado rechaza el arma, el aviso ahora dice "El servidor de partidas todavía no tiene Escopeta: hay que actualizarlo. Mientras, elige otra arma." (`client/src/main.js`, `client/src/red.js`).
+- El progreso (misiones, arma favorita) cuenta el arma de cada jugador en vez de la de la sala; con colas por arma da lo mismo.
 
 **Inicio más atractivo y más fácil buscar partida**
 - Botón grande "Buscar partida": un toque y ya busca rival competitivo con el personaje y el arma guardados, sin pasar por el panel. Debajo dice con qué se va a jugar, por ejemplo "Competitivo · Vega con Escopeta".
 - Indicador en vivo "N buscando rival · M jugando ahora", con un punto verde. Viene de la ruta nueva `GET /api/actividad`, que solo entrega números, sin nombres. Si no hay nadie, invita a ser el primero en la cola.
 - El logo va junto al título, y el botón tiene un brillo que pasa y un latido suave; los dos se apagan con "reducir movimiento".
-- La frase "Tu rival juega con la misma" se cambió porque ya no es así.
 - "Cambiar arma", "Sala privada" y "Entrenar" quedaron como botones secundarios.
 - En el celular en horizontal se oculta la descripción para que todo quepa.
 
@@ -59,20 +58,19 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 - Al terminar un duelo por desconexión se veía el código "plazo_reconexion". Ahora dice "Se acabó el plazo para volver a conectarte" o "El rival no volvió a conectarse a tiempo".
 
 **Pruebas**
-- `tests/mejoras8.test.js`, con 6 pruebas:
-  - la espera mínima para cruzar armas;
-  - un duelo con escopeta contra francotirador, donde la escopeta tira 8 perdigones;
+- `tests/mejoras8.test.js`, con 5 pruebas:
+  - un duelo con escopeta, donde cada disparo tira 8 perdigones;
   - el origen del disparo con inclinación a la derecha, al centro y a la izquierda, en el servidor;
-  - en un servidor real, escopeta y francotirador se emparejan tras la espera, cada uno con su arma, y `/api/actividad` cuenta a quienes buscan y juegan;
+  - en un servidor real, escopeta con escopeta y subfusil con subfusil, sin mezclarse, y `/api/actividad` cuenta a quienes buscan y juegan;
   - las medallas del perfil y del progreso;
   - las placas escapan el texto.
-- `npm test`: 157 de 157. `npm run build`: sin errores.
+- `npm test`: 156 de 156. `npm run build`: sin errores.
 - En el navegador, a 844×390 con controles táctiles, en un servidor de prueba:
   - comprar humo, pasar al cuchillo, pasar a "Humo ×1", lanzarlo con el gatillo y volver al arma con 30 balas;
   - la granada se ve en la mano;
   - el botón "Puerta" se ve en Patio Ferroviario;
   - el arma se ladea al asomarse;
-  - partida competitiva real con escopeta contra un rival de prueba con francotirador, cruzados a los 8 s;
+  - con escopeta, un rival de prueba con subfusil no se empareja en 12 s; al cambiar a subfusil entra al tiro;
   - "Buscar partida" de un toque con el contador en vivo;
   - las placas en el perfil y abiertas en grande.
 - Pendiente: probarlo en un celular real.
@@ -80,11 +78,8 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 **Publicado**
 - Vercel: despliegue `dpl_GrCRKyetEh4NkgznkXm8bsaWoR69` (commit `d5901ac`), en estado READY. https://dommo-three.vercel.app ya muestra la portada nueva.
 - Las granadas, el botón de puertas, el tiro al asomarse y las placas ya funcionan, porque son del cliente.
-- Render (`dommo-servidor.onrender.com`) sigue con la versión anterior: `/api/actividad` responde 404. No se actualiza solo; falta apretar *Manual Deploy* en su panel. Hasta entonces:
-  - la cola no cruza armas;
-  - el perfil no trae medallas (la vitrina muestra "Todavía no tiene medallas");
-  - el contador en vivo de la portada no aparece.
-- El servidor del túnel (puerto 8790) ya corre la versión nueva.
+- Render ya no se usa y el usuario va a eliminar la cuenta. Pero el proyecto de Vercel todavía tiene `VITE_SERVIDOR=https://dommo-servidor.onrender.com`, así que la página de Vercel sigue hablando con ese servidor viejo: sin escopeta ni subfusil, sin medallas y sin contador en vivo. Si se borra Render sin cambiar eso, en Vercel solo queda la práctica sin conexión. Falta que el usuario decida a dónde apunta la página de Vercel.
+- El servidor del túnel (puerto 8790) corre la versión nueva, con todas las armas.
 
 ### Logo, ingreso en horizontal, "Recordarme", cerrar sesión y micrófono antes de la pantalla completa · 14 de diciembre de 2026
 

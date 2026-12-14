@@ -5,15 +5,7 @@ export const EMPAREJAMIENTO = {
   habilidadBase: 100, habilidadPorSegundo: 20, habilidadMax: 800,
   latenciaBase: 60, latenciaPorSegundo: 8, latenciaMax: 300,
   esperaOtraRegion: 20, // segundos antes de aceptar un rival de otra región
-  esperaOtraArma: 8, // segundos sin rival con la misma arma antes de cruzar armas (cada uno juega con la suya)
 };
-
-// ¿Ya se puede emparejar con alguien que busca con otra arma? Los dos tienen que llevar la espera mínima:
-// quien recién entra a la cola de su arma tiene unos segundos para encontrar un rival con la misma.
-export function aceptaOtraArma(a, b, ahora) {
-  const minimo = EMPAREJAMIENTO.esperaOtraArma * 1000;
-  return ahora - a.desde >= minimo && ahora - b.desde >= minimo;
-}
 
 // Región aproximada a partir de la zona horaria del navegador (no se pide ubicación).
 // Chile, Argentina, Uruguay y Paraguay forman el Cono Sur: entre ellos la latencia suele ser baja.

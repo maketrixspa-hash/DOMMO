@@ -62,7 +62,7 @@ if (Object.hasOwn(PERFILES, personajeEnlace)) opciones.personaje = personajeEnla
 
 const panelArena = {
   linea: ['Sala privada', 'Duelo · 1 vs. 1', 'Prepara una sala y comparte el código.', ['crear-sala', 'unirse-sala']],
-  competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma y busca. Si nadie juega con la misma, en segundos te toca un rival con otra.', ['buscar-rival']],
+  competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma. Tu rival juega con la misma.', ['buscar-rival']],
   practica: ['Entrena en la arena', 'Academia', 'Practica una habilidad y compara tu próxima marca.', ['jugar', 'continuar']],
   minijuegos: ['Minijuegos', 'Academia', 'Prueba tu marca o invita a un rival.', ['minijuego-solo']],
   torneos: ['Torneos', 'Competición', 'Organiza una copa con el mapa y el arma elegidos.', ['crear-torneo']],
@@ -1056,7 +1056,7 @@ async function pintarActividad() {
     const caja = $('#actividad-portada');
     caja.querySelector('span').textContent = buscando || jugando
       ? `${buscando} buscando rival · ${jugando} jugando ahora`
-      : 'Sé el primero en la cola: si nadie juega con tu arma, te cruzamos con otra';
+      : 'Sé el primero en la cola: tu rival juega con la misma arma';
     caja.hidden = false;
   } catch { $('#actividad-portada').hidden = true; }
 }
@@ -1136,9 +1136,7 @@ red.addEventListener('cola_info', ({ detail: c }) => {
   const nombre = { pc: 'en PC', tactil: 'en celular' };
   const mismos = Math.max(0, c[mio] - 1);
   $('#info-cola').hidden = false;
-  const otrasArmas = Math.max(0, (c.total?.[mio] ?? 0) - 1 - mismos);
-  const cruce = mismos > 0 ? '' : c.otraArmaEn > 0 ? ` · en ${c.otraArmaEn} s también con otras armas` : otrasArmas ? ` · ${otrasArmas} con otras armas` : '';
-  $('#info-cola').textContent = `${c.segundos} s buscando · ${mismos} rival${mismos === 1 ? '' : 'es'} ${nombre[mio]} y ${c[otro]} ${nombre[otro]} con esta arma${cruce}${c.cruzado ? ' · aceptas juego cruzado' : ''}`;
+  $('#info-cola').textContent = `${c.segundos} s buscando · ${mismos} rival${mismos === 1 ? '' : 'es'} ${nombre[mio]} y ${c[otro]} ${nombre[otro]} con esta arma${c.cruzado ? ' · aceptas juego cruzado' : ''}`;
   $('#aceptar-cruzado').hidden = c.cruzado || c.segundos < 30 || mismos > 0 || c[otro] === 0;
 });
 $('#aceptar-cruzado').onclick = () => {
@@ -1196,6 +1194,10 @@ red.addEventListener('error', ({ detail }) => {
   volverAlMenu();
   $(modo === 'torneos' ? '#estado-torneo' : '#error-sala').textContent = detail.mensaje;
   // La sala usa otra arma: se elige esa para que baste con volver a unirse.
+  // Un servidor desactualizado no conoce un arma nueva: se dice cuál, para no culpar a la elección.
+  if (detail.motivo === 'arma_invalida' && esArma(opciones.arma)) {
+    $('#error-sala').textContent = `El servidor de partidas todavía no tiene ${ARMAS[opciones.arma].nombre}: hay que actualizarlo. Mientras, elige otra arma.`;
+  }
   if (detail.motivo === 'arma_distinta' && esArma(detail.arma)) {
     opciones.arma = detail.arma; guardar(); marcar();
     $('#error-sala').textContent = `La sala usa ${ARMAS[detail.arma].nombre}: la elegimos por ti, vuelve a unirte.`;
