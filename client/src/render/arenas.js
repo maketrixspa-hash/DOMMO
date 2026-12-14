@@ -118,7 +118,7 @@ function autoVolcado(g, w, d, h, M, lateral, color) {
     caja(coche, ac * .196, alto * .095, .044, M.rojo, s * ac * .34, alto * .46, d * .484);
   }
   coche.rotation.z = lateral ? Math.PI / 2 : Math.PI;
-  coche.position.y = lateral ? h / 2 : h;
+  coche.position.set(lateral ? w / 2 : 0, lateral ? h / 2 : h, 0); // de costado: el auto llena su caja (antes quedaba corrido medio ancho)
   g.add(coche);
 }
 
@@ -400,7 +400,7 @@ function contenedorHueco(g, w, d, h, M, lateral) {
       caja(c, t, h, ancho, pintura, x, h / 2, 0);
       for (const z of [-.2, .2]) caja(c, t + .06, h - .3, .04, M.metal, x, h / 2, z * ancho);
     } else {
-      caja(c, .1, .1, ancho, M.marco, x, h - .05, 0);
+      caja(c, .1, .25, ancho, M.marco, x, h - .125, 0); // dintel: tan alto como el que choca
       for (const sz of [-1, 1]) caja(c, ancho / 2, h - .2, .05, pintura, x + sx * ancho / 4, h / 2, sz * (ancho / 2 + .04));
     }
   }

@@ -48,7 +48,7 @@ test('Central Invernal: apariciones en el suelo y escalera de la pasarela transi
 test('Central Invernal: la turbina bloquea el paso', () => {
   const s = crearEstadoJugador(0, 0, 4, 0);
   correr(s, 2);
-  assert.ok(s.z > 1.6 + JUGADOR.radio - 0.01, `z ${s.z}`);
+  assert.ok(s.z > 1.4 + JUGADOR.radio, `z ${s.z}`); // carcasa dibujada: radio 1,47
 });
 
 test('un duelo completo puede jugarse en Central Invernal (aparición y ronda)', () => {

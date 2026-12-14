@@ -9,7 +9,7 @@ import { urlServidor } from './servidor.js';
 import { Hud } from './hud.js';
 import { Audio } from './audio.js';
 import { Entrada } from './entrada/entrada.js';
-import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.js';
+import { conectarTeclado, bloquearPuntero, TECLA_VOZ, teclaDe, teclasTexto, fijarTeclas } from './entrada/teclado.js';
 import { conectarTactil, esTactil } from './entrada/tactil.js';
 import { conectarGiroscopio, pedirPermisoGiroscopio, giroscopioPosible } from './entrada/giroscopio.js';
 import { envolverConVibracion, puedeVibrar } from './entrada/hapticos.js';
@@ -134,7 +134,21 @@ for (const id of ['miraPC', 'miraTactil', 'colorMira']) {
   selector.value = opciones[id];
   selector.onchange = () => { opciones[id] = selector.value; guardar(); };
 }
-conectarAjustesEntrada(opciones, guardar);
+// Ayuda del teclado con las teclas que eligió el jugador (se rehace al cambiarlas).
+function pintarAyudaTeclas() {
+  const k = (accion) => `<kbd>${teclasTexto(accion, '</kbd>/<kbd>')}</kbd>`;
+  const mover = ['adelante', 'izq', 'atras', 'der'].map(teclaDe).join(' ');
+  $('#ayuda').innerHTML = `<kbd>${mover}</kbd> moverse · <kbd>Mouse</kbd> mirar · ${k('disparar')} disparar · ${k('apuntar')} apuntar · `
+    + `${k('cambiarArma')} alternar arma y cuchillo · ${k('recargar')} recargar · ${k('comprar')} comprar chaleco ($20, al inicio de la ronda) · `
+    + `${k('saltar')} saltar · ${k('agachar')} agacharse · ${k('arrastrarse')} arrastrarse y levantarse (corriendo: barrida) · `
+    + `${k('caminar')} caminar en silencio · ${k('asomarIzq')}/${k('asomarDer')} asomarse a la izquierda/derecha (mantener) · `
+    + `${k('humo')} granada de humo · ${k('cegadora')} cegadora (al inicio de la ronda las compran, $10; después las lanzan) · `
+    + `${k('usar')} abrir y cerrar puertas · ${k('medir')} medición · ${k('vista')} vista de plano · ${k('estilo')} bloqueo/estilo · `
+    + `${k('reiniciarRonda')} reiniciar duelo · <kbd>Esc</kbd> pausa · <kbd>K</kbd> micrófono (en línea). Todas se cambian en <b>Teclas</b>, arriba.`;
+}
+fijarTeclas(opciones);
+conectarAjustesEntrada(opciones, guardar, { alCambiar: pintarAyudaTeclas });
+pintarAyudaTeclas();
 for (const id of ['invertirY', 'invertirTactil', 'invertirGiroscopio', 'vibracion']) {
   $(`#${id}`).checked = opciones[id];
   $(`#${id}`).onchange = (e) => { opciones[id] = e.target.checked; guardar(); };
@@ -503,9 +517,11 @@ function montarEntrada(tactil, online) {
     lienzo.addEventListener('click', clic);
     desconectar = () => { off(); lienzo.removeEventListener('click', clic); };
     const tipo = juego?.desafio?.tipo;
-    hud.ayudaTeclas(tipo === 'recorrido' ? '<b>WASD</b> moverte · <b>Espacio</b> saltar · <b>Esc</b> salir'
-      : tipo ? '<b>Mouse</b> apuntar · <b>Clic</b> disparar · <b>Esc</b> salir'
-        : online ? `${Voz.disponible() ? '<b>K</b> micrófono · ' : ''}<b>Esc</b> opciones del duelo` : '<b>M</b> medición · <b>V</b> plano · <b>T</b> bloqueo/estilo · <b>Esc</b> pausa');
+    const b = (accion) => `<b>${teclaDe(accion)}</b>`;
+    const mover = `<b>${['adelante', 'izq', 'atras', 'der'].map(teclaDe).join('')}</b>`;
+    hud.ayudaTeclas(tipo === 'recorrido' ? `${mover} moverte · ${b('saltar')} saltar · <b>Esc</b> salir`
+      : tipo ? `<b>Mouse</b> apuntar · ${b('disparar')} disparar · <b>Esc</b> salir`
+        : online ? `${Voz.disponible() ? '<b>K</b> micrófono · ' : ''}<b>Esc</b> opciones del duelo` : `${b('medir')} medición · ${b('vista')} plano · ${b('estilo')} bloqueo/estilo · <b>Esc</b> pausa`);
   }
   const conMic = online && Voz.disponible();
   montarInterruptorMic(conMic);

@@ -283,7 +283,7 @@ export const costaLarga = arena({
 }, {
   ancho: 44, largo: 120, base: 55,
   bordes: perimetro(22, 60, 'murete_volcanico', 1.57, .95),
-  medios: [roca('ahu_central', 0, 0, 8, 3.5, 3.2, 0)],
+  medios: [], // sin roca central (la sacó el usuario): las rocas de los costados dan la cobertura
   lado: [
     pieza('pirca_caleta', 'murete_volcanico', 0, 51, 6.1, .86, 2.35, { tipo: 'cobertura_alta' }),
     roca('basalto_caleta', -12, 45, 4.5, 4, 3, -.1), roca('basalto_bajo_caleta', 10, 38, 5, 3.2, 1.2, .2),

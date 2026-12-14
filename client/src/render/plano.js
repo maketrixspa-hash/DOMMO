@@ -20,7 +20,7 @@ export function dibujarPlano(g, mapa, ancho, alto, { margen = 3, fondo = '#141a1
     g.save();
     g.translate(ox + c.cx * escala, oz + c.cz * escala);
     g.rotate(-c.rot);
-    g.fillStyle = c.puerta ? '#8a6a3c' : c.tipo === 'entrepiso' ? 'rgba(120,130,150,.45)' : c.opaca === false ? '#5d8fa3' : c.y1 > 1.6 ? '#5f685f' : '#3d4a44';
+    g.fillStyle = c.puerta ? '#8a6a3c' : c.tipo === 'baranda' ? '#b79a3a' : c.tipo === 'entrepiso' ? 'rgba(120,130,150,.45)' : c.opaca === false ? '#5d8fa3' : c.y1 > 1.6 ? '#5f685f' : '#3d4a44';
     g.fillRect(-c.hw * escala, -c.hd * escala, 2 * c.hw * escala, 2 * c.hd * escala);
     g.restore();
   }

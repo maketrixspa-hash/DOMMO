@@ -84,9 +84,11 @@ function vagonRecorrible() {
     // Laterales con los dos vanos, testeros y techo.
     ...muroConVanos(nombre, 'z', -z1 + T, z1 - T, -x1, -x1 + T, alto, vanos, { tipo: 'vagon', visual: 'ninguno' }, V.piso, 'vagon_oeste'),
     ...muroConVanos(nombre, 'z', -z1 + T, z1 - T, x1 - T, x1, alto, vanos, { tipo: 'vagon', visual: 'ninguno' }, V.piso, 'vagon_este'),
-    { id: 'vagon_testero_s', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: z1 - T / 2, w: V.w, d: T, h: alto, y0: V.piso },
-    { id: 'vagon_testero_n', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: -z1 + T / 2, w: V.w, d: T, h: alto, y0: V.piso },
-    { id: 'vagon_techo', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: 0, w: V.w, d: V.d, h: V.h - V.techo, y0: V.techo },
+    { id: 'vagon_testero_s', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: z1 - 0.05 - T / 2, w: V.w - 0.1, d: T, h: alto, y0: V.piso },
+    { id: 'vagon_testero_n', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: -z1 + 0.05 + T / 2, w: V.w - 0.1, d: T, h: alto, y0: V.piso },
+    // Techo abovedado: capas que se angostan como el arco dibujado (flecha de 0,25 m).
+    ...[[0, 0.06, 0.92], [0.06, 0.14, 0.75], [0.14, 0.2, 0.55], [0.2, 0.26, 0.28]].map(([a, b, f], i) => (
+      { id: `vagon_techo_${i}`, tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: 0, w: V.w * f, d: V.d - 0.1, h: b - a, y0: V.techo + a })),
   ];
   for (const [i, z] of V.pasos.entries()) {
     for (const s of [-1, 1]) {

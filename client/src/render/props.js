@@ -488,6 +488,14 @@ export function vagonAbierto(w, d, medidas, { sombra = true } = {}) {
   const geoTecho = new THREE.ExtrudeGeometry(arco, { depth: L, bevelEnabled: false, curveSegments: 12 });
   geoTecho.translate(0, 0, -L / 2);
   g.add(malla(geoTecho, m.aceroRojo, 0, yTecho + 0.02, 0));
+  // Tímpanos: cierran el arco sobre cada testero (antes se veía el hueco y la colisión lo tapaba sin dibujo).
+  const timpano = new THREE.Shape();
+  timpano.moveTo(-W / 2 + 0.05, -0.06); timpano.quadraticCurveTo(0, 0.46, W / 2 - 0.05, -0.06); timpano.closePath();
+  for (const s of [-1, 1]) {
+    const geo = new THREE.ExtrudeGeometry(timpano, { depth: 0.04, bevelEnabled: false, curveSegments: 10 });
+    geo.translate(0, 0, -0.02);
+    g.add(malla(geo, m.aceroRojo, 0, yTecho + 0.02, s * (L / 2 - 0.06)));
+  }
   g.add(bisel(0.5, 0.04, L - 0.3, m.aceroOscuro, 0, h - 0.02, 0, 0.008));
   if (sombra) g.add(sombraContacto(W, L, 0.012, 0.6));
   return g;

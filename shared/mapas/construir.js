@@ -1,5 +1,6 @@
 // Utilidades para describir mapas como listas de cajas.
 import { caja } from '../geometria.js';
+import { ajustarFormas } from './formas.js';
 
 let contador = 0;
 export function nuevaCaja(props) {
@@ -25,7 +26,7 @@ export function espejoX(def) {
 }
 
 export function definirMapa(meta, defs, extras = []) {
-  const cajas = [...defs.map((d) => nuevaCaja(d)), ...extras];
+  const cajas = [...ajustarFormas(defs).map((d) => nuevaCaja(d)), ...extras];
   return { ...meta, cajas };
 }
 

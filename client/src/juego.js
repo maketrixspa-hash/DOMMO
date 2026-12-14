@@ -1,4 +1,5 @@
 import { rivalPractica } from './perfiles.js';
+import { teclaDe } from './entrada/teclado.js';
 // Prototipo jugable (entrega 1): recorrido del Patio Ferroviario con rival de práctica, rondas locales y medición.
 // La lógica de movimiento e impactos viene de /shared: la misma que usará el servidor autoritativo en la entrega 2.
 import * as THREE from 'three';
@@ -1056,15 +1057,15 @@ export class Juego {
   pasoTutorial() {
     const t = this.tutorial, s = this.yo.estado, tactil = this.movil;
     const PASOS = [
-      { texto: tactil ? 'Compra un chaleco y una granada de humo con sus botones' : 'Compra un chaleco con <kbd>B</kbd> y una granada de humo con <kbd>G</kbd>',
+      { texto: tactil ? 'Compra un chaleco y una granada de humo con sus botones' : `Compra un chaleco con <kbd>${teclaDe('comprar')}</kbd> y una granada de humo con <kbd>${teclaDe('humo')}</kbd>`,
         listo: () => this.cuenta.chaleco && this.cuenta.granadas?.humo > 0 },
-      { texto: tactil ? 'Muévete con el joystick izquierdo: avanza unos metros' : 'Muévete con <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>: avanza unos metros',
+      { texto: tactil ? 'Muévete con el joystick izquierdo: avanza unos metros' : `Muévete con ${['adelante', 'izq', 'atras', 'der'].map((a) => `<kbd>${teclaDe(a)}</kbd>`).join('')}: avanza unos metros`,
         listo: () => t.recorrido > 6 },
-      { texto: tactil ? 'Corre y toca Arrastrarse para barrerte' : 'Corre y pulsa <kbd>P</kbd> para barrerte',
+      { texto: tactil ? 'Corre y toca Arrastrarse para barrerte' : `Corre y pulsa <kbd>${teclaDe('arrastrarse')}</kbd> para barrerte`,
         listo: () => s.barrida > 0 },
-      { texto: tactil ? 'Asómate con los botones ◀ ▶' : 'Asómate con <kbd>Z</kbd> o <kbd>X</kbd> (mantén)',
+      { texto: tactil ? 'Asómate con los botones ◀ ▶' : `Asómate con <kbd>${teclaDe('asomarIzq')}</kbd> o <kbd>${teclaDe('asomarDer')}</kbd> (mantén)`,
         listo: () => Math.abs(s.inclinacion || 0) > 0.5 },
-      { texto: tactil ? 'Lanza el humo con su botón' : 'Lanza el humo con <kbd>G</kbd>', listo: () => this.practica.granadas > 0 },
+      { texto: tactil ? 'Lanza el humo con su botón' : `Lanza el humo con <kbd>${teclaDe('humo')}</kbd>`, listo: () => this.practica.granadas > 0 },
       { texto: 'Busca al rival y elimínalo (está quieto)', listo: () => this.practica.bajas > 0 },
     ];
     if (t.ultimo) t.recorrido += Math.hypot(s.x - t.ultimo[0], s.z - t.ultimo[1]);

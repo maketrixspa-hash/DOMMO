@@ -1,4 +1,5 @@
 // Interfaz en partida: salud, munición, tiempo, marcador, mira, avisos y panel de medición.
+import { teclaDe } from './entrada/teclado.js';
 export class Hud {
   constructor(raiz) {
     this.raiz = raiz;
@@ -113,11 +114,12 @@ export class Hud {
       this.cajaUsar = Object.assign(document.createElement('div'), { className: 'hud-usar', hidden: true });
       this.raiz.append(this.cajaUsar);
     }
-    const textoUsar = e.puerta && !e.tactil ? `<b>E</b> ${e.puerta === 'abierta' ? 'Cerrar' : 'Abrir'} puerta` : '';
+    const textoUsar = e.puerta && !e.tactil ? `<b>${teclaDe('usar')}</b> ${e.puerta === 'abierta' ? 'Cerrar' : 'Abrir'} puerta` : '';
     if (this.prev.usar !== textoUsar) { this.prev.usar = textoUsar; this.cajaUsar.innerHTML = textoUsar; this.cajaUsar.hidden = !textoUsar; }
     cuerpo.toggle('tiene-humo', humo);
     cuerpo.toggle('tiene-cegadora', cegadora);
-    const textoCompra = [opciones.chaleco && '<b>B</b> Chaleco $20', opciones.humo && '<b>G</b> Humo $10', opciones.cegadora && '<b>H</b> Cegadora $10']
+    const textoCompra = [opciones.chaleco && `<b>${teclaDe('comprar')}</b> Chaleco $20`, opciones.humo && `<b>${teclaDe('humo')}</b> Humo $10`,
+      opciones.cegadora && `<b>${teclaDe('cegadora')}</b> Cegadora $10`]
       .filter(Boolean).join(' · ');
     if (this.prev.compra !== textoCompra) { this.prev.compra = textoCompra; this.r.compra.innerHTML = textoCompra; }
     if (this.r.compra.hidden === (compra && !e.tactil)) this.r.compra.hidden = !(compra && !e.tactil);

@@ -1,67 +1,122 @@
 // Teclado y mouse (PC). WASD, mouse con bloqueo de puntero, sensibilidad ajustable.
-const TECLAS = {
-  KeyW: ['mov', 'adelante'], ArrowUp: ['mov', 'adelante'],
-  KeyS: ['mov', 'atras'], ArrowDown: ['mov', 'atras'],
-  KeyA: ['mov', 'izq'], ArrowLeft: ['mov', 'izq'],
-  KeyD: ['mov', 'der'], ArrowRight: ['mov', 'der'],
-  ShiftLeft: ['hold', 'caminar'], ShiftRight: ['hold', 'caminar'],
-  ControlLeft: ['hold', 'agachar'], KeyC: ['hold', 'agachar'],
-  KeyP: ['alternar', 'arrastrarse'],
-  Space: ['pulso', 'saltar'], KeyR: ['pulso', 'recargar'],
-  KeyQ: ['pulso', 'cambiarArma'], KeyB: ['pulso', 'comprar'],
-  KeyZ: ['hold', 'asomarIzq'], KeyX: ['hold', 'asomarDer'],
-  KeyG: ['pulso', 'humo'], KeyH: ['pulso', 'cegadora'], KeyE: ['pulso', 'usar'],
-  KeyM: ['pulso', 'medir'], KeyV: ['pulso', 'vista'], KeyT: ['pulso', 'estilo'],
-  KeyF: ['pulso', 'animRival'], KeyN: ['pulso', 'reiniciarRonda'],
-};
+// Controles del PC. Cada acción tiene dos teclas (o botones del mouse); el jugador las cambia en Configuración →
+// Teclado y mouse, y una tecla nunca queda en dos acciones. tipo: mov (moverse), hold (mantener), alternar,
+// pulso (una vez) y mira (mantener o alternar según "Mira en PC").
+export const CONTROLES_PC = [
+  { accion: 'adelante', nombre: 'Avanzar', tipo: 'mov', teclas: ['KeyW', 'ArrowUp'] },
+  { accion: 'atras', nombre: 'Retroceder', tipo: 'mov', teclas: ['KeyS', 'ArrowDown'] },
+  { accion: 'izq', nombre: 'Izquierda', tipo: 'mov', teclas: ['KeyA', 'ArrowLeft'] },
+  { accion: 'der', nombre: 'Derecha', tipo: 'mov', teclas: ['KeyD', 'ArrowRight'] },
+  { accion: 'disparar', nombre: 'Disparar', tipo: 'hold', teclas: ['Mouse0'] },
+  { accion: 'apuntar', nombre: 'Apuntar', tipo: 'mira', teclas: ['Mouse2'] },
+  { accion: 'cambiarArma', nombre: 'Alternar arma y cuchillo', tipo: 'pulso', teclas: ['KeyQ'] },
+  { accion: 'recargar', nombre: 'Recargar', tipo: 'pulso', teclas: ['KeyR'] },
+  { accion: 'comprar', nombre: 'Comprar chaleco', tipo: 'pulso', teclas: ['KeyB'] },
+  { accion: 'saltar', nombre: 'Saltar', tipo: 'pulso', teclas: ['Space'] },
+  { accion: 'agachar', nombre: 'Agacharse', tipo: 'hold', teclas: ['ControlLeft', 'KeyC'] },
+  { accion: 'arrastrarse', nombre: 'Arrastrarse (corriendo: barrida)', tipo: 'alternar', teclas: ['KeyP'] },
+  { accion: 'caminar', nombre: 'Caminar en silencio', tipo: 'hold', teclas: ['ShiftLeft', 'ShiftRight'] },
+  { accion: 'asomarIzq', nombre: 'Asomarse a la izquierda', tipo: 'hold', teclas: ['KeyZ'] },
+  { accion: 'asomarDer', nombre: 'Asomarse a la derecha', tipo: 'hold', teclas: ['KeyX'] },
+  { accion: 'humo', nombre: 'Granada de humo', tipo: 'pulso', teclas: ['KeyG'] },
+  { accion: 'cegadora', nombre: 'Cegadora', tipo: 'pulso', teclas: ['KeyH'] },
+  { accion: 'usar', nombre: 'Abrir y cerrar puertas', tipo: 'pulso', teclas: ['KeyE'] },
+  { accion: 'medir', nombre: 'Medición (práctica)', tipo: 'pulso', teclas: ['KeyM'] },
+  { accion: 'vista', nombre: 'Vista de plano (práctica)', tipo: 'pulso', teclas: ['KeyV'] },
+  { accion: 'estilo', nombre: 'Bloqueo y estilo (práctica)', tipo: 'pulso', teclas: ['KeyT'] },
+  { accion: 'reiniciarRonda', nombre: 'Reiniciar duelo (práctica)', tipo: 'pulso', teclas: ['KeyN'] },
+  { accion: 'animRival', nombre: 'Animación del rival (práctica)', tipo: 'pulso', teclas: ['KeyF'] },
+];
 
-export const ACCIONES_REASIGNABLES = {
-  cambiarArma: ['Arma y cuchillo', 'KeyQ'], recargar: ['Recargar', 'KeyR'],
-  comprar: ['Comprar chaleco', 'KeyB'], saltar: ['Saltar', 'Space'], arrastrarse: ['Arrastrarse', 'KeyP'],
-};
-
-// K queda para hablar con el rival (voz en línea), por eso no se ofrece para reasignar.
-export const teclasLibres = ['KeyY', 'KeyJ', 'KeyL', 'KeyI', 'KeyO', 'KeyU'];
+// Fijas: Esc (pausa), K (micrófono en línea), F8 (clip) y las del navegador o el sistema.
 export const TECLA_VOZ = 'KeyK';
+export const TECLAS_RESERVADAS = ['Escape', TECLA_VOZ, 'F8', 'F5', 'F11', 'F12', 'Tab', 'MetaLeft', 'MetaRight', 'Backspace', 'ContextMenu'];
+const VALIDA = /^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|F\d{1,2}|Space|Enter|(Shift|Control|Alt)(Left|Right)|Mouse[0-4]|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlBackslash|CapsLock|Insert|Delete|Home|End|Page(Up|Down))$/;
+export const teclaValida = (c) => typeof c === 'string' && VALIDA.test(c) && !TECLAS_RESERVADAS.includes(c);
+
+// Teclas de cada acción con lo elegido por el jugador; lo suyo manda y lo que choca se descarta (nunca se repite).
+// Formato guardado: opciones.teclasPC = { accion: [tecla | null, tecla | null] }. Lee también el formato viejo
+// (opciones.teclas = { accion: 'KeyY' }, solo cinco acciones).
+export function teclasConfiguradas(opciones = {}) {
+  const propias = opciones.teclasPC ?? {}, viejas = opciones.teclas ?? {};
+  const res = {}, usadas = new Set();
+  const tomar = (t) => { if (!teclaValida(t) || usadas.has(t)) return null; usadas.add(t); return t; };
+  for (const c of CONTROLES_PC) {
+    let p = propias[c.accion];
+    if (!Array.isArray(p) && teclaValida(viejas[c.accion])) p = [viejas[c.accion], c.teclas[1] ?? null];
+    if (Array.isArray(p)) res[c.accion] = [tomar(p[0]), tomar(p[1])];
+  }
+  for (const c of CONTROLES_PC) if (!res[c.accion]) res[c.accion] = [tomar(c.teclas[0]), tomar(c.teclas[1])];
+  return res;
+}
+
+const FLECHAS = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+const RATON = { Mouse0: 'Clic izq.', Mouse1: 'Clic central', Mouse2: 'Clic der.', Mouse3: 'Mouse atrás', Mouse4: 'Mouse adelante' };
+export function etiquetaTecla(c) {
+  if (!c) return '—';
+  if (RATON[c]) return RATON[c];
+  if (FLECHAS[c]) return FLECHAS[c];
+  if (c.startsWith('Key')) return c.slice(3);
+  if (c.startsWith('Digit')) return c.slice(5);
+  if (c.startsWith('Numpad')) return `Num ${c.slice(6)}`;
+  const nombres = { Space: 'Espacio', ShiftLeft: 'Shift', ShiftRight: 'Shift der.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl der.',
+    AltLeft: 'Alt', AltRight: 'Alt der.', Enter: 'Enter', CapsLock: 'Bloq Mayús', Delete: 'Supr', Insert: 'Insert', Home: 'Inicio', End: 'Fin',
+    PageUp: 'Re Pág', PageDown: 'Av Pág', // signos según el teclado latinoamericano
+    Backquote: '|', Minus: "'", Equal: '¿', BracketLeft: '´', BracketRight: '+', Backslash: '}',
+    Semicolon: 'Ñ', Quote: '{', Comma: ',', Period: '.', Slash: '-', IntlBackslash: '<' };
+  return nombres[c] ?? c;
+}
+
+// Asignación vigente (la cambia la configuración sin reconectar el teclado) y la tecla que se muestra en las ayudas.
+let asignacion = teclasConfiguradas();
+let porCodigo = new Map();
+export function fijarTeclas(opciones) {
+  asignacion = teclasConfiguradas(opciones);
+  porCodigo = new Map();
+  for (const c of CONTROLES_PC) for (const t of asignacion[c.accion]) if (t) porCodigo.set(t, c);
+}
+fijarTeclas({});
+export const teclasDe = (accion) => (asignacion[accion] ?? []).filter(Boolean);
+export const teclaDe = (accion) => etiquetaTecla(teclasDe(accion)[0]);
+// "W A S D", "Ctrl / C": todas las teclas de una acción para las ayudas.
+export const teclasTexto = (accion, sep = ' / ') => teclasDe(accion).map(etiquetaTecla).join(sep) || 'sin tecla';
 
 export function conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero } = {}) {
-  const teclas = { ...TECLAS };
-  for (const [accion, [, predeterminada]] of Object.entries(ACCIONES_REASIGNABLES)) {
-    const elegida = opciones.teclas?.[accion];
-    if (!teclasLibres.includes(elegida) || teclas[elegida]) continue;
-    teclas[elegida] = teclas[predeterminada];
-    delete teclas[predeterminada];
-  }
+  fijarTeclas(opciones);
   const presionadas = new Set();
+  const apretar = (codigo, repetida) => {
+    const c = porCodigo.get(codigo);
+    if (!c) return false;
+    presionadas.add(codigo);
+    if (c.tipo === 'mov') entrada.teclasMov[c.accion] = 1;
+    else if (c.tipo === 'hold') {
+      entrada.mantener[c.accion] = true;
+      if (c.accion === 'agachar') entrada.mantener.arrastrarse = false;
+    } else if (c.tipo === 'mira') entrada.mantener.apuntar = opciones.miraPC === 'alternar' ? (repetida ? entrada.mantener.apuntar : !entrada.mantener.apuntar) : true;
+    else if (c.tipo === 'alternar') { if (!repetida) entrada.mantener[c.accion] = !entrada.mantener[c.accion]; }
+    else if (!repetida) entrada.pulsar(c.accion);
+    return true;
+  };
+  const soltar = (codigo) => {
+    presionadas.delete(codigo);
+    const c = porCodigo.get(codigo);
+    if (!c) return;
+    if ([...presionadas].some((otro) => porCodigo.get(otro) === c)) return; // la otra tecla de la acción sigue apretada
+    if (c.tipo === 'mov') entrada.teclasMov[c.accion] = 0;
+    else if (c.tipo === 'hold') entrada.mantener[c.accion] = false;
+    else if (c.tipo === 'mira' && opciones.miraPC !== 'alternar') entrada.mantener.apuntar = false;
+  };
   const abajo = (e) => {
-    const t = teclas[e.code];
-    if (!t || e.target?.matches?.('input, select, textarea, [contenteditable="true"]')) return;
-    e.preventDefault();
-    presionadas.add(e.code);
-    if (t[0] === 'mov') entrada.teclasMov[t[1]] = 1;
-    else if (t[0] === 'hold') {
-      entrada.mantener[t[1]] = true;
-      if (t[1] === 'agachar') entrada.mantener.arrastrarse = false;
-    }
-    else if (t[0] === 'alternar') { if (!e.repeat) entrada.mantener[t[1]] = !entrada.mantener[t[1]]; }
-    else if (!e.repeat) entrada.pulsar(t[1]);
+    if (e.target?.matches?.('input, select, textarea, [contenteditable="true"]') || e.target?.closest?.('.editor-teclas')) return;
+    if (apretar(e.code, e.repeat)) e.preventDefault();
   };
-  const arriba = (e) => {
-    presionadas.delete(e.code);
-    const t = teclas[e.code];
-    if (!t) return;
-    if ([...presionadas].some((c) => teclas[c]?.[1] === t[1])) return;
-    if (t[0] === 'mov') entrada.teclasMov[t[1]] = 0;
-    else if (t[0] === 'hold') entrada.mantener[t[1]] = false;
-  };
+  const arriba = (e) => soltar(e.code);
   const mouseAbajo = (e) => {
     if (document.pointerLockElement !== lienzo) return;
-    if (e.button === 0) entrada.mantener.disparar = true;
-    if (e.button === 2) entrada.mantener.apuntar = opciones.miraPC === 'alternar' ? !entrada.mantener.apuntar : true;
+    if (apretar(`Mouse${e.button}`, false) && e.button > 2) e.preventDefault(); // los laterales no navegan
   };
   const mouseArriba = (e) => {
-    if (e.button === 0) entrada.mantener.disparar = false;
-    if (e.button === 2 && opciones.miraPC !== 'alternar') entrada.mantener.apuntar = false;
+    if (porCodigo.has(`Mouse${e.button}`)) { soltar(`Mouse${e.button}`); if (e.button > 2) e.preventDefault(); }
   };
   const mover = (e) => {
     if (document.pointerLockElement !== lienzo) return;

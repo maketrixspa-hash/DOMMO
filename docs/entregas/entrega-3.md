@@ -4,6 +4,39 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Sin bordes invisibles, roca central fuera de Costa Larga y todas las teclas del PC editables · 14 de diciembre de 2026
+
+Pedido del usuario: (1) sacar la roca grande del centro (captura con moáis atrás); (2) «estos botones tienen que ser editables y que no se repitan con otro», sobre la lista de teclas de la ayuda; (3) «casi todos los mapas tienen un borde invisible, tienen que tener el contorno lo más cercano al diseño posible», con una captura de balas pegadas en el aire junto a una roca.
+
+**Roca.** La de la captura era el «Ahu central» de Costa Larga (8 × 3,5 m): se comparó la vista en el juego con la de Rapa Nui y coincidía con Costa Larga. Se sacó (`medios: []` en `shared/mapas/arenas.js`). Las rocas de los costados siguen dando cobertura y las apariciones siguen sin verse entre sí.
+
+**Teclas.** Antes solo cinco acciones se podían cambiar, y solo a seis letras fijas.
+- Ahora se cambian todas: moverse, disparar, apuntar, arma, recargar, comprar, saltar, agacharse, arrastrarse, caminar, asomarse, granadas, puertas y las de práctica. Cada acción tiene dos casillas en Configuración → Teclado y mouse → Teclas.
+- Se toca una casilla y se aprieta la tecla o el botón del mouse (también los laterales). Si otra acción la usaba, las dos se intercambian, y el aviso dice qué cambió: nunca quedan dos acciones con la misma tecla.
+- Esc cancela, Retroceso deja la casilla vacía y «Restaurar teclas» vuelve a las de siempre. Esc (pausa), K (micrófono) y F8 (clip) quedan reservadas.
+- La lista de la ayuda, la ayuda en partida, el aviso de puerta, los de compra y la primera partida guiada muestran las teclas elegidas.
+- La elección vieja (formato de cinco acciones) se respeta.
+- Código: `client/src/entrada/teclado.js` (`CONTROLES_PC`, `teclasConfiguradas`, `fijarTeclas`) y `client/src/entrada/ajustes.js`.
+
+**Bordes invisibles.** Se armó una auditoría en el navegador: dispara rayos contra cada caja de colisión, de todos los lados y desde arriba, y compara dónde choca la bala con dónde está el dibujo. Se pasó por los 11 mapas. Problemas encontrados y arreglo:
+- *Rocas* (Torres del Paine, Rapa Nui, Valle del Glaciar, Costa Larga): el dibujo es redondeado y se angosta hacia arriba, pero chocaban con la caja entera. Ahora cada roca choca con 4 capas de 5 cajas que siguen su contorno.
+- *Autos volcados* (Calle Volcada): chocaban como caja; ahora cuentan carrocería, cabina, techo y ruedas. El utilitario de costado además se dibujaba corrido medio ancho fuera de su colisión: se corrigió el dibujo.
+- *Turbinas* (Central Invernal): son cilindros con una carcasa espiral; ahora chocan por capas circulares.
+- *Cercos de tablas*, *carro de sopaipillas* (ahora también choca el toldo), *andamio* (solo los tablones; debajo hay aire), *mesa volcada* (la cubierta y las patas), *jardineras*, *techo de las casas* (escalones que siguen las dos aguas), *techo del andén* y el bajo del *vagón*: cada uno choca con su forma.
+- *Vagón*: el techo abovedado choca por capas y se dibujaron los tímpanos que cierran el arco en los extremos.
+- *Contenedor abierto*: el dintel de las puntas se dibuja tan alto como el que choca.
+- *Barandas*: atajan al jugador, pero las balas y la vista pasan entre los barrotes.
+- Lo que se rompe o se abre (pallets, vidrios, puertas) sigue siendo una sola caja.
+- El cambio es general: `shared/mapas/formas.js` (`ajustarFormas`, lo aplica `definirMapa`) deja la pieza solo como dibujo y agrega las cajas que chocan. Vale igual en el servidor y en el cliente.
+
+**Pruebas.**
+- `npm test`: 182 de 182. Nuevo `tests/formasYteclas.test.js` (7 pruebas). Ajustado `tests/centralInvernal.test.js`: la turbina frena en el borde dibujado, a 1,47 m del centro y no a 1,6.
+- Build OK.
+- En el panel: auditoría sin bordes invisibles en los 11 mapas. Solo quedan diferencias menores a 0,4 m (el rebaje de la puerta de las bodegas, el vidrio del carro) y los peldaños de alto 0 de Central, que no chocan con nada.
+- Teclas probadas en el panel: el intercambio Recargar ↔ Saltar funciona, Esc cancela, K se rechaza, se acepta un botón lateral del mouse, no quedan teclas repetidas y la elección se guarda. En partida, Espacio recargó y R saltó.
+
+**Pendiente.** Probarlo en un duelo en línea real y en un iPhone. El servidor del PC y Vercel no se han vuelto a publicar con este cambio.
+
 ### Estructuras que se recorren, puertas con Usar, y arreglos del inicio y los controles en iPhone · 14 de diciembre de 2026
 
 Pedido del usuario (con capturas de un iPhone en horizontal): (1) en el inicio, la imagen tapa lo de la derecha: la imagen debe quedar de fondo y los botones delante; (2) al morir aparece y parpadea "Sin munición"; (3) el botón de disparar se mueve en Configuración pero en el iPhone sigue quedando mal; (4) que todas las puertas de los mapas se abran con el botón; (5) que las estructuras estén abiertas (por ejemplo, las tiendas del mall); (6) que el tren se pueda cruzar por dentro, con dos pasadizos que lo atraviesen y dejen ver al otro lado, y lo mismo con lo ancho de los demás mapas.
