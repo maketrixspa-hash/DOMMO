@@ -1,10 +1,25 @@
-export function conectarPantallaCompleta(usaTactil) {
+// antes(): se llama antes de entrar a pantalla completa (p. ej. para pedir el micrófono); devuelve true si
+// mostró un aviso del sistema, porque entonces el navegador ya no acepta ese mismo toque para la pantalla completa.
+export function conectarPantallaCompleta(usaTactil, { antes } = {}) {
   const raiz = document.documentElement;
   const botones = document.querySelectorAll('[data-pantalla-completa]');
   const aviso = document.querySelector('#estado-pantalla-completa');
   const completa = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
   const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let cambiando = false, orientacion = false, plazo;
+  let cambiando = false, orientacion = false, plazo, plazoVolver;
+  let deseada = false; // el jugador la activó y no la ha quitado él
+
+  // Si el sistema quita la pantalla completa (aviso de permisos, notificación…), queda un botón para volver.
+  const volver = document.createElement('button');
+  volver.type = 'button';
+  volver.className = 'volver-completa primario';
+  volver.textContent = '⛶ Volver a pantalla completa';
+  volver.hidden = true;
+  document.body.append(volver);
+  volver.addEventListener('click', async () => {
+    volver.hidden = true;
+    try { await (raiz.requestFullscreen?.({ navigationUI: 'hide' }) ?? raiz.webkitRequestFullscreen?.()); } catch { /* el navegador no la dio */ }
+  });
 
   function informar(mensaje) {
     clearTimeout(plazo);
@@ -22,6 +37,12 @@ export function conectarPantallaCompleta(usaTactil) {
 
   function sincronizar() {
     const activa = completa();
+    clearTimeout(plazoVolver);
+    if (activa) volver.hidden = true;
+    else if (deseada && !cambiando && usaTactil()) {
+      volver.hidden = false;
+      plazoVolver = setTimeout(() => { volver.hidden = true; }, 15000);
+    }
     const etiqueta = activa ? 'Salir de pantalla completa' : 'Pantalla completa';
     for (const b of botones) {
       (b.querySelector('.texto-pantalla-completa') ?? b).textContent = etiqueta;
@@ -56,14 +77,21 @@ export function conectarPantallaCompleta(usaTactil) {
     clearTimeout(plazo);
     aviso.hidden = true;
     aviso.textContent = '';
+    let pidio = false;
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (document.webkitFullscreenElement) await document.webkitExitFullscreen();
-      else if (raiz.requestFullscreen && document.fullscreenEnabled !== false) await raiz.requestFullscreen({ navigationUI: 'hide' });
-      else if (raiz.webkitRequestFullscreen && document.webkitFullscreenEnabled) await raiz.webkitRequestFullscreen();
-      else alternativa();
+      if (document.fullscreenElement) { deseada = false; await document.exitFullscreen(); }
+      else if (document.webkitFullscreenElement) { deseada = false; await document.webkitExitFullscreen(); }
+      else {
+        pidio = !!(await antes?.());
+        if (raiz.requestFullscreen && document.fullscreenEnabled !== false) await raiz.requestFullscreen({ navigationUI: 'hide' });
+        else if (raiz.webkitRequestFullscreen && document.webkitFullscreenEnabled) await raiz.webkitRequestFullscreen();
+        else { alternativa(); return; }
+        deseada = true;
+      }
     } catch {
-      alternativa();
+      // Tras el aviso del micrófono el navegador exige un toque nuevo.
+      if (pidio) informar('Listo el micrófono. Toca otra vez "Pantalla completa".');
+      else alternativa();
     } finally {
       cambiando = false;
       sincronizar();

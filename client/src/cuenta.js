@@ -1,9 +1,11 @@
 // Cuenta, perfil y billetera de prueba (entrega 3). Habla con /api del servidor autoritativo.
-// La sesión de la cuenta (token) se guarda en este navegador; sin cuenta se juega como invitado.
+// La sesión (token) se guarda en este navegador: con "Recordarme" queda guardada (localStorage) y sin él
+// dura hasta cerrar la pestaña o la app (sessionStorage). Nunca se guarda la clave.
 import { clp, desglose, REGLA_REDONDEO, APUESTA } from '../../shared/apuesta.js';
 import { urlServidor } from './servidor.js';
 
 const CLAVE = 'dommo.cuenta.v1';
+const CLAVE_USUARIO = 'dommo.ultimoUsuario'; // solo el alias, para no tener que escribirlo de nuevo
 const $ = (s) => document.querySelector(s);
 
 const TEXTOS = {
@@ -41,7 +43,7 @@ const NOMBRES_MOV = {
 const NOMBRES_RES = { victoria: 'Victoria', derrota: 'Derrota', sin_ganador: 'Sin ganador', anulado: 'Anulado', abandono: 'Abandono', en_curso: 'En curso' };
 
 let token = null;
-try { token = localStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ }
+try { token = localStorage.getItem(CLAVE) ?? sessionStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ }
 let actual = null; // { cuenta, billetera }
 let ultimoError = null; // motivo del último fallo al cargar la cuenta (p. ej. sin_servidor)
 let alEntrar = null; // qué hacer cuando la puerta de ingreso deja pasar
@@ -53,9 +55,23 @@ export const tokenCuenta = () => token;
 export const cuentaActual = () => actual;
 export function alCambiarCuenta(f) { oyentes.add(f); }
 
-function fijarToken(t) {
+function fijarToken(t, recordar = true) {
   token = t;
-  try { if (t) localStorage.setItem(CLAVE, t); else localStorage.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+  try {
+    localStorage.removeItem(CLAVE);
+    sessionStorage.removeItem(CLAVE);
+    if (t) (recordar ? localStorage : sessionStorage).setItem(CLAVE, t);
+  } catch { /* sin almacenamiento */ }
+}
+function recordarUsuario(alias) {
+  try { if (alias) localStorage.setItem(CLAVE_USUARIO, alias); else localStorage.removeItem(CLAVE_USUARIO); } catch { /* sin almacenamiento */ }
+}
+function usuarioRecordado() { try { return localStorage.getItem(CLAVE_USUARIO) ?? ''; } catch { return ''; } }
+
+// La puerta de ingreso ocupa toda la pantalla (y pide girar el celular si está vertical, como el juego).
+function marcarPuerta(si) {
+  $('#pantalla-cuenta').classList.toggle('puerta', si);
+  document.body.classList.toggle('puerta-ingreso', si);
 }
 
 export async function api(ruta, cuerpo) {
@@ -174,11 +190,18 @@ function pintarCuenta() {
   $('#cuenta-dentro').hidden = !actual;
   // Sin sesión no se puede volver al menú: primero hay que ingresar (o crear la cuenta).
   const puerta = !actual;
-  $('#pantalla-cuenta').classList.toggle('puerta', puerta);
+  marcarPuerta(puerta);
   $('#puerta-cuenta').hidden = !puerta;
   $('#volver-cuenta').hidden = puerta;
-  $('#titulo-cuenta').textContent = puerta ? 'Ingresa para jugar' : 'Cuenta';
-  if (actual) pintarDentro();
+  $('#titulo-cuenta').textContent = puerta ? 'Entra y juega' : 'Cuenta';
+  if (puerta) {
+    const usuario = $('#form-ingresar [name=usuario]');
+    if (!usuario.value) usuario.value = usuarioRecordado();
+  }
+  if (actual) {
+    $('#sesion-alias').textContent = `Conectado como ${actual.cuenta.perfil.alias}`;
+    pintarDentro();
+  }
 }
 
 // Puerta de ingreso: al abrir el juego se carga la cuenta (perfil, rango y billetera) antes de mostrar el menú.
@@ -187,8 +210,9 @@ export async function exigirCuenta(continuar) {
   alEntrar = continuar ?? alEntrar;
   $('#menu').hidden = true;
   $('#pantalla-cuenta').hidden = false;
+  marcarPuerta(true);
   for (const id of ['#cuenta-fuera', '#cuenta-dentro', '#puerta-cuenta', '#volver-cuenta', '#reintentar-cuenta', '#entrenar-sin-conexion']) $(id).hidden = true;
-  $('#titulo-cuenta').textContent = 'DOMO';
+  $('#titulo-cuenta').textContent = '';
   $('#cargando-cuenta').hidden = false;
   mostrarAviso('');
   await refrescarCuenta();
@@ -206,11 +230,26 @@ export async function exigirCuenta(continuar) {
   if (ultimoError === 'sin_sesion') mostrarAviso(textoError('sin_sesion'));
   // Sin sesión guardada y sin internet: igual se puede entrar a practicar.
   if (!navigator.onLine) $('#entrenar-sin-conexion').hidden = false;
-  $('#form-ingresar [name=usuario]')?.focus({ preventScroll: true });
+  // En el celular no se abre el teclado solo: taparía la pantalla de ingreso.
+  if (!matchMedia('(pointer: coarse)').matches) {
+    const usuario = $('#form-ingresar [name=usuario]');
+    (usuario.value ? $('#form-ingresar [name=clave]') : usuario)?.focus({ preventScroll: true });
+  }
+}
+
+// Cerrar sesión desde cualquier parte del juego: vuelve a la puerta de ingreso.
+export async function cerrarSesion() {
+  try { await api('salir', {}); } catch { /* ya cerrada o sin servidor */ }
+  fijarToken(null);
+  actual = null;
+  sinConexion = false;
+  avisar();
+  await exigirCuenta();
+  mostrarAviso('Sesión cerrada.', true);
 }
 
 function entrarAlJuego() {
-  $('#pantalla-cuenta').classList.remove('puerta');
+  marcarPuerta(false);
   $('#pantalla-cuenta').hidden = true;
   $('#menu').hidden = false;
   const seguir = alEntrar;
@@ -225,7 +264,11 @@ export function abrirCuenta() {
   refrescarCuenta().then(pintarCuenta);
 }
 
-function datos(form) { return Object.fromEntries(new FormData(form).entries()); }
+function datos(form) {
+  const d = Object.fromEntries(new FormData(form).entries());
+  delete d.recordar; // es del navegador, no del servidor
+  return d;
+}
 
 export function conectarCuenta() {
   $('#abrir-cuenta').onclick = abrirCuenta;
@@ -240,20 +283,36 @@ export function conectarCuenta() {
       mostrarAviso('');
     };
   });
+  // Mostrar u ocultar la clave mientras se escribe.
+  document.querySelectorAll('.ver-clave').forEach((b) => {
+    b.onclick = () => {
+      const campo = b.previousElementSibling;
+      const ver = campo.type === 'password';
+      campo.type = ver ? 'text' : 'password';
+      b.textContent = ver ? 'Ocultar' : 'Ver';
+      b.setAttribute('aria-pressed', String(ver));
+      b.setAttribute('aria-label', ver ? 'Ocultar clave' : 'Mostrar clave');
+    };
+  });
   const entrar = async (ruta, form) => {
+    const boton = form.querySelector('button[type=submit]');
     try {
+      boton.disabled = true;
+      const recordar = form.querySelector('[name=recordar]')?.checked !== false;
       const r = await api(ruta, datos(form));
-      fijarToken(r.token);
+      fijarToken(r.token, recordar);
       form.reset();
+      form.querySelectorAll('.ver-clave').forEach((b) => { if (b.previousElementSibling.type === 'text') b.click(); });
       const puerta = $('#pantalla-cuenta').classList.contains('puerta');
       await refrescarCuenta();
+      recordarUsuario(recordar ? actual?.cuenta?.perfil?.alias : null);
       if (puerta && actual) { entrarAlJuego(); return; }
       pintarCuenta();
       mostrarAviso(ruta === 'registro' ? 'Cuenta creada. Tus primeras 5 partidas competitivas calibran tu rango.' : 'Sesión iniciada.', true);
     } catch (e) {
       mostrarAviso(textoError(e.message));
       if (e.message === 'sin_servidor' && alEntrar) $('#entrenar-sin-conexion').hidden = false;
-    }
+    } finally { boton.disabled = false; }
   };
   $('#form-ingresar').onsubmit = (e) => { e.preventDefault(); entrar('sesion', e.target); };
   $('#form-registro').onsubmit = (e) => { e.preventDefault(); entrar('registro', e.target); };
@@ -295,12 +354,5 @@ export function conectarCuenta() {
       pintarDentro();
     } catch (e) { mostrarAviso(textoError(e.message)); }
   };
-  $('#cerrar-sesion').onclick = async () => {
-    try { await api('salir', {}); } catch { /* ya cerrada */ }
-    fijarToken(null);
-    actual = null;
-    avisar();
-    pintarCuenta();
-    mostrarAviso('Sesión cerrada.');
-  };
+  $('#cerrar-sesion').onclick = () => cerrarSesion();
 }

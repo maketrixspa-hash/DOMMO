@@ -4,6 +4,66 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Logo, ingreso en horizontal, "Recordarme", cerrar sesión y micrófono antes de la pantalla completa · 14 de diciembre de 2026
+
+Cambios pedidos después de probar en un iPhone.
+
+**Logo**
+- Al agregar DOMO a la pantalla de inicio del iPhone aparecía una "D" en vez del ícono.
+- iOS busca primero `/apple-touch-icon.png` en la raíz del sitio. Ahora ese archivo existe, junto con `/apple-touch-icon-precomposed.png`, y el enlace apunta a la raíz. `tools/iconos.js` los genera junto con los demás íconos.
+- Quien ya agregó el acceso directo tiene que borrarlo y agregarlo otra vez, porque iOS guarda el ícono viejo.
+- El mismo logo, los dos paralelogramos ámbar, ahora está:
+  - en el encabezado del menú;
+  - en la pantalla de ingreso;
+  - en el aviso de girar el celular.
+- Es un solo `<symbol id="logo-domo">` en SVG dentro de `client/index.html`, con la misma geometría que los íconos.
+
+**Pantalla de ingreso**
+- Se arregló un error: los formularios de entrar y de crear cuenta se veían los dos a la vez, porque `.form-cuenta { display: grid }` anulaba el atributo `hidden`.
+- Diseño nuevo pensado para el celular en horizontal:
+  - a la izquierda, la marca (logo, DOMO, "Duelo táctico 1 vs. 1");
+  - a la derecha, un panel compacto con dos pestañas, "Entrar" y "Crear cuenta". "¿Olvidaste la clave?" quedó como enlace.
+- Los campos usan textos de ejemplo en vez de etiquetas largas (las etiquetas siguen ahí para los lectores de pantalla).
+- Crear cuenta pide solo alias, correo y clave, con un botón "Crear cuenta y jugar".
+- La clave tiene un botón "Ver" para mostrarla.
+- La letra de los campos es de 16 px para que iOS no acerque la pantalla al escribir.
+- Cabe sin desplazarse en 667×375 y en 844×390.
+- Con el celular vertical aparece "Gira tu celular a horizontal para jugar", igual que en la partida. En PC no cambia nada.
+
+**Recordarme**
+- Va marcado de inicio.
+- Marcado: la sesión queda guardada en `localStorage` y el juego recuerda el alias para escribirlo solo la próxima vez.
+- Sin marcar: la sesión dura hasta cerrar la pestaña o la app (`sessionStorage`).
+- La clave nunca se guarda. Los campos tienen los `autocomplete` correctos para que el llavero del celular ofrezca guardarla.
+
+**Cerrar sesión**
+- Hay un botón "Cerrar sesión" en Configuración, que se abre también desde el menú. Se oculta durante un duelo o mientras se está en una sala.
+- También hay uno arriba de la pantalla de Cuenta, que antes lo tenía al final.
+- Al cerrar sesión se vuelve a la pantalla de ingreso.
+
+**Micrófono antes de la pantalla completa**
+- El permiso del micrófono se pedía cuando aparecía el rival, en pleno duelo. El aviso del sistema sacaba al celular de la pantalla completa y no había cómo volver.
+- Ahora `Voz.prepararPermiso()` lo pide antes:
+  - al tocar "Pantalla completa", primero el micrófono y después la pantalla completa;
+  - al tocar "Jugar 1 vs. 1" o "Sala privada".
+- No pregunta si el permiso ya está dado o bloqueado, ni si la voz está apagada.
+- Si tras el aviso el navegador no acepta ese mismo toque, se pide tocar otra vez.
+- Si el sistema quita la pantalla completa sin que el jugador lo pida, aparece por 15 s el botón "⛶ Volver a pantalla completa".
+
+**Pruebas**
+- `npm test`: 151 de 151.
+- Revisión en el navegador, con un servidor de prueba aparte y una cuenta de prueba:
+  - en 844×390 y en 667×375 se ven las dos pestañas y todo cabe;
+  - crear la cuenta lleva directo al menú;
+  - con "Recordarme" la sesión queda en `localStorage`;
+  - cerrar sesión desde Configuración vuelve al ingreso con el alias ya escrito;
+  - al entrar sin "Recordarme" la sesión queda solo en la pestaña;
+  - en vertical con pantalla táctil aparece el aviso de girar.
+
+**Límites**
+- El permiso del micrófono y la pantalla completa no se probaron en un teléfono real.
+- iPhone en Safari no tiene pantalla completa: para eso hay que agregar DOMO a la pantalla de inicio.
+
 ### Siete mejoras: evento de Año Nuevo, juego instalable, amigos, ranking regional, giroscopio, vibración y cola por control · 14 de diciembre de 2026
 
 Ninguna de estas mejoras vende ventajas y el dinero real sigue apagado.

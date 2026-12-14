@@ -57,6 +57,24 @@ export class Voz extends EventTarget {
     return typeof RTCPeerConnection === 'function' && !!navigator.mediaDevices?.getUserMedia;
   }
 
+  // Pide el permiso del micrófono por adelantado, desde un toque en el menú y antes de la pantalla completa:
+  // si el aviso del sistema aparece en medio del duelo, el celular saca al juego de la pantalla completa.
+  // Devuelve true si mostró el aviso (entonces el toque ya no sirve para pedir la pantalla completa).
+  static #permisoListo = false;
+  static async prepararPermiso() {
+    if (!Voz.disponible() || Voz.#permisoListo) return false;
+    Voz.#permisoListo = true;
+    try {
+      const estado = await navigator.permissions?.query({ name: 'microphone' });
+      if (estado && estado.state !== 'prompt') return false; // ya concedido o bloqueado: no hay aviso
+    } catch { /* navegador sin consulta de permisos: se pide igual */ }
+    try {
+      const flujo = await navigator.mediaDevices.getUserMedia({ audio: true });
+      for (const pista of flujo.getTracks()) pista.stop();
+    } catch { /* rechazado: el duelo sigue sin micrófono y se avisa al intentar hablar */ }
+    return true;
+  }
+
   get estado() {
     return {
       modo: this.modo,

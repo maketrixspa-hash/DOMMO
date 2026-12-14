@@ -153,7 +153,7 @@ button:disabled { opacity: .48; }
   .arena-pie .acciones { flex: 1 0 auto; justify-content: end; gap: 6px; }
   .arena-pie .acciones button { flex: 0 1 auto; padding-inline: 10px; min-height: 44px; }
   #fin .menu, #opciones-duelo .menu, #sala .menu { width: min(530px, 96vw); }
-  :is(#fin, #opciones-duelo, #sala, #confirmar-apuesta, #pantalla-cuenta) .menu > .acciones { position: sticky; bottom: 0; padding: 6px; background: var(--arena-tinta); border-top: 1px solid var(--arena-borde); }
+  :is(#fin, #opciones-duelo, #sala, #confirmar-apuesta) .menu > .acciones, #pantalla-cuenta .puerta-cuerpo > .acciones { position: sticky; bottom: 0; padding: 6px; background: var(--arena-tinta); border-top: 1px solid var(--arena-borde); }
   #carga-duelo { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
   #carga-duelo h2 { font-size: clamp(31px, 10vh, 60px); }
   #carga-duelo .acciones { margin-top: 6px; }
@@ -314,3 +314,93 @@ button:disabled { opacity: .48; }
   background: linear-gradient(100deg, rgba(43, 24, 64, .92), rgba(20, 14, 40, .88) 60%, rgba(90, 40, 50, .85)); box-shadow: 0 0 18px rgba(247, 215, 116, .18); }
 .cartel-evento:disabled { opacity: .9; cursor: default; }
 .cartel-evento[hidden] { display: none; }
+
+/* ------------------------------------------------------------ logo de DOMO */
+.logo-domo { display: inline-block; flex: none; width: 1.3em; height: 1em; color: #efb548; vertical-align: middle; }
+#menu .marca-domo .logo-domo { width: 25px; height: 20px; filter: drop-shadow(0 0 6px #efb54855); }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ------------------------------------------------------------ puerta de ingreso (pensada para el celular en horizontal) */
+.form-cuenta[hidden] { display: none; }
+.puerta-marca { display: none; }
+#pantalla-cuenta.puerta {
+  align-items: flex-start; justify-content: flex-start;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(90deg, #1b1323f5 0%, #1b1323d9 46%, #1b1323a6 100%), url('/portada/domo-2030.webp') 65% center / cover, var(--arena-fondo);
+}
+#pantalla-cuenta.puerta .menu-cuenta {
+  margin: auto; width: min(860px, 100%); max-height: none; overflow: visible; padding: 0;
+  display: grid; grid-template-columns: minmax(0, .9fr) minmax(290px, 1.1fr); gap: clamp(18px, 5vw, 56px); align-items: center;
+  background: transparent; border: 0; box-shadow: none;
+}
+#pantalla-cuenta.puerta .puerta-marca { display: grid; justify-items: start; gap: 8px; }
+.puerta-marca .logo-domo { width: clamp(70px, 17vh, 120px); height: auto; aspect-ratio: 64 / 50; filter: drop-shadow(0 0 22px #efb54866); }
+.puerta-marca b { font-family: var(--arena-titulos); font-size: clamp(46px, 15vh, 92px); line-height: .9; letter-spacing: .06em; color: var(--arena-texto); }
+.puerta-marca span { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--arena-secundario); }
+#pantalla-cuenta.puerta .puerta-cuerpo {
+  padding: clamp(14px, 3.2vh, 24px) clamp(14px, 3vw, 24px); background: #23172bf2; border: 1px solid var(--arena-borde);
+  border-radius: 6px; box-shadow: 0 22px 60px #000b;
+}
+#pantalla-cuenta.puerta #titulo-cuenta { margin: 0 0 2px; font-size: 20px; letter-spacing: .02em; }
+#pantalla-cuenta.puerta #puerta-cuenta { margin: 0 0 12px; font-size: 13px; }
+#pantalla-cuenta.puerta .aviso-sala:empty { display: none; }
+#pantalla-cuenta.puerta .aviso-sala { margin: 8px 0 0; }
+#pantalla-cuenta.puerta .puerta-cuerpo > .acciones:not(:has(button:not([hidden]):not(#volver-cuenta))) { display: none; }
+
+.pestanas-cuenta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 10px; background: #150d1a; border: 1px solid var(--arena-borde); border-radius: 5px; }
+.pestanas-cuenta button { min-height: 38px; border: 0; border-radius: 3px; background: transparent; font-weight: 700; }
+.pestanas-cuenta button.activo { background: var(--arena-coral); color: var(--arena-tinta); }
+#cuenta-fuera .form-cuenta { margin: 0; gap: 8px; max-width: none; }
+#cuenta-fuera .campo { display: block; position: relative; }
+#cuenta-fuera .campo input {
+  width: 100%; min-height: 44px; padding: 0 12px; font-size: 16px; /* 16 px: iOS no acerca la vista al escribir */
+  color: var(--arena-texto); background: #150d1a; border: 1px solid var(--arena-borde); border-radius: 4px;
+}
+#cuenta-fuera .campo input::placeholder { color: #a8909f; }
+#cuenta-fuera .campo input:focus { outline: none; border-color: var(--arena-coral); box-shadow: 0 0 0 2px #ff807744; }
+#cuenta-fuera .campo-clave input { padding-right: 64px; }
+.ver-clave {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 10px;
+  font-size: 11px; border: 0; background: transparent; color: var(--arena-secundario);
+}
+.fila-recordar { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; font-size: 14px; }
+.form-cuenta .recordar { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--arena-texto); cursor: pointer; }
+.recordar input { width: 20px; height: 20px; margin: 0; accent-color: var(--arena-coral); }
+button.enlace { padding: 6px 0; border: 0; background: none; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ocre-claro); text-decoration: underline; }
+button.enlace:hover:not(:disabled) { background: none; color: #fff; }
+#cuenta-fuera .form-cuenta .primario { min-height: 48px; font-size: 16px; }
+.campo-con-boton { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+
+/* Sesión abierta: a la vista arriba de la cuenta y en Configuración. */
+.sesion-cuenta, .config-sesion { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; background: #150d1a; border: 1px solid var(--arena-borde); border-radius: 4px; font-size: 14px; }
+.config-sesion { margin: 0 0 10px; }
+.config-sesion[hidden] { display: none; }
+
+/* El juego se usa en horizontal: la puerta de ingreso también. */
+@media (orientation: portrait) and (pointer: coarse) { body.juego.puerta-ingreso .giro-celular { display: flex; } }
+@media (max-width: 640px) and (orientation: portrait) {
+  #pantalla-cuenta.puerta .menu-cuenta { grid-template-columns: 1fr; }
+  #pantalla-cuenta.puerta .puerta-marca { justify-items: center; }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  #pantalla-cuenta.puerta #puerta-cuenta { display: none; }
+  #pantalla-cuenta.puerta #titulo-cuenta { font-size: 17px; margin-bottom: 8px; }
+  #pantalla-cuenta.puerta .puerta-cuerpo { padding: 12px 14px; }
+  .pestanas-cuenta { margin-bottom: 8px; }
+  .pestanas-cuenta button { min-height: 34px; }
+  #cuenta-fuera .form-cuenta { gap: 6px; }
+  #cuenta-fuera .campo input { min-height: 40px; }
+  #cuenta-fuera .form-cuenta .primario { min-height: 44px; }
+  .fila-recordar { min-height: 30px; }
+}
+
+/* Volver a pantalla completa cuando el sistema la quitó (p. ej. al pedir el micrófono). */
+.volver-completa { position: fixed; z-index: 60; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); min-height: 44px; box-shadow: 0 8px 26px #000c; }
+.volver-completa[hidden] { display: none; }
+#titulo-cuenta:empty { display: none; }
+.pestanas-cuenta button.activo:hover:not(:disabled) { background: #ffaca3; color: var(--arena-tinta); }
+.pestanas-cuenta button:not(.activo):hover:not(:disabled) { background: #ffffff14; }
+#cuenta-fuera .ver-clave, #cuenta-fuera .ver-clave:hover:not(:disabled) { border: 0; background: transparent; box-shadow: none; }
+.giro-celular { flex-direction: column; gap: 18px; background: radial-gradient(ellipse at 50% 30%, #533044, var(--arena-fondo) 70%); color: var(--arena-texto); }
+.giro-celular .logo-domo { width: 92px; height: 72px; filter: drop-shadow(0 0 20px #efb54866); }
+.giro-celular p { margin: 0; max-width: 260px; font-size: 19px; line-height: 1.35; }

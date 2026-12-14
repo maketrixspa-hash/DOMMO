@@ -16,7 +16,7 @@ import { envolverConVibracion, puedeVibrar } from './entrada/hapticos.js';
 import { conectarConfiguracion } from './configuracion.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
 import { conectarProgreso, abrirProgreso, informarPractica, textoPremio, completarTutorial, tutorialHecho } from './progreso.js';
-import { conectarCuenta, exigirCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta, jugandoSinConexion } from './cuenta.js';
+import { conectarCuenta, exigirCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta, jugandoSinConexion, cerrarSesion } from './cuenta.js';
 import { desglose, clp, REGLA_REDONDEO } from '../../shared/apuesta.js';
 import { MINIJUEGOS } from '../../shared/minijuegos.js';
 import { ARMAS, esArma } from '../../shared/constantes.js';
@@ -231,10 +231,20 @@ let ultimoEstado = null;
 let eventosPendientes = [];
 let modo = 'practica';
 const usaTactil = () => opciones.controles === 'tactil' || (opciones.controles === 'auto' && esTactil());
-conectarPantallaCompleta(usaTactil);
+// El permiso del micrófono se pide en el menú (al tocar Pantalla completa o al ir a jugar en línea), nunca a
+// mitad del duelo: el aviso del sistema saca al celular de la pantalla completa.
+const prepararMicrofono = () => (opciones.modoVoz !== 'apagado' ? Voz.prepararPermiso() : false);
+conectarPantallaCompleta(usaTactil, { antes: prepararMicrofono });
+// Cerrar sesión desde Configuración (fuera de un duelo o una sala).
+function pintarSesionConfig() {
+  const c = cuentaActual();
+  $('#config-sesion').hidden = !c || salaActiva || document.body.classList.contains('en-partida');
+  if (c) $('#config-sesion-alias').textContent = `Conectado como ${c.cuenta.perfil.alias}`;
+}
+$('#cerrar-sesion-config').onclick = () => { $('#cerrar-config').click(); cerrarSesion(); };
 conectarConfiguracion({
   opciones, guardar, usaTactil, voz,
-  alAbrir: () => mostrarRendimiento($('#mediciones-rendimiento')),
+  alAbrir: () => { mostrarRendimiento($('#mediciones-rendimiento')); pintarSesionConfig(); },
   alCambiarImagen: () => juego?.aplicarImagen(),
   // Al cerrar, los botones táctiles de una partida en curso toman el nuevo tamaño, posición y transparencia.
   alCerrar: () => { if (juego && document.body.classList.contains('controles-tactiles') && usaTactil()) montarEntrada(true, enLinea()); },
@@ -1011,7 +1021,12 @@ $('#continuar-duelo').onclick = () => {
 $('#capturar-puntero').onclick = () => { audio.iniciar(); bloquearPuntero(lienzo); };
 document.addEventListener('pointerlockchange', actualizarEntradaOnline);
 for (const b of document.querySelectorAll('[data-modo]')) b.onclick = () => elegirModo(b.dataset.modo);
-for (const b of document.querySelectorAll('[data-abrir]')) b.onclick = () => elegirModo(b.dataset.abrir);
+for (const b of document.querySelectorAll('[data-abrir]')) {
+  b.onclick = () => {
+    if (b.dataset.abrir === 'competitiva' || b.dataset.abrir === 'linea') void prepararMicrofono();
+    elegirModo(b.dataset.abrir);
+  };
+}
 $('#alias').value = opciones.alias ?? '';
 $('#crear-sala').onclick = crearSalaConApuesta;
 $('#buscar-rival').onclick = buscarCompetitiva;

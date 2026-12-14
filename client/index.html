@@ -9,14 +9,21 @@
   <meta name="apple-mobile-web-app-title" content="DOMO" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" type="image/png" sizes="32x32" href="./iconos/favicon-32.png" />
-  <link rel="apple-touch-icon" href="./iconos/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/iconos/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <title>DOMO · Duelo táctico</title>
   <link rel="stylesheet" href="./src/estilos.css" />
   <link rel="stylesheet" href="./src/portada.css" />
   <link rel="stylesheet" href="./src/arena.css" />
 </head>
 <body class="juego">
+  <!-- Logo de DOMO: dos paralelogramos, uno lleno y uno de contorno (el duelo 1 vs. 1). Mismo dibujo que los íconos. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo-domo" viewBox="18 25 64 50">
+      <path fill="currentColor" d="M36.87 27H53.87L37.13 73H20.13Z" />
+      <path fill="currentColor" fill-rule="evenodd" d="M62.87 27H79.87L63.13 73H46.13ZM65.73 31.5H73.73L60.27 68.5H52.27Z" />
+    </symbol>
+  </svg>
   <canvas id="lienzo-juego"></canvas>
   <div id="hud" hidden></div>
   <div id="tactil" hidden></div>
@@ -32,7 +39,7 @@
   <div class="pantalla" id="menu">
     <div class="menu-imagen" aria-hidden="true"></div>
     <header class="cabecera-domo">
-      <button type="button" id="inicio-domo" class="marca-domo" aria-label="Inicio de DOMO"><span aria-hidden="true"></span> DOMO</button>
+      <button type="button" id="inicio-domo" class="marca-domo" aria-label="Inicio de DOMO"><svg class="logo-domo" aria-hidden="true" focusable="false"><use href="#logo-domo"></use></svg> DOMO</button>
       <nav aria-label="Opciones de DOMO">
         <button type="button" id="alternar-pantalla-completa" data-pantalla-completa><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa">Pantalla completa</span></button>
         <button type="button" id="abrir-ajustes" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
@@ -306,6 +313,7 @@
         <h2 id="config-titulo"><span aria-hidden="true">⚙</span> Configuración</h2>
         <button type="button" id="cerrar-config" class="primario">Listo</button>
       </header>
+      <p class="config-sesion" id="config-sesion" hidden><span id="config-sesion-alias"></span><button type="button" id="cerrar-sesion-config">Cerrar sesión</button></p>
       <div class="config-pestanas" role="tablist" aria-label="Secciones de la configuración">
         <button type="button" role="tab" id="pestana-controles" aria-controls="seccion-controles" data-pestana="controles">Controles</button>
         <button type="button" role="tab" id="pestana-botones" aria-controls="seccion-botones" data-pestana="botones">Botones táctiles</button>
@@ -488,36 +496,50 @@
 
   <div class="pantalla" id="pantalla-cuenta" hidden>
     <div class="menu menu-cuenta">
+      <!-- Solo en la puerta de ingreso: la marca a la izquierda y el formulario a la derecha (pensado para el celular en horizontal). -->
+      <div class="puerta-marca" aria-hidden="true">
+        <svg class="logo-domo" aria-hidden="true" focusable="false"><use href="#logo-domo"></use></svg>
+        <b>DOMO</b>
+        <span>Duelo táctico 1 vs. 1</span>
+      </div>
+      <div class="puerta-cuerpo">
       <h2 id="titulo-cuenta">Cuenta</h2>
-      <p class="ayuda" id="puerta-cuenta" hidden>Ingresa con tu cuenta para jugar. Así se cargan tu alias, tu rango, tu billetera de prueba y tu historial antes de empezar.</p>
+      <p class="ayuda" id="puerta-cuenta" hidden>Tu rango y tu progreso quedan guardados.</p>
       <p class="cargando-cuenta" id="cargando-cuenta" role="status" hidden>Cargando tu cuenta…</p>
       <div id="cuenta-fuera">
-        <div class="fila" role="tablist">
-          <button class="tarjeta activo" data-form="ingresar" type="button"><b>Ingresar</b></button>
-          <button class="tarjeta" data-form="registro" type="button"><b>Crear cuenta</b></button>
-          <button class="tarjeta" data-form="recuperar" type="button"><b>Recuperar acceso</b></button>
+        <div class="pestanas-cuenta" role="tablist" aria-label="Entrar o crear cuenta">
+          <button class="activo" data-form="ingresar" type="button" role="tab">Entrar</button>
+          <button data-form="registro" type="button" role="tab">Crear cuenta</button>
         </div>
         <form id="form-ingresar" class="form-cuenta">
-          <label>Correo o alias <input name="usuario" autocomplete="username" required /></label>
-          <label>Clave <input name="clave" type="password" autocomplete="current-password" required /></label>
-          <button class="primario" type="submit">Ingresar</button>
+          <label class="campo"><span class="solo-lector">Alias o correo</span><input name="usuario" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Alias o correo" required /></label>
+          <label class="campo campo-clave"><span class="solo-lector">Clave</span><input name="clave" type="password" autocomplete="current-password" placeholder="Clave" required /><button type="button" class="ver-clave" aria-label="Mostrar clave" aria-pressed="false">Ver</button></label>
+          <div class="fila-recordar">
+            <label class="recordar"><input type="checkbox" name="recordar" checked /> Recordarme</label>
+            <button type="button" class="enlace" data-form="recuperar">¿Olvidaste la clave?</button>
+          </div>
+          <button class="primario" type="submit">Entrar</button>
         </form>
         <form id="form-registro" class="form-cuenta" hidden>
-          <label>Alias público (3 a 16) <input name="alias" maxlength="16" autocomplete="nickname" required /></label>
-          <label>Correo (privado) <input name="correo" type="email" autocomplete="email" required /></label>
-          <label>Clave (mínimo 8) <input name="clave" type="password" minlength="8" autocomplete="new-password" required /></label>
-          <p class="ayuda">Una sola cuenta por persona. Tu perfil público muestra solo el alias y los datos competitivos.</p>
-          <button class="primario" type="submit">Crear cuenta</button>
+          <label class="campo"><span class="solo-lector">Alias público</span><input name="alias" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Alias (3 a 16)" required /></label>
+          <label class="campo"><span class="solo-lector">Correo</span><input name="correo" type="email" autocomplete="email" placeholder="Correo (privado)" required /></label>
+          <label class="campo campo-clave"><span class="solo-lector">Clave</span><input name="clave" type="password" minlength="8" autocomplete="new-password" placeholder="Clave (8 o más)" required /><button type="button" class="ver-clave" aria-label="Mostrar clave" aria-pressed="false">Ver</button></label>
+          <div class="fila-recordar"><label class="recordar"><input type="checkbox" name="recordar" checked /> Recordarme</label></div>
+          <button class="primario" type="submit">Crear cuenta y jugar</button>
         </form>
         <form id="form-recuperar" class="form-cuenta" hidden>
-          <label>Correo <input name="correo" type="email" autocomplete="email" required /></label>
-          <button type="button" id="pedir-codigo">Enviar código</button>
-          <label>Código de 6 dígitos <input name="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>
-          <label>Nueva clave <input name="clave" type="password" minlength="8" autocomplete="new-password" /></label>
-          <button class="primario" type="submit">Cambiar clave</button>
+          <div class="campo-con-boton">
+            <label class="campo"><span class="solo-lector">Correo</span><input name="correo" type="email" autocomplete="email" placeholder="Correo de tu cuenta" required /></label>
+            <button type="button" id="pedir-codigo">Enviar código</button>
+          </div>
+          <label class="campo"><span class="solo-lector">Código de 6 dígitos</span><input name="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Código de 6 dígitos" /></label>
+          <label class="campo campo-clave"><span class="solo-lector">Nueva clave</span><input name="clave" type="password" minlength="8" autocomplete="new-password" placeholder="Nueva clave (8 o más)" /><button type="button" class="ver-clave" aria-label="Mostrar clave" aria-pressed="false">Ver</button></label>
+          <div class="fila-recordar"><label class="recordar"><input type="checkbox" name="recordar" checked /> Recordarme</label><button type="button" class="enlace" data-form="ingresar">Volver a entrar</button></div>
+          <button class="primario" type="submit">Cambiar clave y entrar</button>
         </form>
       </div>
       <div id="cuenta-dentro" hidden>
+        <div class="sesion-cuenta"><span id="sesion-alias"></span><button type="button" id="cerrar-sesion">Cerrar sesión</button></div>
         <section class="perfil" id="perfil"></section>
         <h3>Billetera (CLP de prueba)</h3>
         <div class="saldos">
@@ -547,10 +569,10 @@
             <button type="submit">Verificar</button>
           </form>
         </details>
-        <div class="acciones"><button type="button" id="cerrar-sesion">Cerrar sesión</button></div>
       </div>
       <p id="aviso-cuenta" role="status" class="aviso-sala"></p>
       <div class="acciones"><button type="button" id="reintentar-cuenta" hidden>Reintentar</button><button type="button" id="entrenar-sin-conexion" hidden>Entrenar sin conexión</button><button type="button" id="volver-cuenta">Volver</button></div>
+      </div>
     </div>
   </div>
 
@@ -578,7 +600,7 @@
     </div>
   </div>
 
-  <div class="giro-celular">Gira tu celular a horizontal para jugar.</div>
+  <div class="giro-celular"><svg class="logo-domo" aria-hidden="true" focusable="false"><use href="#logo-domo"></use></svg><p>Gira tu celular a horizontal para jugar.</p></div>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

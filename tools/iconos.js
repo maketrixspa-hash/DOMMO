@@ -86,3 +86,6 @@ for (const [nombre, datos] of Object.entries(archivos)) {
   writeFileSync(join(SALIDA, nombre), datos);
   console.log(`${nombre}: ${datos.length} bytes`);
 }
+// iOS busca primero /apple-touch-icon.png en la raíz del sitio: sin él, la pantalla de inicio muestra una letra.
+writeFileSync(join(SALIDA, '..', 'apple-touch-icon.png'), archivos['apple-touch-icon.png']);
+writeFileSync(join(SALIDA, '..', 'apple-touch-icon-precomposed.png'), archivos['apple-touch-icon.png']);
