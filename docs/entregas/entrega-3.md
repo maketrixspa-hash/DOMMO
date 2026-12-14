@@ -78,8 +78,10 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 **Publicado**
 - Vercel: despliegue `dpl_GrCRKyetEh4NkgznkXm8bsaWoR69` (commit `d5901ac`), en estado READY. https://dommo-three.vercel.app ya muestra la portada nueva.
 - Las granadas, el botón de puertas, el tiro al asomarse y las placas ya funcionan, porque son del cliente.
-- Render ya no se usa y el usuario va a eliminar la cuenta. Pero el proyecto de Vercel todavía tiene `VITE_SERVIDOR=https://dommo-servidor.onrender.com`, así que la página de Vercel sigue hablando con ese servidor viejo: sin escopeta ni subfusil, sin medallas y sin contador en vivo. Si se borra Render sin cambiar eso, en Vercel solo queda la práctica sin conexión. Falta que el usuario decida a dónde apunta la página de Vercel.
-- El servidor del túnel (puerto 8790) corre la versión nueva, con todas las armas.
+- Render ya no se usa y el usuario va a eliminar la cuenta.
+- La página de Vercel ahora apunta al servidor del PC por el túnel: `VITE_SERVIDOR=https://webmasters-encounter-palace-moreover.trycloudflare.com` (producción y preview) y despliegue nuevo `dpl_CGkG2Zay2L5czMQLxY5PWgarTyhx` del commit `8cd4d0e`. Así Vercel tiene escopeta, subfusil, medallas y el contador en vivo.
+- Ojo: la dirección del túnel rápido cambia cada vez que se reinicia `cloudflared`. Si cambia, hay que actualizar `VITE_SERVIDOR` en Vercel y volver a publicar. Además, el juego en línea de Vercel solo funciona mientras el PC tenga prendidos el servidor (puerto 8790) y el túnel.
+- Las cuentas creadas en Render no pasan al servidor del PC: hay que registrarse de nuevo.
 
 ### Logo, ingreso en horizontal, "Recordarme", cerrar sesión y micrófono antes de la pantalla completa · 14 de diciembre de 2026
 
