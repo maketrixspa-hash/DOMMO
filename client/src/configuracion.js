@@ -104,6 +104,24 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
     if (esTactil()) return { w: Math.max(innerWidth, innerHeight), h: Math.min(innerWidth, innerHeight) };
     return { w: 844, h: 390 };
   }
+  // Márgenes seguros del celular en horizontal (muesca y bordes redondeados), en píxeles de pantalla. El juego ubica
+  // los botones dentro de esa zona; el editor la descuenta igual para que lo que se ve aquí sea lo que sale al jugar.
+  function margenesSeguros() {
+    if (!esTactil()) return { izq: 0, der: 0, arr: 0, aba: 0 };
+    const sonda = document.createElement('div');
+    sonda.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    document.body.append(sonda);
+    const c = getComputedStyle(sonda), px = (v) => parseFloat(v) || 0;
+    const m = { arr: px(c.paddingTop), der: px(c.paddingRight), aba: px(c.paddingBottom), izq: px(c.paddingLeft) };
+    sonda.remove();
+    if (innerHeight > innerWidth) { // editando en vertical: la muesca de arriba queda a un costado al jugar en horizontal
+      const lado = Math.max(m.arr, m.izq, m.der);
+      return { izq: lado, der: lado, arr: 0, aba: Math.min(m.aba, 21) };
+    }
+    return m;
+  }
+  let margenes = margenesSeguros();
+  addEventListener('resize', () => { margenes = margenesSeguros(); });
   function pintarEditor() {
     const ref = referencia();
     if (!editor.classList.contains('completo')) {
@@ -116,8 +134,9 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
     for (const [accion, b] of Object.entries(elementos)) {
       const cfg = botones[accion];
       const radio = Math.min(cfg.tam / 2, ref.h * 0.11) * escala;
-      b.style.left = `${limitar(cfg.x * ancho, radio, ancho - radio)}px`;
-      b.style.top = `${limitar(cfg.y * alto, radio, alto - radio)}px`;
+      const m = margenes, ex = ancho / ref.w, ey = alto / ref.h;
+      b.style.left = `${limitar((m.izq + cfg.x * (ref.w - m.izq - m.der)) * ex, m.izq * ex + radio, ancho - m.der * ex - radio)}px`;
+      b.style.top = `${limitar((m.arr + cfg.y * (ref.h - m.arr - m.aba)) * ey, m.arr * ey + radio, alto - m.aba * ey - radio)}px`;
       b.style.width = b.style.height = `${radio * 2}px`;
       b.style.fontSize = `${Math.max(7, Math.min(11, radio * 0.42))}px`;
       b.classList.toggle('elegido', accion === elegido);
@@ -160,7 +179,10 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   lienzo.addEventListener('pointermove', (e) => {
     if (arrastre?.id !== e.pointerId) return;
     const caja = lienzo.getBoundingClientRect();
-    mover(arrastre.accion, (e.clientX - arrastre.dx - caja.left) / caja.width, (e.clientY - arrastre.dy - caja.top) / caja.height);
+    // De la posición en el lienzo a la fracción de la zona segura (lo inverso de pintarEditor).
+    const ref = referencia(), m = margenes;
+    const px = (e.clientX - arrastre.dx - caja.left) * ref.w / caja.width, py = (e.clientY - arrastre.dy - caja.top) * ref.h / caja.height;
+    mover(arrastre.accion, (px - m.izq) / (ref.w - m.izq - m.der), (py - m.arr) / (ref.h - m.arr - m.aba));
   });
   const soltar = (e) => { if (arrastre?.id === e.pointerId) { arrastre = null; guardar(); } };
   lienzo.addEventListener('pointerup', soltar);

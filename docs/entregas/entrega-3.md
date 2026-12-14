@@ -4,6 +4,54 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Estructuras que se recorren, puertas con Usar, y arreglos del inicio y los controles en iPhone · 14 de diciembre de 2026
+
+Pedido del usuario (con capturas de un iPhone en horizontal): (1) en el inicio, la imagen tapa lo de la derecha: la imagen debe quedar de fondo y los botones delante; (2) al morir aparece y parpadea "Sin munición"; (3) el botón de disparar se mueve en Configuración pero en el iPhone sigue quedando mal; (4) que todas las puertas de los mapas se abran con el botón; (5) que las estructuras estén abiertas (por ejemplo, las tiendas del mall); (6) que el tren se pueda cruzar por dentro, con dos pasadizos que lo atraviesen y dejen ver al otro lado, y lo mismo con lo ancho de los demás mapas.
+
+**Inicio (iPhone en horizontal)**
+- `client/src/inicio.css`: la columna del riel derecho (perfil y amigos) suma el margen seguro derecho (`env(safe-area-inset-right)`). Antes la columna medía 54 px y el riel restaba ese margen como relleno, así que en el iPhone (margen de ~47 px por la isla) le quedaban ~7 px: los avatares se cortaban y parecía que la imagen los tapaba. La imagen sigue de fondo (`.menu-imagen`, z-index -1).
+
+**"Sin munición" al morir**
+- `client/src/hud.js`: el aviso de recarga o sin munición solo sale con salud > 0. Con la cámara de muerte se enviaba munición 0 y el aviso parpadeaba.
+
+**Botones táctiles en el iPhone**
+- `client/src/entrada/tactil.js` y `client/src/estilos.css`: la posición guardada (fracción de 0 a 1) ahora se mide dentro de la zona segura (sin la isla ni las esquinas redondeadas), no de la pantalla entera. Antes, en el iPhone, todo botón cerca de un borde se empujaba hacia adentro y quedaba distinto de lo que mostraba el editor; dos botones cercanos podían montarse.
+- `client/src/configuracion.js`: el editor de Configuración → Botones descuenta los mismos márgenes (los mide con una sonda CSS) al dibujar y al arrastrar, así que lo que se ve en el editor es lo que sale al jugar. Si se edita con el celular en vertical, usa el margen de la isla a los costados, como queda al girarlo.
+- El botón Arma por defecto pasa a la derecha del panel de munición (x 0,635, y 0,86): antes lo pisaba en pantallas anchas.
+
+**Puertas (Usar / E)**
+- `shared/geometria.js` y `shared/dinamicos.js`: una puerta puede empezar abierta cada ronda (`abiertaInicial`) y puede ser cortina que sube (`subir`) en vez de correr. La puerta que empieza abierta ya viene abierta en el mapa (para todo lo que no clona el mundo) y guarda cómo queda cerrada (`colisionCerrada`, `opacaCerrada`).
+- `shared/mapas/construir.js`: `muroConVanos` (antes solo en el Patio) pasa a ser común, y el nuevo `recinto` arma un recinto con cuatro muros con vanos, techo y una puerta en cada vano que la pida.
+- Patio Ferroviario: las cuatro bodegas tienen cortina metálica en el portón (sube al dintel) y puerta de acero hacia la bahía de aparición; empiezan abiertas, como estaban. Se quitó la hoja fija que se dibujaba abierta.
+- Central Invernal: portones corredizos en las cuatro entradas de la Sala de Turbinas (empiezan abiertos).
+- Torre de Agua: el portón del callejón ya existía.
+- `client/src/render/escenario.js`: las puertas se dibujan en su estado inicial y al reiniciar la ronda vuelven a él; la cortina sube en vez de correr.
+- `client/src/render/arenas.js`: hojas nuevas (acero, vidrio, madera de casa, vagón, contenedor, cortina y portón de nave).
+
+**Estructuras que se recorren por dentro**
+- **Vagón (Patio Ferroviario)**: dos pasadizos que lo cruzan de lado a lado (z = ±3,6 m), con dos escalones de 0,4 m por lado, piso a 1,2 m y puertas corredizas que empiezan abiertas. Por los pasadizos se ve de un andén al otro; entre ellos el vagón sigue tapando. Tiene una luz adentro. Las medidas están en `VAGON` (`patioFerroviario.js`) y el dibujo nuevo en `vagonAbierto` (`client/src/render/props.js`). El cartel VAGÓN pasó al centro del costado.
+- **Mall**: los dos locales son tiendas recorribles, con vitrina de vidrio (se ve y se dispara a través, y se rompe), puerta corrediza de vidrio hacia el atrio, puerta de servicio hacia la galería y un mesón bajo adentro. La isla de información y el acceso siguen macizos: protegen la línea central y la aparición.
+- **Entre Dos Casas**: las dos casas se recorren, con puerta adelante y atrás, ventanas sin vidrio a la altura del pecho, techo a dos aguas y una mesa volcada como cobertura.
+- **Muelle de Vidrio**: la caseta central se cruza de oeste a este por dos puertas (los frentes siguen cerrados para no abrir el eje entre apariciones). El contenedor con escalera se cruza por puertas en sus costados, y el techo se sigue pisando.
+- **Calle Volcada**: el quiosco central pasa a ser un paradero (techo sobre postes, panel central que sigue cortando el eje y bancas); se pasa por debajo a ambos lados. El contenedor de la esquina se cruza de punta a punta.
+- **Central Invernal**: las cuatro naves de las casas de máquinas se recorren, con puerta hacia la bahía de aparición y puerta con dos ventanas hacia la explanada; empiezan cerradas.
+- Sin cambios: Torres del Paine, Rapa Nui y los dos mapas de francotirador (solo rocas y cercos), y la Torre de Agua (la torre central es el pilar que corta el eje).
+
+**Pruebas**
+- `npm test`: 175/175. Nuevo `tests/estructuras.test.js` (9 pruebas), que usa la física real:
+  - el vagón se cruza por los dos pasadizos (sube a 1,2 m y baja);
+  - se ve por los pasadizos y, cerrando una puerta, ya no;
+  - la cortina de la bodega cierra el paso y vuelve a abrir;
+  - el local del mall se entra por el vidrio y se sale por la de servicio, y la vitrina deja ver;
+  - la casa se entra por la puerta y se dispara por la ventana;
+  - la caseta y el contenedor del muelle se cruzan;
+  - el contenedor de la calle se cruza y el panel del paradero corta el eje;
+  - a las naves se entra desde la bahía, y el portón de la sala tapa al cerrarse;
+  - todas las puertas de todos los mapas se abren y se cierran desde ambos lados.
+- Navegador (práctica en el panel, 1280×720): se vieron el vagón por fuera (pasadizo con vista al otro andén), por dentro (aviso "E Cerrar puerta") y con la puerta cerrada, además del local del mall, la casa, el paradero, el contenedor de la calle, la caseta del muelle y la nave de la central. A 844×390 con controles táctiles: muerto y con munición 0 ya no aparece "Sin munición". No hay errores de consola (salvo el aviso conocido del service worker).
+- Pendiente: probar en un iPhone real. El panel no puede simular los márgenes seguros, así que el inicio y los botones se verificaron con cálculo, no en pantalla.
+- En línea: el servidor de juego del PC sigue con el código anterior hasta reiniciarlo, y Vercel sigue sin estas versiones.
+
 ### Rondas de 2 minutos con bomba y muerte súbita; dos mapas largos solo de francotirador · 14 de diciembre de 2026
 
 Pedido del usuario: rondas de 2 minutos; al terminar el tiempo explota una bomba y, si nadie ha muerto, los jugadores siguen disparando. Además, mapas solo de francotirador con más distancia. Opciones elegidas: la bomba es solo un aviso (no hace daño), con muerte súbita; dos mapas nuevos que juega solo la fila de francotirador.

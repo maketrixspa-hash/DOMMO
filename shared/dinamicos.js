@@ -10,9 +10,12 @@ export const esDinamica = (b) => b.vida > 0 || !!b.puerta;
 
 export function clonarMundo(mapa) {
   if (mapa.copiaDinamica) return mapa;
-  const cajas = mapa.cajas.map((b) => (esDinamica(b)
-    ? { ...b, vidaMax: b.vida ?? 0, colisionBase: b.colision, opacaBase: b.opaca, rota: false, abierta: false }
-    : b));
+  const cajas = mapa.cajas.map((b) => {
+    if (!esDinamica(b)) return b;
+    const c = { ...b, vidaMax: b.vida ?? 0, colisionBase: b.colisionCerrada ?? b.colision, opacaBase: b.opacaCerrada ?? b.opaca, rota: false, abierta: false };
+    if (c.puerta && c.abiertaInicial) fijarPuerta(c, true);
+    return c;
+  });
   return { ...mapa, cajas, copiaDinamica: true };
 }
 
@@ -22,6 +25,7 @@ export function reiniciarDinamicos(mundo) {
   for (const b of dinamicas(mundo)) {
     b.vida = b.vidaMax; b.rota = false; b.abierta = false;
     b.colision = b.colisionBase; b.opaca = b.opacaBase;
+    if (b.puerta && b.abiertaInicial) fijarPuerta(b, true);
   }
 }
 

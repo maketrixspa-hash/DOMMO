@@ -1,14 +1,29 @@
 // CENTRAL INVERNAL — estación hidroeléctrica nevada (segundo mapa, habilitado en la entrega 3).
 // Casas de máquinas al norte y al sur (apariciones), sala de turbinas central cerrada y dos pasarelas laterales elevadas.
-import { definirMapa, muro, espejoPunto, espejoX } from './construir.js';
+import { definirMapa, muro, espejoPunto, espejoX, recinto } from './construir.js';
 
 const PASARELA = 1.6;
+
+// Naves de la casa de máquinas: se recorren por dentro. Puerta hacia la bahía de aparición y puerta con dos
+// ventanas hacia la explanada (las puertas empiezan cerradas: Usar para abrir). Se definen para el sur y se giran.
+function naveRecorrible(lado) {
+  const id = `nave_${lado < 0 ? 'o' : 'e'}`, nombre = 'Casa de Máquinas Sur';
+  const puerta = { visual: 'puerta_metal' };
+  return recinto({
+    id, nombre, x: 7.75 * lado, z: 34, w: 8.5, d: 8, h: 7, grosor: 0.4, visual: 'nave_nevada', tipo: 'estructura',
+    caras: {
+      '-z': [{ c: 0, ancho: 1.4, y1: 2.3, puerta }, { c: -2.7, ancho: 1.4, y0: 1.1, y1: 2.1 }, { c: 2.7, ancho: 1.4, y0: 1.1, y1: 2.1 }],
+      [lado < 0 ? '+x' : '-x']: [{ c: 0, ancho: 1.4, y1: 2.3, puerta }],
+    },
+    techo: { h: 0.3, visual: 'nave_nevada' },
+  });
+}
+const naves = [...naveRecorrible(-1), ...naveRecorrible(1)];
 
 function casaDeMaquinas(signo, nombre) {
   const zc = 34 * signo;
   return [
-    { tipo: 'estructura', visual: 'nave_nevada', nombre, x: -7.75, z: zc, w: 8.5, d: 8, h: 7 },
-    { tipo: 'estructura', visual: 'nave_nevada', nombre, x: 7.75, z: zc, w: 8.5, d: 8, h: 7 },
+    ...(signo > 0 ? naves : naves.map((b) => ({ ...espejoPunto(b), nombre }))),
     { tipo: 'estructura', visual: 'nave_nevada', nombre, x: 0, z: 36.5 * signo, w: 7, d: 3, h: 7 },
     { tipo: 'techo', visual: 'nave_nevada', nombre, x: 0, z: 32.5 * signo, w: 7, d: 5, h: 0.5, y0: 4.5 },
   ];
@@ -25,6 +40,13 @@ const sala = [
     { tipo: 'estructura', visual: 'nave_nevada', nombre: 'Sala de Turbinas', x: 4.15, z: 18 * s, w: 3.7, d: 0.6, h: 5 },
   ]),
   { tipo: 'techo', visual: 'nave_nevada', nombre: 'Sala de Turbinas', x: 0, z: 0, w: 12.6, d: 36.6, h: 0.5, y0: 5 },
+  // Portones corredizos de la sala (Usar para cerrarlos): empiezan abiertos, como estaba la sala.
+  ...[-1, 1].flatMap((s) => [
+    { id: `porton_sala_${s > 0 ? 'e' : 'o'}`, tipo: 'cobertura_alta', visual: 'porton_nave', nombre: 'Sala de Turbinas', puerta: true, abiertaInicial: true,
+      x: s * 6.35, z: 0, w: 0.1, d: 6.1, h: 4.2 },
+    { id: `porton_sala_${s > 0 ? 's' : 'n'}`, tipo: 'cobertura_alta', visual: 'porton_nave', nombre: 'Sala de Turbinas', puerta: true, abiertaInicial: true,
+      x: 0, z: s * 18.42, w: 4.7, d: 0.1, h: 4.2 }, // por fuera del cartel TURBINAS
+  ]),
   ...[-9, 0, 9].map((z) => ({ tipo: 'turbina', nombre: 'Sala de Turbinas', x: 0, z, w: 3.2, d: 3.2, h: 2.4 })),
   // Tuberías rojas junto a la turbina central: cobertura baja en las puertas laterales.
   { tipo: 'cobertura_baja', nombre: 'Sala de Turbinas', x: -3.6, z: 2.6, w: 1.0, d: 1.6, h: 1.2 },

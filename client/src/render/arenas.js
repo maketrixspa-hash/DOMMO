@@ -272,9 +272,140 @@ export function modeloArena(b, mapa) {
       caja(g, enX ? w : d + .06, .1, enX ? d + .06 : d, M.marco, 0, .05, 0);
       break;
     }
+    // ------------------------------------------------ estructuras que se recorren (muros en trozos, techos, muebles)
+    case 'muro_local': caja(g, w, h, d, M.estucoFrio); if (b.y0 === 0) caja(g, w + .02, .12, d + .02, M.perfileriaMall, 0, .06); break;
+    case 'losa_mall': caja(g, w, h, d, M.cieloMall); caja(g, w + .06, .14, d + .06, M.perfileriaMall, 0, h - .07); break;
+    case 'meson': caja(g, w, h - .06, d, M.madera, 0, (h - .06) / 2); caja(g, w + .08, .06, d + .08, M.pintura, 0, h - .03); break;
+    case 'muro_casa': {
+      caja(g, w, h, d, b.cx > 0 ? M.estucoFrio : M.estuco);
+      if (b.y0 === 0) caja(g, w + .06, .29, d + .06, M.cemento, 0, .145); // zócalo
+      if (Math.abs(b.y1 - 1.05) < .02) caja(g, w + .06, .07, d + .16, M.pintura, 0, h - .035); // alféizar
+      if (b.y0 > .5 && b.y0 < 2.4) caja(g, w + .04, .1, d + .08, M.pintura, 0, .05); // dintel
+      break;
+    }
+    case 'techo_casa': {
+      const muro = b.cx > 0 ? M.estucoFrio : M.estuco, techo = b.cx > 0 ? M.techoAzul : M.techoRojo;
+      // Cumbrera a lo largo del lado largo; aleros con grosor y cielo pintado por dentro.
+      const enZ = d >= w, luz = enZ ? w : d, largo = enZ ? d : w;
+      const t = new THREE.Group();
+      perfilExtrudido(t, [[-luz / 2, 0], [0, h], [luz / 2, 0]], largo * .985, muro);
+      const inclinacion = Math.atan2(h, luz / 2);
+      for (const sg of [-1, 1]) {
+        const alero = caja(t, Math.hypot(luz / 2, h) + .34, .14, largo + .45, techo, sg * luz / 4, h / 2, 0);
+        alero.rotation.z = -sg * inclinacion;
+        caja(t, .14, .11, largo + .4, M.marco, sg * (luz / 2 + .09), -.025, 0, .028);
+      }
+      caja(t, luz, .06, largo, M.pintura, 0, .03, 0);
+      if (!enZ) t.rotation.y = Math.PI / 2;
+      g.add(t);
+      break;
+    }
+    case 'mesa': { // mesa volcada de canto: la cubierta hace de escudo
+      caja(g, w, h, .06, M.madera, 0, h / 2, -d / 2 + .03);
+      for (const sx of [-1, 1]) for (const y of [.15, h - .15]) caja(g, .07, .07, d - .1, M.marco, sx * (w / 2 - .12), y, .02);
+      break;
+    }
+    case 'muro_caseta': caja(g, w, h, d, M.verde); if (b.y0 === 0) caja(g, w + .04, .18, d + .04, M.marco, 0, .09); break;
+    case 'losa_caseta': caja(g, w + .3, h, d + .3, M.pintura, 0, h / 2, 0, .03); break;
+    case 'contenedor_abierto': case 'contenedor_lateral': contenedorHueco(g, w, d, h, M, b.visual === 'contenedor_lateral'); break;
+    case 'paradero': {
+      caja(g, w, h, d, M.chapa, 0, h / 2, 0, .02);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) caja(g, .12, b.y0, .12, M.metal, sx * 1.65, -b.y0 / 2, sz * 1.45);
+      for (const sz of [-1, 1]) {
+        caja(g, 2.6, .07, .42, M.madera, 0, -b.y0 + .47, sz * .55);
+        for (const sx of [-1, 1]) caja(g, .06, .44, .06, M.metal, sx * 1.1, -b.y0 + .22, sz * .55);
+      }
+      break;
+    }
+    case 'panel_paradero': caja(g, w, h, d, M.marco); caja(g, w - .3, h - .7, d + .02, M.luz, 0, h / 2 + .15); break;
+    case 'peldano_vagon': caja(g, w, h, d, M.marco); caja(g, w + .02, .05, d + .02, M.metal, 0, h - .025); break;
+    // ------------------------------------------------ puertas (se abren con Usar; el escenario las corre o las sube)
+    case 'puerta_metal': case 'puerta_vidrio': case 'puerta_casa': case 'puerta_vagon':
+    case 'puerta_contenedor': case 'cortina_metal': case 'porton_nave':
+      hojaPuerta(g, w, h, d, M, b.visual);
+      break;
     default: return null;
   }
   return g;
+}
+
+// Hoja de puerta sobre su lado largo (x o z según la caja). Cada tipo con su material y sus detalles.
+function hojaPuerta(g, w, h, d, M, tipo) {
+  const largo = Math.max(w, d), enX = w >= d, grosor = Math.min(w, d);
+  const tabla = (ancho, alto, x, y, mat, prof = grosor) => caja(g, enX ? ancho : prof, alto, enX ? prof : ancho, mat, enX ? x : 0, y, enX ? 0 : x);
+  const marco = (mat, b = .07) => {
+    for (const s of [-1, 1]) tabla(b, h, s * (largo / 2 - b / 2), h / 2, mat, grosor + .02);
+    tabla(largo, b, 0, h - b / 2, mat, grosor + .02); tabla(largo, b, 0, b / 2, mat, grosor + .02);
+  };
+  switch (tipo) {
+    case 'puerta_metal':
+      tabla(largo, h, 0, h / 2, M.metal); marco(M.marco);
+      tabla(.14, .05, largo * .32, 1.02, M.goma, grosor + .1);
+      break;
+    case 'puerta_vidrio':
+      tabla(largo - .1, h - .1, 0, h / 2, M.cristal); marco(M.perfileriaMall, .06);
+      tabla(largo * .5, .04, 0, 1.05, M.metal, grosor + .08);
+      break;
+    case 'puerta_casa':
+      tabla(largo, h, 0, h / 2, M.madera); marco(M.pintura, .06);
+      for (const y of [h * .3, h * .72]) tabla(largo * .62, h * .3, 0, y, M.madera, grosor + .03);
+      tabla(.06, .06, largo * .36, 1.0, M.metal, grosor + .1);
+      break;
+    case 'puerta_vagon': case 'puerta_contenedor': {
+      const pintura = tipo === 'puerta_vagon' ? M.rojo : M.verde;
+      tabla(largo, h, 0, h / 2, pintura);
+      for (let x = -largo / 2 + .15; x < largo / 2; x += .3) tabla(.08, h - .1, x, h / 2, pintura, grosor + .04);
+      marco(M.marco, .06);
+      tabla(.04, h * .6, largo * .3, h / 2, M.metal, grosor + .12);
+      break;
+    }
+    case 'cortina_metal':
+      for (let y = .06; y < h; y += .12) tabla(largo, .1, 0, y, Math.round(y / .12) % 2 ? M.chapa : M.metal);
+      tabla(largo, .08, 0, .04, M.marco, grosor + .04);
+      break;
+    case 'porton_nave':
+      tabla(largo, h, 0, h / 2, M.chapa); marco(M.marco, .12);
+      for (let x = -largo / 2 + .6; x < largo / 2 - .3; x += .6) tabla(.05, h - .2, x, h / 2, M.marco, grosor + .03);
+      tabla(largo, .12, 0, h * .5, M.marco, grosor + .04);
+      break;
+    default: tabla(largo, h, 0, h / 2, M.madera);
+  }
+}
+
+// Contenedor hueco que se cruza por dentro: lateral = vanos al centro de los lados largos; si no, extremos abiertos.
+// Se arma a lo largo de x y se gira si el contenedor va a lo largo de z.
+function contenedorHueco(g, w, d, h, M, lateral) {
+  const enZ = d >= w, largo = enZ ? d : w, ancho = enZ ? w : d;
+  const c = new THREE.Group();
+  const pintura = lateral ? M.verde : M.autoAzul;
+  const t = .08, vano = 1.5, altoVano = h - .25;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) caja(c, .14, h, .14, M.marco, sx * (largo / 2 - .07), h / 2, sz * (ancho / 2 - .07));
+  caja(c, largo, .1, ancho, pintura, 0, h - .05);
+  for (let x = -largo / 2 + .3; x < largo / 2; x += .6) caja(c, .08, .04, ancho, pintura, x, h + .02);
+  caja(c, largo - .2, .04, ancho - .2, M.madera, 0, .02); // piso de tablas
+  for (const sz of [-1, 1]) {
+    const z = sz * (ancho / 2 - t / 2);
+    const lado = (xa, xb, ya = 0, yb = h) => caja(c, xb - xa, yb - ya, t, pintura, (xa + xb) / 2, (ya + yb) / 2, z);
+    if (lateral) { lado(-largo / 2, -vano / 2); lado(vano / 2, largo / 2); lado(-vano / 2, vano / 2, altoVano, h); }
+    else lado(-largo / 2, largo / 2);
+    for (let x = -largo / 2 + .25; x < largo / 2; x += .28) {
+      if (lateral && Math.abs(x) < vano / 2 + .05) continue;
+      caja(c, .06, h - .2, t + .05, pintura, x, h / 2, z);
+    }
+  }
+  // Extremos: cerrados con barras de cierre (lateral) o abiertos con las hojas abiertas contra el costado.
+  for (const sx of [-1, 1]) {
+    const x = sx * (largo / 2 - t / 2);
+    if (lateral) {
+      caja(c, t, h, ancho, pintura, x, h / 2, 0);
+      for (const z of [-.2, .2]) caja(c, t + .06, h - .3, .04, M.metal, x, h / 2, z * ancho);
+    } else {
+      caja(c, .1, .1, ancho, M.marco, x, h - .05, 0);
+      for (const sz of [-1, 1]) caja(c, ancho / 2, h - .2, .05, pintura, x + sx * ancho / 4, h / 2, sz * (ancho / 2 + .04));
+    }
+  }
+  if (enZ) c.rotation.y = Math.PI / 2;
+  g.add(c);
 }
 
 function pradera(g, M, mapa, ligero) {

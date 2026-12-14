@@ -9,10 +9,10 @@ import { texturaBloqueo } from './texturas.js';
 import { texturaSombraRect, material } from './materiales.js';
 import { crearLuzTarde } from './iluminacion.js';
 import { ambienteArena, decoracionArena, modeloArena } from './arenas.js';
-import { BODEGA_ABIERTA } from '../../../shared/mapas/patioFerroviario.js';
+import { BODEGA_ABIERTA, VAGON } from '../../../shared/mapas/patioFerroviario.js';
 import { esDinamica } from '../../../shared/dinamicos.js';
 import {
-  materialesMapa, pilaCajas, bloqueHormigon, contenedor, barreraJersey, vagon, bodega, losaBahia, galpon, techoAnden,
+  materialesMapa, pilaCajas, bloqueHormigon, contenedor, barreraJersey, vagon, vagonAbierto, bodega, losaBahia, galpon, techoAnden,
   pilar, baranda, torre, muroPerimetral, anden, peldano, via, entrepiso, peldanoBodega, turbina, naveNevada } from './props.js';
 
 const BLOQUEO = {
@@ -33,7 +33,7 @@ function referencias(mapa) {
   ] : [
     ['BODEGA SUR', 0, 3.4, 36.48, Math.PI, '#bfa35f'], ['BODEGA NORTE', 0, 3.4, -36.48, 0, '#bfa35f'],
     ['ANDÉN OESTE', -17.4, 3.1, 12.8, 0, '#91abb3'], ['ANDÉN ESTE', 17.4, 3.1, -12.8, Math.PI, '#91abb3'],
-    ['VAGÓN', -1.71, 2.65, 3, -Math.PI / 2, '#d2a17d'], ['VAGÓN', 1.71, 2.65, -3, Math.PI / 2, '#d2a17d'],
+    ['VAGÓN', -1.71, 2.65, 0, -Math.PI / 2, '#d2a17d'], ['VAGÓN', 1.71, 2.65, 0, Math.PI / 2, '#d2a17d'],
   ]);
   for (const [texto, x, y, z, giro, banda = '#bf9d64'] of lugares) {
     if (!placas.has(texto)) {
@@ -96,6 +96,7 @@ function modeloDe(b, mapa) {
     case 'entrepiso': g = entrepiso(w, h, d); if (!sur) extraRot = Math.PI; break;
     case 'peldano_bodega': g = peldanoBodega(w, h, d); break;
     case 'vagon': g = vagon(w, h, d); break;
+    case 'vagon_abierto': g = vagonAbierto(w, d, VAGON); break;
     case 'turbina': g = turbina(w, h, d); break;
     case 'nave_nevada': g = naveNevada(w, h, d); break;
     case 'pilar': g = pilar(h); break;
@@ -190,10 +191,20 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
     if (esDinamica(b)) {
       g.traverse((o) => { if (o.isMesh) { o.castShadow = sombras && b.material !== 'vidrio'; o.receiveShadow = sombras; } });
       grupoDinamico.add(g);
-      piezas.set(b.id, { g, b, base: g.position.clone(), objetivo: 0, actual: 0 });
+      const inicial = b.abiertaInicial ? 1 : 0; // puertas que empiezan abiertas
+      const p = { g, b, base: g.position.clone(), objetivo: inicial, actual: inicial };
+      piezas.set(b.id, p);
+      colocarPuerta(p);
     } else (b.tipo === 'techo' ? crudoTechos : crudo).add(g);
   }
   grupo.add(grupoDinamico);
+  // La puerta corre a lo largo de su lado largo hasta quedar casi entera fuera del vano; la cortina sube al dintel.
+  function colocarPuerta(p) {
+    if (p.b.subir) { p.g.position.set(p.base.x, p.base.y + (p.b.y1 - p.b.y0) * 0.92 * p.actual, p.base.z); return; }
+    const largo = Math.max(p.b.hw, p.b.hd) * 2 * 0.92 * p.actual;
+    const enX = p.b.hw >= p.b.hd, c = Math.cos(p.b.rot), s = Math.sin(p.b.rot);
+    p.g.position.set(p.base.x + (enX ? c : s) * largo, p.base.y, p.base.z + (enX ? -s : c) * largo);
+  }
   const esquirlas = [];
   const matEsquirla = {
     vidrio: new THREE.MeshStandardMaterial({ color: 0xcfeaf2, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55 }),
@@ -316,17 +327,14 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
       return p.b;
     },
     reiniciarDinamicos() {
-      for (const p of piezas.values()) { p.g.visible = true; p.objetivo = p.actual = 0; p.g.position.copy(p.base); }
+      for (const p of piezas.values()) { p.g.visible = true; p.objetivo = p.actual = p.b.abiertaInicial ? 1 : 0; colocarPuerta(p); }
       for (const m of esquirlas.splice(0)) grupo.remove(m);
     },
     animar(dt) {
       for (const p of piezas.values()) {
         if (p.actual === p.objetivo) continue;
         p.actual += Math.sign(p.objetivo - p.actual) * Math.min(Math.abs(p.objetivo - p.actual), dt * 2.6);
-        // La puerta corre a lo largo de su lado largo, hasta quedar casi entera fuera del vano.
-        const largo = Math.max(p.b.hw, p.b.hd) * 2 * 0.92 * p.actual;
-        const enX = p.b.hw >= p.b.hd, c = Math.cos(p.b.rot), s = Math.sin(p.b.rot);
-        p.g.position.set(p.base.x + (enX ? c : s) * largo, p.base.y, p.base.z + (enX ? -s : c) * largo);
+        colocarPuerta(p);
       }
       for (let i = esquirlas.length - 1; i >= 0; i--) {
         const m = esquirlas[i], v = m.userData.v;

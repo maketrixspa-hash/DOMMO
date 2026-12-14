@@ -423,6 +423,76 @@ export function vagon(w, h, d, { sombra = true } = {}) {
   return g;
 }
 
+// Vagón que se recorre por dentro: piso a medidas.piso, dos pasadizos por lado (medidas.pasos) con marco,
+// interior de tablas y techo curvo. Las puertas corredizas y los escalones son piezas aparte (se abren con Usar).
+export function vagonAbierto(w, d, medidas, { sombra = true } = {}) {
+  const m = materialesMapa();
+  const g = new THREE.Group();
+  const { h, piso: yBase, techo: yTecho, pasos, ancho, alto } = medidas;
+  const L = d - 0.1, W = w;
+  const altoCaja = yTecho - yBase;
+  const enPaso = (z, margen = 0) => pasos.some((zp) => Math.abs(z - zp) < ancho / 2 + margen);
+  // Bastidor y faldón (la colisión cierra el bajo del vagón), largueros, topes y bogies.
+  g.add(cajaG(W - 0.5, 0.95, L - 1, m.aceroOscuro, 0, 0.5, 0));
+  for (const s of [-1, 1]) g.add(bisel(0.18, 0.28, L, m.aceroRojo, s * (W / 2 - 0.09), yBase - 0.14, 0, 0.01));
+  for (const s of [-1, 1]) {
+    g.add(bisel(W, 0.3, 0.2, m.aceroRojo, 0, yBase - 0.15, s * (L / 2 - 0.1), 0.01));
+    g.add(bisel(0.3, 0.22, 0.25, m.aceroOscuro, 0, 0.85, s * (L / 2 + 0.12), 0.02));
+    const zc = s * (L / 2 - 2.1);
+    for (const lado of [-1, 1]) {
+      g.add(bisel(0.12, 0.32, 2.7, m.aceroOscuro, lado * 0.86, 0.55, zc, 0.02));
+      for (const k of [-0.9, 0.9]) {
+        const rueda = malla(new THREE.CylinderGeometry(0.42, 0.42, 0.11, 18), m.aceroOscuro, lado * 0.74, 0.42, zc + k);
+        rueda.rotation.z = Math.PI / 2;
+        g.add(rueda);
+      }
+    }
+  }
+  // Piso de tablas por dentro y cielo oscuro.
+  g.add(cajaG(W - 0.24, 0.04, L - 0.24, m.tabla, 0, yBase + 0.02, 0));
+  g.add(cajaG(W - 0.1, 0.04, L - 0.1, m.aceroOscuro, 0, yTecho - 0.02, 0));
+  // Laterales: chapa en trozos alrededor de los dos pasadizos (con dintel), postes fuera de los vanos.
+  const tramos = [];
+  let z0 = -L / 2;
+  for (const zp of [...pasos].sort((a, b) => a - b)) { tramos.push([z0, zp - ancho / 2]); z0 = zp + ancho / 2; }
+  tramos.push([z0, L / 2]);
+  for (const lado of [-1, 1]) {
+    const x = lado * (W / 2 - 0.05);
+    for (const [a, b] of tramos) g.add(cajaG(0.04, altoCaja, b - a, m.aceroRojo, x, yBase + altoCaja / 2, (a + b) / 2));
+    for (const zp of pasos) {
+      g.add(cajaG(0.04, altoCaja - alto, ancho, m.aceroRojo, x, yBase + alto + (altoCaja - alto) / 2, zp));
+      // Marco del pasadizo: jambas, dintel y umbral de acero.
+      for (const zs of [-1, 1]) g.add(bisel(0.1, alto + 0.08, 0.1, m.aceroOscuro, lado * (W / 2 - 0.04), yBase + (alto + 0.08) / 2, zp + zs * (ancho / 2 + 0.05), 0.012));
+      g.add(bisel(0.1, 0.1, ancho + 0.2, m.aceroOscuro, lado * (W / 2 - 0.04), yBase + alto + 0.05, zp, 0.012));
+      g.add(bisel(0.14, 0.05, ancho, m.aceroGris, lado * (W / 2 - 0.05), yBase + 0.025, zp, 0.01));
+      // Riel de la puerta corrediza (por fuera, a lo largo del lateral).
+      g.add(bisel(0.06, 0.08, ancho * 2.1, m.aceroOscuro, lado * (W / 2 + 0.02), yBase + alto + 0.14, zp + ancho * 0.5, 0.01));
+    }
+    const postes = 12;
+    for (let i = 0; i <= postes; i++) {
+      const z = -L / 2 + (i / postes) * L;
+      if (enPaso(z, 0.15)) continue;
+      g.add(bisel(0.06, altoCaja, 0.09, m.aceroRojo, lado * (W / 2 - 0.03), yBase + altoCaja / 2, THREE.MathUtils.clamp(z, -L / 2 + 0.05, L / 2 - 0.05), 0.012));
+    }
+    g.add(bisel(0.05, 0.08, L, m.aceroRojo, lado * (W / 2 - 0.025), yTecho - 0.04, 0, 0.01));
+  }
+  // Testeros: chapa ondulada por fuera y lisa por dentro.
+  for (const s of [-1, 1]) {
+    const t = malla(chapaOndulada(W - 0.1, altoCaja, { paso: 0.3, prof: 0.03 }), m.aceroRojo, 0, yBase, s * (L / 2 - 0.035));
+    if (s < 0) t.rotation.y = Math.PI;
+    g.add(t);
+    g.add(cajaG(W - 0.2, altoCaja, 0.03, m.aceroRojo, 0, yBase + altoCaja / 2, s * (L / 2 - 0.09)));
+  }
+  const arco = new THREE.Shape();
+  arco.moveTo(-W / 2, 0); arco.quadraticCurveTo(0, 0.5, W / 2, 0); arco.lineTo(W / 2, -0.06); arco.quadraticCurveTo(0, 0.44, -W / 2, -0.06); arco.closePath();
+  const geoTecho = new THREE.ExtrudeGeometry(arco, { depth: L, bevelEnabled: false, curveSegments: 12 });
+  geoTecho.translate(0, 0, -L / 2);
+  g.add(malla(geoTecho, m.aceroRojo, 0, yTecho + 0.02, 0));
+  g.add(bisel(0.5, 0.04, L - 0.3, m.aceroOscuro, 0, h - 0.02, 0, 0.008));
+  if (sombra) g.add(sombraContacto(W, L, 0.012, 0.6));
+  return g;
+}
+
 // ------------------------------------------------------------------ edificios
 // Muro de bodega con vanos reales: la mampostería se arma en trozos alrededor de puertas y ventanas,
 // así cada entrada tiene jambas y dintel con fondo visible. La cara mira a +z; el plano z=0 es el borde de la colisión.
@@ -481,15 +551,8 @@ function caraBodega(anchoCara, h, def, ins, esp) {
       cara.add(bisel(an + 0.16, 0.14, ins + 0.04, m.hormigon, a.x, a.y1 + 0.07, -(ins + 0.04) / 2, 0.015));
     } else {
       const rec = ins + (a.tipo === 'puerta' ? 0.22 : 0.3);
+      // En las bodegas abiertas la hoja y la cortina son piezas del mapa que se abren y cierran (Usar).
       if (!def.abierta) cara.add(malla(new THREE.PlaneGeometry(an, al), a.tipo === 'puerta' ? m.aceroGris : m.persiana, a.x, al / 2, -rec));
-      else if (a.tipo === 'puerta') {
-        // Hoja abierta 100° hacia adentro, colgada de la jamba izquierda.
-        const hoja = new THREE.Group();
-        hoja.add(bisel(an - 0.04, al - 0.04, 0.05, m.aceroGris, (an - 0.04) / 2, (al - 0.04) / 2, 0, 0.008));
-        hoja.position.set(a.x - an / 2, 0, -ins - esp - 0.03);
-        hoja.rotation.y = -1.75;
-        cara.add(hoja);
-      }
       // Jambas de hormigón y dintel de acero con grosor (a ras de la colisión).
       for (const s of [-1, 1]) cara.add(bisel(0.22, al + 0.3, ins + 0.04, m.hormigon, a.x + s * (an / 2 + 0.11), (al + 0.3) / 2, -(ins + 0.04) / 2, 0.02));
       cara.add(bisel(an + 0.44, 0.3, ins + 0.06, m.aceroGris, a.x, al + 0.15, -(ins + 0.06) / 2, 0.015));

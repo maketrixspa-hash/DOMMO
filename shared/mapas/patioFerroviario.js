@@ -1,7 +1,7 @@
 // PATIO FERROVIARIO — depósito seco al atardecer. Geometría de bloqueo (medidas en metros).
 // Eje x: oeste (-) a este (+). Eje z: norte (-) a sur (+). Aparición A en la Bodega Sur, B en la Bodega Norte.
 // Estructuras simétricas en ambos ejes; coberturas con simetría puntual (cada lado ve lo mismo a su izquierda y derecha).
-import { definirMapa, muro, espejoPunto, espejoX } from './construir.js';
+import { definirMapa, muro, espejoPunto, espejoX, muroConVanos } from './construir.js';
 
 const ALTA = 2.2;
 const BAJA = 1.1;
@@ -18,26 +18,6 @@ export const BODEGA_ABIERTA = {
   ventanas: { x: [-3.5, 3.5], ancho: 1.6, y0: 3.9, y1: 4.9 },
   peldanos: 12, huella: 0.3, anchoEscalera: 1.2,
 };
-
-// Muro recto con vanos, partido en cajas sólidas alrededor de cada vano. eje 'x': corre en x a z fija; 'z': al revés.
-function muroConVanos(nombre, eje, desde, hasta, fijo0, fijo1, alto, vanos) {
-  const cortes = [...new Set([desde, hasta, ...vanos.flatMap((v) => [v.a, v.b])])].filter((c) => c >= desde && c <= hasta).sort((p, q) => p - q);
-  const cajas = [];
-  for (let i = 0; i < cortes.length - 1; i++) {
-    const p = cortes[i], q = cortes[i + 1];
-    if (q - p < 1e-3) continue;
-    const huecos = vanos.filter((v) => v.a <= p + 1e-6 && v.b >= q - 1e-6).sort((u, v) => u.y0 - v.y0);
-    let y = 0;
-    const tramos = [];
-    for (const v of huecos) { if (v.y0 > y) tramos.push([y, v.y0]); y = Math.max(y, v.y1); }
-    if (y < alto) tramos.push([y, alto]);
-    for (const [ya, yb] of tramos) {
-      const largo = q - p, centro = (p + q) / 2, grueso = fijo1 - fijo0, medio = (fijo0 + fijo1) / 2;
-      cajas.push({ tipo: 'muro_bodega', nombre, visual: 'ninguno', y0: ya, h: yb - ya, ...(eje === 'x' ? { x: centro, z: medio, w: largo, d: grueso } : { x: medio, z: centro, w: grueso, d: largo }) });
-    }
-  }
-  return cajas;
-}
 
 // Una bodega lateral de la Bodega Sur (frente hacia el patio en z = 30). La Norte es la misma girada 180°.
 function bodegaAbierta(cx, nombre) {
@@ -68,12 +48,56 @@ function bodegaAbierta(cx, nombre) {
     // Entrepiso de hormigón a lo largo del frente, con baranda (deja pasar balas y vista) salvo donde llega la escalera.
     { tipo: 'entrepiso', nombre, visual: 'entrepiso', x: cx, z: (z0 + T + zBorde) / 2, w: B.w - 2 * T, d: zBorde - z0 - T, h: B.losa, y0: B.piso - B.losa },
     { tipo: 'baranda', nombre, x: (xEsc1 + (oeste ? x1 - T : x0 + T)) / 2, z: zBorde - 0.04, w: Math.abs((oeste ? x1 - T : x0 + T) - xEsc1), d: 0.08, h: 1.0, y0: B.piso, opaca: false },
+    // Puertas (Usar para abrir o cerrar): empiezan abiertas, así la ronda arranca igual que antes.
+    // Cortina metálica del portón: sube y se esconde en el dintel.
+    { id: `cortina_${oeste ? 'o' : 'e'}`, nombre, tipo: 'cobertura_alta', visual: 'cortina_metal', puerta: true, abiertaInicial: true, subir: true,
+      x: xPorton, z: z0 + T / 2, w: B.porton.ancho, d: 0.08, h: B.porton.alto },
+    // Puerta lateral hacia la bahía: hoja de acero que corre por fuera del muro.
+    { id: `puerta_bahia_${oeste ? 'o' : 'e'}`, nombre, tipo: 'cobertura_alta', visual: 'puerta_metal', puerta: true, abiertaInicial: true,
+      x: xBahia + (oeste ? 0.05 : -0.05), z: zPuerta, w: 0.08, d: B.puerta.ancho + 0.1, h: B.puerta.alto + 0.04 },
   ];
   // Escalera junto al muro exterior: sube hacia el frente y llega al borde del entrepiso.
   const sube = B.piso / B.peldanos;
   for (let k = 1; k <= B.peldanos; k++) {
     const za = zBorde + (B.peldanos - k) * B.huella;
     defs.push({ tipo: 'escalera', nombre, visual: 'peldano_bodega', x: (xEsc0 + xEsc1) / 2, z: za + B.huella / 2, w: B.anchoEscalera, d: B.huella, h: sube * k });
+  }
+  return defs;
+}
+
+// Vagón que se recorre por dentro: dos pasadizos que lo cruzan de lado a lado (se ve de un andén al otro),
+// cada uno con escalones a ambos lados y puertas corredizas que empiezan abiertas. Medidas compartidas con el dibujo.
+export const VAGON = {
+  w: 3.4, d: 15, h: 3.9,
+  piso: 1.2, techo: 3.62, pared: 0.12,
+  pasos: [-3.6, 3.6], ancho: 1.8, alto: 2.15, // pasadizos (z del centro) y su vano
+  peldanos: 2, huella: 0.36,
+};
+
+function vagonRecorrible() {
+  const V = VAGON, nombre = 'Vagón', x1 = V.w / 2, z1 = V.d / 2, T = V.pared;
+  const vanos = V.pasos.map((z) => ({ a: z - V.ancho / 2, b: z + V.ancho / 2, y0: 0, y1: V.alto }));
+  const alto = V.techo - V.piso;
+  const defs = [
+    // Bastidor y piso (lo que se pisa adentro). Este bloque lleva el dibujo de todo el vagón.
+    { id: 'vagon_piso', tipo: 'vagon', nombre, visual: 'vagon_abierto', x: 0, z: 0, w: V.w, d: V.d, h: V.piso },
+    // Laterales con los dos vanos, testeros y techo.
+    ...muroConVanos(nombre, 'z', -z1 + T, z1 - T, -x1, -x1 + T, alto, vanos, { tipo: 'vagon', visual: 'ninguno' }, V.piso, 'vagon_oeste'),
+    ...muroConVanos(nombre, 'z', -z1 + T, z1 - T, x1 - T, x1, alto, vanos, { tipo: 'vagon', visual: 'ninguno' }, V.piso, 'vagon_este'),
+    { id: 'vagon_testero_s', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: z1 - T / 2, w: V.w, d: T, h: alto, y0: V.piso },
+    { id: 'vagon_testero_n', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: -z1 + T / 2, w: V.w, d: T, h: alto, y0: V.piso },
+    { id: 'vagon_techo', tipo: 'vagon', nombre, visual: 'ninguno', x: 0, z: 0, w: V.w, d: V.d, h: V.h - V.techo, y0: V.techo },
+  ];
+  for (const [i, z] of V.pasos.entries()) {
+    for (const s of [-1, 1]) {
+      // Escalones de subida (0,4 m cada uno: bajo el paso máximo) y la puerta corrediza por fuera.
+      for (let k = 1; k <= V.peldanos; k++) {
+        defs.push({ id: `vagon_peldano_${i}_${s > 0 ? 'e' : 'o'}_${k}`, tipo: 'escalera', nombre, visual: 'peldano_vagon',
+          x: s * (x1 + (V.peldanos - k + 0.5) * V.huella), z, w: V.huella, d: V.ancho, h: (V.piso * k) / (V.peldanos + 1) });
+      }
+      defs.push({ id: `vagon_puerta_${i}_${s > 0 ? 'e' : 'o'}`, tipo: 'cobertura_alta', nombre, visual: 'puerta_vagon', puerta: true, abiertaInicial: true,
+        x: s * (x1 + 0.05), z, w: 0.08, d: V.ancho + 0.1, h: V.alto + 0.04, y0: V.piso });
+    }
   }
   return defs;
 }
@@ -152,7 +176,7 @@ const defs = [
   ...bodega(-1, 'Bodega Norte'),
   ...anden(-1, 'Andén Oeste'),
   ...anden(1, 'Andén Este'),
-  { tipo: 'vagon', nombre: 'Vagón', x: 0, z: 0, w: 3.4, d: 15, h: 3.9 },
+  ...vagonRecorrible(),
   { tipo: 'riel', x: -0.72, z: 0, w: 0.1, d: 70, h: 0.12, colision: false, opaca: false },
   { tipo: 'riel', x: 0.72, z: 0, w: 0.1, d: 70, h: 0.12, colision: false, opaca: false },
   ...coberturasA,
@@ -208,6 +232,7 @@ export const patioFerroviario = definirMapa(
       ...torres.filter((t) => t.visual === 'torre').map((t) => ({ x: t.x, y: 8.6, z: t.z, color: 0xffd9a0, intensidad: 1.0, alcance: 22 })),
       { x: 0, y: 4.0, z: 32.5, color: 0xffe0b0, intensidad: 0.8, alcance: 10 },
       { x: 0, y: 4.0, z: -32.5, color: 0xffe0b0, intensidad: 0.8, alcance: 10 },
+      { x: 0, y: 3.3, z: 0, color: 0xffd9a0, intensidad: 0.5, alcance: 8 }, // ampolleta dentro del vagón
     ],
   },
   defs,

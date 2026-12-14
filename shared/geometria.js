@@ -2,13 +2,17 @@
 
 // rot sigue la convención de three.js (rotation.y): mundo = R(rot) * local.
 // visual: modelo que dibuja el cliente ("ninguno" = pieza de colisión que ya cubre otro modelo).
-export function caja({ id, tipo, x, z, w, d, h, y0 = 0, rot = 0, colision = true, opaca = true, nombre, visual, material, abierta, vida, puerta }) {
+// Puertas: puerta = se abre con Usar; abiertaInicial = empieza abierta cada ronda; subir = cortina que sube en vez de correr.
+export function caja({ id, tipo, x, z, w, d, h, y0 = 0, rot = 0, colision = true, opaca = true, nombre, visual, material, abierta, vida, puerta, abiertaInicial, subir }) {
   return {
     id, tipo, nombre, visual, ...(material ? { material } : {}), ...(abierta ? { abierta: true } : {}),
     ...(vida > 0 ? { vida } : {}), ...(puerta ? { puerta: true } : {}), // destructible (puntos de daño) y puerta corrediza
+    ...(puerta && abiertaInicial ? { abiertaInicial: true } : {}), ...(puerta && subir ? { subir: true } : {}),
     cx: x, cz: z, hw: w / 2, hd: d / 2, y0, y1: y0 + h, rot,
     cos: Math.cos(rot), sin: Math.sin(rot),
-    colision, opaca,
+    // Una puerta que empieza abierta ya viene abierta en el mapa (así lo ve todo lo que no clona el mundo);
+    // colisionCerrada / opacaCerrada guardan cómo queda al cerrarla.
+    ...(puerta && abiertaInicial ? { colision: false, opaca: false, colisionCerrada: colision, opacaCerrada: opaca } : { colision, opaca }),
   };
 }
 

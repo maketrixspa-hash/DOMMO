@@ -11,7 +11,7 @@ export const BOTONES_POR_DEFECTO = {
   cegadora: { x: 0.90, y: 0.22, tam: 46, texto: 'Ceg.', tipo: 'pulso' },
   apuntar: { x: 0.94, y: 0.42, tam: 56, texto: 'Mira', tipo: 'alternar' },
   recargar: { x: 0.72, y: 0.84, tam: 56, texto: 'Recargar', tipo: 'pulso' },
-  cambiarArma: { x: 0.58, y: 0.84, tam: 52, texto: 'Arma', tipo: 'pulso' },
+  cambiarArma: { x: 0.635, y: 0.86, tam: 52, texto: 'Arma', tipo: 'pulso' }, // a la derecha del panel de munición
   comprar: { x: 0.22, y: 0.24, tam: 52, texto: 'Chaleco $20', tipo: 'pulso' }, // visible solo en el tiempo de compra
   saltar: { x: 0.93, y: 0.8, tam: 62, texto: 'Saltar', tipo: 'pulso' },
   agachar: { x: 0.83, y: 0.9, tam: 52, texto: 'Agachar', tipo: 'alternar' },
@@ -59,8 +59,10 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
     el.type = 'button';
     el.className = `boton-tactil ${accion}`;
     el.textContent = b.texto;
-    el.style.setProperty('--control-x', `${b.x * 100}%`);
-    el.style.setProperty('--control-y', `${b.y * 100}%`);
+    // Fracción dentro de la zona segura (sin la muesca ni los bordes redondeados del iPhone): así el botón queda
+    // donde se dejó en el editor y los botones de la orilla no se amontonan al empujarlos hacia adentro.
+    el.style.setProperty('--control-fx', String(b.x));
+    el.style.setProperty('--control-fy', String(b.y));
     el.style.setProperty('--control-tam', `${b.tam}px`);
     el.dataset.accion = accion;
     if (b.tipo === 'alternar') el.setAttribute('aria-pressed', 'false');

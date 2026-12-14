@@ -1,10 +1,83 @@
-import { definirMapa } from './construir.js';
+import { definirMapa, recinto } from './construir.js';
 
 const colores = ['#57bbed', '#ff865e', '#88d3a5'];
 const pieza = (id, visual, x, z, w, d, h, extra = {}) => ({ id, tipo: 'estructura', visual, x, z, w, d, h, ...extra });
 const madera = (id, x, z, w, d, h, rot = 0) => pieza(id, 'empalizada', x, z, w, d, h, { tipo: 'cobertura_alta', material: 'madera', rot });
 const roca = (id, x, z, w, d, h, rot = 0) => pieza(id, 'peñasco', x, z, w, d, h, { tipo: h < 2.5 ? 'cobertura_baja' : 'cobertura_alta', rot });
 const gemela = (b) => ({ ...b, id: `${b.id}_b`, x: -b.x, z: -b.z, rot: (b.rot ?? 0) + Math.PI });
+
+// ---------------------------------------------------------------- estructuras que se recorren por dentro
+// Todas son del lado A; el lado B las recibe con gemela (giro de 180°). Las puertas se abren con Usar.
+
+// Local del mall: vitrina de vidrio con puerta corrediza de vidrio hacia el atrio y puerta de servicio a la galería.
+// Adentro, un mesón bajo para cubrirse.
+function localMall(id, x, z, w, d, h) {
+  const vitrina = (c, ancho) => ({ c, ancho, y0: 0.5, y1: 2.6 });
+  return [
+    ...recinto({
+      id, nombre: 'Local', x, z, w, d, h, grosor: 0.25, visual: 'muro_local',
+      caras: {
+        '+x': [{ c: 0, ancho: 1.6, y1: 2.5, puerta: { visual: 'puerta_vidrio', opaca: false } }, vitrina(-2.05, 1.9), vitrina(2.05, 1.9)],
+        '-x': [{ c: 0, ancho: 1.2, y1: 2.3, puerta: { visual: 'puerta_metal' } }],
+      },
+      techo: { h: 0.3, visual: 'losa_mall' },
+    }),
+    // Vidrios de la vitrina: se ve y se dispara a través; se rompen.
+    ...[-2.05, 2.05].map((c, i) => pieza(`${id}_vidrio_${i}`, 'vidrio_muelle', x + w / 2 - 0.125, z + c, .08, 1.9, 2.1,
+      { tipo: 'vidrio', y0: .5, opaca: false, material: 'vidrio', vida: 45 })),
+    pieza(`${id}_meson`, 'meson', x - .6, z + d / 2 - .75, 2.6, .7, 1.05, { tipo: 'cobertura_baja' }),
+  ];
+}
+
+// Casa del pasaje: muros de estuco con puerta adelante y atrás, ventanas sin vidrio a la altura del pecho y
+// techo a dos aguas. Adentro, una mesa.
+function casaRecorrible(id, x, z, w, d, h) {
+  const muro = 4.0, puerta = { visual: 'puerta_casa', material: 'madera' };
+  const ventana = (c, ancho = 1.3) => ({ c, ancho, y0: 1.05, y1: 2.05 });
+  return [
+    ...recinto({
+      id, nombre: 'Casa', x, z, w, d, h: muro, grosor: 0.3, visual: 'muro_casa',
+      caras: {
+        '+z': [{ c: w * .17, ancho: 1.1, y1: 2.2, puerta }, ventana(-w * .2, 1.8)],
+        '-z': [{ c: w * .17, ancho: 1.1, y1: 2.2, puerta }, ventana(-w * .2, 1.8)],
+        '+x': [ventana(-d * .3), ventana(d * .3)],
+        '-x': [ventana(-d * .3), ventana(d * .3)],
+      },
+    }),
+    pieza(`${id}_techo`, 'techo_casa', x, z, w, d, h - muro, { tipo: 'techo', y0: muro }),
+    pieza(`${id}_mesa`, 'mesa', x - .4, z - .6, 1.8, 1.1, .95, { tipo: 'cobertura_baja' }),
+  ];
+}
+
+// Caseta (muelle): puertas en los costados para cruzarla de oeste a este; los frentes siguen cerrados.
+const caseta = (id, x, z, w, d, h) => recinto({
+  id, nombre: 'Caseta', x, z, w, d, h, grosor: 0.22, visual: 'muro_caseta',
+  caras: { '+x': [{ c: 0, ancho: 1.3, y1: 2.25, puerta: { visual: 'puerta_metal' } }], '-x': [{ c: 0, ancho: 1.3, y1: 2.25, puerta: { visual: 'puerta_metal' } }] },
+  techo: { h: 0.2, visual: 'losa_caseta' },
+});
+
+// Contenedor abierto: se cruza por dentro. eje 'z': se entra por los extremos; 'x': por puertas en los costados.
+// El techo se pisa (el del muelle tiene escalera).
+function contenedorAbierto(id, x, z, w, d, h, { eje = 'z', puertas = false } = {}) {
+  const puerta = puertas ? { visual: 'puerta_contenedor' } : undefined;
+  const vano = (ancho) => ({ c: 0, ancho, y1: h - .25, ...(puerta ? { puerta } : {}) });
+  return [
+    // Dibujo del contenedor entero (no choca: lo hacen las piezas de abajo). abierta: el modo bloqueo no lo tapa.
+    pieza(id, eje === 'z' ? 'contenedor_abierto' : 'contenedor_lateral', x, z, w, d, h, { colision: false, opaca: false, abierta: true }),
+    ...recinto({
+      id: `${id}_m`, nombre: 'Contenedor', x, z, w, d, h: h - .12, grosor: .1, visual: 'ninguno',
+      caras: eje === 'z' ? { '+z': [vano(w - .2)], '-z': [vano(w - .2)] } : { '+x': [vano(1.5)], '-x': [vano(1.5)] },
+      techo: { h: .12, visual: 'ninguno' },
+    }),
+  ];
+}
+
+// Paradero: techo sobre postes y panel central (corta la línea del eje); se pasa por debajo a ambos lados.
+const paradero = (id, x, z) => [
+  pieza(id, 'paradero', x, z, 3.6, 3.2, .16, { tipo: 'techo', y0: 2.55 }),
+  pieza(`${id}_panel`, 'panel_paradero', x, z, 3.4, .22, 2.4, { tipo: 'cobertura_alta' }),
+  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => pieza(`${id}_poste_${i}`, 'ninguno', x + sx * 1.65, z + sz * 1.45, .12, .12, 2.55, { tipo: 'pilar' })),
+];
 
 // ruido: zonas del lado A donde hasta caminar se oye (grava, vidrio roto, chapa); se reflejan al lado B.
 function arena(meta, { ancho, largo, base, bordes, medios, lado, pasos, carteles = [], ruido = [] }) {
@@ -81,13 +154,13 @@ export const calleVolcada = arena({
 }, {
   ancho: 34, largo: 58, base: 24.5,
   bordes: perimetro(17, 29, 'fachada_urbana', 6.4, 1.35),
-  medios: [pieza('paradero', 'quiosco_urbano', 0, 0, 3.4, 3.4, 2.76)],
+  medios: paradero('paradero', 0, 0),
   lado: [
     pieza('sedan', 'auto_techo', -5.8, 9.3, 1.91, 4.55, 1.48, { tipo: 'cobertura_baja', rot: .57 }),
     pieza('utilitario', 'auto_lado', 6.8, 3.9, 1.63, 4.75, 1.94, { tipo: 'cobertura_alta', rot: -.39 }),
     pieza('sedan_vereda', 'auto_techo', -12, -9.5, 1.86, 4.3, 1.46, { tipo: 'cobertura_baja', rot: 1.05 }),
     madera('cierre_obra', 0, 17.2, 6.4, .31, 2.6),
-    pieza('contenedor_esquina', 'contenedor', 9.9, 17, 2.2, 3.8, 2.66, { rot: .06 }),
+    ...contenedorAbierto('contenedor_esquina', 9.9, 17, 2.2, 3.8, 2.66),
     // Andamio de obra a 2,5 m sobre la vereda este: domina la calzada, pero arriba no hay dónde esconderse.
     pieza('carrito', 'carrito_sopaipillas', -9.6, 2, 1.1, 1.9, 1.15, { tipo: 'cobertura_baja' }),
     pieza('andamio', 'andamio', 14.1, -4, 3, 5, .3, { y0: 2.22, tipo: 'entrepiso' }),
@@ -106,7 +179,7 @@ export const mall = arena({
     pieza('techo_mall', 'techo_mall', 0, 0, 42, 52, .38, { y0: 7.05, tipo: 'techo' })],
   medios: [pieza('informacion', 'isla_mall', 0, 0, 5.5, 3.3, 2.8)],
   lado: [
-    pieza('local', 'isla_mall', -10, 7.5, 5.5, 6.3, 3.45),
+    ...localMall('local', -10, 7.5, 5.5, 6.3, 3.45),
     pieza('columna', 'columna_mall', 10.9, 1.4, 1.35, 1.35, 7.05, { tipo: 'pilar' }),
     pieza('jardinera', 'jardinera_mall', 6, -6.6, 4, 1.5, 1.07, { tipo: 'cobertura_baja' }),
     pieza('acceso', 'isla_mall', 0, 14.7, 7.5, 2.3, 3.25),
@@ -124,7 +197,7 @@ export const entreDosCasas = arena({
   bordes: perimetro(16, 21, 'muro_vecinal', 2.3, .55),
   medios: [pieza('medianera', 'muro_vecinal', 0, 0, 5.7, 1.5, 2.65)],
   lado: [
-    pieza('casa', 'casa_vecinal', -8.8, .8, 7.8, 10.4, 5.8),
+    ...casaRecorrible('casa', -8.8, .8, 7.8, 10.4, 5.8),
     madera('porton', 0, 11.9, 5.8, .3, 2.35), madera('cerco_jardin', 8.2, 8.9, 5.7, .24, 1.64, .18),
     pieza('banco', 'jardinera_mall', -10, -8.8, 3.5, 1.2, 1.02, { tipo: 'cobertura_baja', rot: .2 }),
   ],
@@ -167,11 +240,11 @@ export const muelleDeVidrio = {
   }, {
     ancho: 36, largo: 50, base: 21,
     bordes: perimetro(18, 25, 'muro_vecinal', 2.6, .6),
-    medios: [pieza('caseta', 'quiosco_urbano', 0, 0, 4.6, 4.6, 3.1)],
+    medios: caseta('caseta', 0, 0, 4.6, 4.6, 3.1),
     lado: [
       pieza('vitrina', 'vidrio_muelle', -6.5, 7.5, 5.5, .16, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio', vida: 45 }),
       pieza('vitrina_lateral', 'vidrio_muelle', 7, -2.5, .16, 5, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio', vida: 45 }),
-      pieza('contenedor_muelle', 'contenedor', 10.5, 9.5, 2.4, 6, 2.6),
+      ...contenedorAbierto('contenedor_muelle', 10.5, 9.5, 2.4, 6, 2.6, { eje: 'x', puertas: true }),
       // Escalera al techo del contenedor: mirador sobre la orilla este.
       ...escalera('peldano_contenedor', 10.5, 3.09, .62, 6),
       { ...madera('pallets', -11, -7, 3, 1.2, 1.25), vida: 220 },

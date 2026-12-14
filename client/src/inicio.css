@@ -2,7 +2,7 @@
    fondo) con "Buscar partida" y, a la derecha, el riel con tu perfil y tus amigos. Va después de arena.css. */
 #menu {
   --riel: 60px;
-  --riel-der: 64px;
+  --riel-der: 64px; /* la columna suma además el margen seguro derecho (muesca del iPhone en horizontal) */
   --vidrio: linear-gradient(180deg, #2b1a31d6, #1b1121e6);
   --borde-vidrio: #ffffff1f;
   display: grid; grid-template-rows: auto; grid-template-columns: minmax(0, 1fr);
@@ -46,7 +46,7 @@
 
 /* ---------- distribución ---------- */
 #menu .portada-domo {
-  display: grid; grid-template-columns: minmax(290px, 460px) minmax(0, 1fr) var(--riel-der);
+  display: grid; grid-template-columns: minmax(290px, 460px) minmax(0, 1fr) calc(var(--riel-der) + env(safe-area-inset-right, 0px));
   grid-template-rows: minmax(0, 1fr); gap: clamp(10px, 2vw, 26px); align-items: stretch;
   height: 100dvh; box-sizing: border-box;
   padding: max(12px, env(safe-area-inset-top, 0px)) 0 max(12px, env(safe-area-inset-bottom, 0px)) clamp(10px, 1.4vw, 18px);
@@ -163,7 +163,7 @@
   .riel-domo svg { width: 22px; height: 22px; }
   #menu .riel-domo .riel-jugar svg { width: 30px; height: 30px; }
   .riel-domo nav { gap: 2px; margin-top: 4px; }
-  #menu .portada-domo { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) var(--riel-der); gap: 10px; padding-block: 8px; }
+  #menu .portada-domo { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) calc(var(--riel-der) + env(safe-area-inset-right, 0px)); gap: 10px; padding-block: 8px; }
   .columna-inicio { gap: 6px; }
   .bloque-inicio { padding: 7px 9px; }
   .bloque-inicio h2 { margin-bottom: 5px; font-size: 11px; }

@@ -122,7 +122,8 @@ export class Hud {
     if (this.prev.compra !== textoCompra) { this.prev.compra = textoCompra; this.r.compra.innerHTML = textoCompra; }
     if (this.r.compra.hidden === (compra && !e.tactil)) this.r.compra.hidden = !(compra && !e.tactil);
     const recargando = !cuchillo && e.recargando;
-    const sinMunicion = !cuchillo && e.cargador === 0;
+    // Muerto (cámara de muerte con munición en 0) no se avisa nada: antes parpadeaba "Sin munición".
+    const sinMunicion = !cuchillo && e.salud > 0 && e.cargador === 0;
     this.poner('recarga', recargando ? 'Recargando…' : sinMunicion ? (e.reserva ? 'Recarga' : 'Sin munición') : '');
     this.r.recarga.classList.toggle('recargando', recargando);
     if (recargando) this.r.recarga.style.setProperty('--recarga', `${Math.max(0, Math.min(1, e.progresoRecarga ?? 0)) * 100}%`);
