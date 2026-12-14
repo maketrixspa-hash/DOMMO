@@ -1033,6 +1033,13 @@ for (const b of document.querySelectorAll('[data-abrir]')) {
     elegirModo(b.dataset.abrir);
   };
 }
+// "Cambiar arma" de la portada: abre el competitivo con el equipamiento desplegado y lleva a las armas.
+$('#cambiar-arma-portada').onclick = () => {
+  void prepararMicrofono();
+  elegirModo('competitiva');
+  $('#selector-partida').open = true;
+  requestAnimationFrame(() => $('#armas').scrollIntoView({ block: 'center' }));
+};
 $('#alias').value = opciones.alias ?? '';
 $('#crear-sala').onclick = crearSalaConApuesta;
 $('#buscar-rival').onclick = buscarCompetitiva;

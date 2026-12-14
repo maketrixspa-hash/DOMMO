@@ -205,3 +205,5 @@
   .lista-novedades img { width: 96px; }
 }
 #menu .panel-domo.menu { width: min(1240px, calc(100% - 24px)); }
+/* El atributo hidden debe ganarle a display:grid: si no, la portada tapa el panel de Jugar/Entrenar. */
+#menu .portada-domo[hidden] { display: none; }

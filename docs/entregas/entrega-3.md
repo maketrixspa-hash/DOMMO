@@ -4,6 +4,26 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Revisión del commit d28dcab (personajes 3D) y arreglo de Entrenar y Cambiar arma · 14 de diciembre de 2026
+
+El usuario pidió revisar todo lo que hizo (commit `d28dcab`: cuatro personajes 3D, rotación competitiva sin repetir mapa, `npm run estado`, ajuste de `client/src/servidor.js`) y avisó que "Cambiar arma" fallaba.
+
+**Errores encontrados y arreglados (eran del inicio nuevo, no del commit d28dcab)**
+- **Entrenar, Jugar y Cambiar arma dejaban el panel fuera de la pantalla.** `#menu .portada-domo` tenía `display: grid`, que le ganaba al atributo `hidden`. Al abrir un panel, la portada seguía ocupando toda la pantalla y empujaba el panel hacia abajo. Arreglo en `client/src/inicio.css`: `#menu .portada-domo[hidden] { display: none; }`.
+- **Cambiar arma no mostraba las armas.** Abría el competitivo con "Editar equipamiento" cerrado. Ahora el botón (`#cambiar-arma-portada`) abre el competitivo, despliega el equipamiento y lleva a la fila de armas (`client/src/main.js`).
+
+**Revisión del commit d28dcab**
+- `npm test`: 163 de 163 pasan. La compilación funciona.
+- El visor `plantel.html` muestra a Vega, Risco, Andes y Cóndor caminando, sin errores en la consola.
+- Una práctica con Andes en Patio Ferroviario carga, y se ve la manga azul en primera persona.
+- El servidor del puerto 8790 que abrió el usuario usa `datos/tunel.json`: la cuenta ClaudePrueba sigue iniciada.
+- **Pendiente (no es un error del código).** Vercel sigue en el commit `16de992` y no tiene a Andes ni a Cóndor. Un jugador de Vercel que se enfrente por el túnel a alguien con Andes o Cóndor recibe un personaje que su versión no conoce, y la partida puede no prepararse. Hay que publicar en Vercel.
+- **Observaciones menores, sin arreglar:**
+  - `agarreMano` en `personaje.js` ya no se llena, así que el código que ajusta las manos al arma en tercera persona no se ejecuta.
+  - `client/src/render/vega.js` y `docs/modelos/Vega-nuevo.glb` ya no se usan.
+  - Los celulares descargan unos 12 MB por duelo con militares (`dommo-base.glb` de 5,4 MB, `chaleco.png` de 4,1 MB y `rostros.png` de 2,5 MB).
+  - La etiqueta de equipo "Terroristas" recuerda a la de otro juego del género. Conviene un nombre propio.
+
 ### Inicio nuevo: riel de íconos, novedades, en vivo, tienda y amigos · 14 de diciembre de 2026
 
 El usuario pidió que el inicio tuviera la distribución de la imagen de referencia que envió. Tomé solo la distribución: los íconos, textos, colores, imágenes y contenido son propios de DOMO.
