@@ -77,6 +77,15 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
   - las placas en el perfil y abiertas en grande.
 - Pendiente: probarlo en un celular real.
 
+**Publicado**
+- Vercel: despliegue `dpl_GrCRKyetEh4NkgznkXm8bsaWoR69` (commit `d5901ac`), en estado READY. https://dommo-three.vercel.app ya muestra la portada nueva.
+- Las granadas, el botón de puertas, el tiro al asomarse y las placas ya funcionan, porque son del cliente.
+- Render (`dommo-servidor.onrender.com`) sigue con la versión anterior: `/api/actividad` responde 404. No se actualiza solo; falta apretar *Manual Deploy* en su panel. Hasta entonces:
+  - la cola no cruza armas;
+  - el perfil no trae medallas (la vitrina muestra "Todavía no tiene medallas");
+  - el contador en vivo de la portada no aparece.
+- El servidor del túnel (puerto 8790) ya corre la versión nueva.
+
 ### Logo, ingreso en horizontal, "Recordarme", cerrar sesión y micrófono antes de la pantalla completa · 14 de diciembre de 2026
 
 Cambios pedidos después de probar en un iPhone.
