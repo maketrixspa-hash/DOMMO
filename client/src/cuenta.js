@@ -45,6 +45,8 @@ try { token = localStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ }
 let actual = null; // { cuenta, billetera }
 let ultimoError = null; // motivo del último fallo al cargar la cuenta (p. ej. sin_servidor)
 let alEntrar = null; // qué hacer cuando la puerta de ingreso deja pasar
+let sinConexion = false; // entró a practicar sin servidor
+export const jugandoSinConexion = () => sinConexion && !actual;
 const oyentes = new Set();
 
 export const tokenCuenta = () => token;
@@ -185,7 +187,7 @@ export async function exigirCuenta(continuar) {
   alEntrar = continuar ?? alEntrar;
   $('#menu').hidden = true;
   $('#pantalla-cuenta').hidden = false;
-  for (const id of ['#cuenta-fuera', '#cuenta-dentro', '#puerta-cuenta', '#volver-cuenta', '#reintentar-cuenta']) $(id).hidden = true;
+  for (const id of ['#cuenta-fuera', '#cuenta-dentro', '#puerta-cuenta', '#volver-cuenta', '#reintentar-cuenta', '#entrenar-sin-conexion']) $(id).hidden = true;
   $('#titulo-cuenta').textContent = 'DOMO';
   $('#cargando-cuenta').hidden = false;
   mostrarAviso('');
@@ -196,10 +198,14 @@ export async function exigirCuenta(continuar) {
     $('#titulo-cuenta').textContent = 'Sin conexión';
     mostrarAviso(`${textoError('sin_servidor')} Tu cuenta se carga desde el servidor: revisa la conexión y reintenta.`);
     $('#reintentar-cuenta').hidden = false;
+    // Sin servidor igual se puede practicar contra el bot (el juego instalado guarda lo necesario).
+    $('#entrenar-sin-conexion').hidden = false;
     return;
   }
   pintarCuenta();
   if (ultimoError === 'sin_sesion') mostrarAviso(textoError('sin_sesion'));
+  // Sin sesión guardada y sin internet: igual se puede entrar a practicar.
+  if (!navigator.onLine) $('#entrenar-sin-conexion').hidden = false;
   $('#form-ingresar [name=usuario]')?.focus({ preventScroll: true });
 }
 
@@ -225,6 +231,7 @@ export function conectarCuenta() {
   $('#abrir-cuenta').onclick = abrirCuenta;
   $('#volver-cuenta').onclick = () => { if (!actual) return; $('#pantalla-cuenta').hidden = true; $('#menu').hidden = false; };
   $('#reintentar-cuenta').onclick = () => exigirCuenta();
+  $('#entrenar-sin-conexion').onclick = () => { sinConexion = true; entrarAlJuego(); };
   $('#monto-apuesta').oninput = actualizarDesglose;
   document.querySelectorAll('[data-form]').forEach((b) => {
     b.onclick = () => {
@@ -243,7 +250,10 @@ export function conectarCuenta() {
       if (puerta && actual) { entrarAlJuego(); return; }
       pintarCuenta();
       mostrarAviso(ruta === 'registro' ? 'Cuenta creada. Tus primeras 5 partidas competitivas calibran tu rango.' : 'Sesión iniciada.', true);
-    } catch (e) { mostrarAviso(textoError(e.message)); }
+    } catch (e) {
+      mostrarAviso(textoError(e.message));
+      if (e.message === 'sin_servidor' && alEntrar) $('#entrenar-sin-conexion').hidden = false;
+    }
   };
   $('#form-ingresar').onsubmit = (e) => { e.preventDefault(); entrar('sesion', e.target); };
   $('#form-registro').onsubmit = (e) => { e.preventDefault(); entrar('registro', e.target); };

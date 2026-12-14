@@ -149,13 +149,13 @@ export class Cuentas {
     return {
       alias: c.alias, rango: rangoDe(c.puntaje, c.progreso?.competitivas ?? e.competitivas), puntaje: c.puntaje,
       competitivas: e.competitivas, victorias: e.victorias, derrotas: e.derrotas, empates: e.empates, abandonos: e.abandonos,
-      privadas: e.privadas, desde: c.creada,
+      privadas: e.privadas, desde: c.creada, region: c.regionChile ?? null,
     };
   }
 
   privado(id) {
     const c = this.d.cuentas[id];
-    return c && { id, correo: c.correo, verificacion: c.verificacion.estado, perfil: this.publico(id) };
+    return c && { id, correo: c.correo, verificacion: c.verificacion.estado, perfil: this.publico(id), regionCambio: c.regionCambio ?? null };
   }
 
   porAlias(alias) { return this.d.indice.alias[normAlias(alias)] ?? null; }

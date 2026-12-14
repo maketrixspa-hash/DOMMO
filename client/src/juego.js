@@ -26,6 +26,8 @@ import { nivelGrafico } from './calidades.js';
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { aplicarHora, Clima, climaDeMapa } from './render/ambiente.js';
+import { FuegosArtificiales } from './render/fuegos.js';
+import { eventoVigente } from './evento.js';
 import { MarcasLibre } from './render/marcasLibre.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -82,6 +84,8 @@ export class Juego {
   iniciar({ mapa, personaje, personajeRival, lado, rival, arma, armaRival, situacion, tutorial = false, hora = 'dia', clima = null }) {
     this.clima?.quitar();
     this.clima = null;
+    this.fuegos?.quitar();
+    this.fuegos = null;
     this.tutorial = tutorial ? { paso: 0, recorrido: 0, ultimo: null } : null;
     const calidad = nivelGrafico(this.opciones.calidad, this.movil);
     fijarCalidad(calidad);
@@ -117,11 +121,18 @@ export class Juego {
     this.escena.add(this.camara);
     this.escena.environment = this.calidad.reflejos > 0 ? entornoCielo(this.renderer) : null;
     this.escena.environmentIntensity = 0.65 * this.calidad.reflejos;
+    // Evento de Año Nuevo: en su mapa es de noche, sin lluvia y con fuegos artificiales (los dos jugadores lo ven igual).
+    const evento = eventoVigente();
+    if (evento?.mapa === mapa.id && !tutorial) { hora = 'noche'; clima = 'despejado'; }
     // Hora del día y clima (lo mismo para los dos jugadores en línea).
     this.hora = hora;
     aplicarHora(this.escenario, this.escena, mapa, hora, { ligero: calidad === 'minima' });
     this.tipoClima = clima ?? climaDeMapa(mapa);
     if (this.opciones.clima !== false) this.clima = new Clima(this.escena, this.tipoClima, { ligero: calidad === 'minima' || this.movil });
+    if (evento?.mapa === mapa.id && !tutorial) {
+      const l = mapa.limites;
+      this.fuegos = new FuegosArtificiales(this.escena, { ligero: calidad === 'minima' || this.movil, zona: [l.maxX, l.maxZ], luz: this.escenario.hemi });
+    }
     this.composer = null;
     if (this.calidad.oclusion) {
       // Oclusión ambiental (sombras de contacto entre objetos y suelo) solo en PC.
@@ -419,7 +430,7 @@ export class Juego {
       if (res === 'victoria') this.audio.aviso('victoria');
       this.alTerminarDuelo?.({ resultado: res, puntos: [...this.puntos], escenario: this.escenarioBot?.nombre,
         situacion: this.escenarioBotId, segundos: Math.round(DUELO.duracionRonda - this.tiempo),
-        practica: this.enLinea ? null : { victoria: res === 'victoria', ...this.practica } });
+        practica: this.enLinea ? null : { victoria: res === 'victoria', mapa: this.mapa.id, ...this.practica } });
       this._practica = null;
     }
     return res;
@@ -1084,6 +1095,7 @@ export class Juego {
     this.grabarMuerte();
     if (this.marcasLibre && this.yo.vivo) this.marcasLibre.actualizar(this.yo.estado);
     this.clima?.actualizar(dt, this.camara);
+    this.fuegos?.actualizar(dt);
     const s = this.yo.estado;
     const w = this.tamCaptura ? this.tamCaptura[0] : this.lienzo.clientWidth, h = this.tamCaptura ? this.tamCaptura[1] : this.lienzo.clientHeight;
     if (this.lienzo.width !== Math.floor(w * this.renderer.getPixelRatio()) || this.lienzo.height !== Math.floor(h * this.renderer.getPixelRatio())) {

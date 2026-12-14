@@ -11,10 +11,12 @@ import { Audio } from './audio.js';
 import { Entrada } from './entrada/entrada.js';
 import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.js';
 import { conectarTactil, esTactil } from './entrada/tactil.js';
+import { conectarGiroscopio, pedirPermisoGiroscopio, giroscopioPosible } from './entrada/giroscopio.js';
+import { envolverConVibracion, puedeVibrar } from './entrada/hapticos.js';
 import { conectarConfiguracion } from './configuracion.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
 import { conectarProgreso, abrirProgreso, informarPractica, textoPremio, completarTutorial, tutorialHecho } from './progreso.js';
-import { conectarCuenta, exigirCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
+import { conectarCuenta, exigirCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta, jugandoSinConexion } from './cuenta.js';
 import { desglose, clp, REGLA_REDONDEO } from '../../shared/apuesta.js';
 import { MINIJUEGOS } from '../../shared/minijuegos.js';
 import { ARMAS, esArma } from '../../shared/constantes.js';
@@ -27,6 +29,10 @@ import { perfilAcademia, registrarAcademia, resumenAcademia, sugerenciaAcademia,
 import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
 import { conectarRepeticion } from './repeticion.js';
 import { conectarTorneos } from './torneos.js';
+import { conectarAmigos, abrirAmigos } from './amigos.js';
+import { conectarRankingRegional } from './rankingRegional.js';
+import { conectarCartelEvento, eventoVigente } from './evento.js';
+import { conectarInstalable } from './instalable.js';
 import { medirRendimiento, mostrarRendimiento } from './rendimiento.js';
 import { conectarPantallaCompleta } from './pantallaCompleta.js';
 
@@ -38,7 +44,8 @@ const opcionesGuardadas = (() => {
 })();
 const opciones = Object.assign(
   { sensibilidad: 1, sensibilidadTactil: 1, zonaMuerta: .12, miraPC: 'mantener', miraTactil: 'alternar', colorMira: 'normal', volumen: 0.7, invertirY: false, controles: 'auto', calidad: 'auto', personaje: 'vega', lado: 'A', rival: 'reactivo', nivelBot: 'inicial', mapa: 'patio_ferroviario', minijuego: 'punteria', cruzado: false, arma: 'm4a1' },
-  { volumenRadio: 1, volumenEfectos: 1, volumenMusica: .48, volumenVoz: 1, modoVoz: 'pulsar', invertirTactil: !!opcionesGuardadas?.invertirY }, opcionesGuardadas,
+  { volumenRadio: 1, volumenEfectos: 1, volumenMusica: .48, volumenVoz: 1, modoVoz: 'pulsar', invertirTactil: !!opcionesGuardadas?.invertirY },
+  { giroscopio: 'apagado', sensGiroscopio: 1, invertirGiroscopio: false, vibracion: true }, opcionesGuardadas,
   { fov: 50 },
 );
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(opciones)); } catch { /* conserva el perfil mientras la página siga abierta */ } };
@@ -104,7 +111,7 @@ function marcar() {
   $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
 }
 
-for (const id of ['sensibilidad', 'sensibilidadTactil', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica', 'volumenVoz']) {
+for (const id of ['sensibilidad', 'sensibilidadTactil', 'sensGiroscopio', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica', 'volumenVoz']) {
   const input = $(`#${id}`), out = input.nextElementSibling;
   input.value = opciones[id];
   const mostrar = () => { out.textContent = id.startsWith('volumen') || id === 'zonaMuerta' ? `${Math.round(input.value * 100)} %` : Number(input.value).toFixed(2); };
@@ -121,10 +128,20 @@ for (const id of ['miraPC', 'miraTactil', 'colorMira']) {
   selector.onchange = () => { opciones[id] = selector.value; guardar(); };
 }
 conectarAjustesEntrada(opciones, guardar);
-for (const id of ['invertirY', 'invertirTactil']) {
+for (const id of ['invertirY', 'invertirTactil', 'invertirGiroscopio', 'vibracion']) {
   $(`#${id}`).checked = opciones[id];
   $(`#${id}`).onchange = (e) => { opciones[id] = e.target.checked; guardar(); };
 }
+// Giroscopio: el iPhone pide permiso desde un toque; se pide al elegirlo y, si ya estaba elegido, al primer toque.
+$('#giroscopio').value = opciones.giroscopio;
+$('#giroscopio').onchange = async (e) => {
+  opciones.giroscopio = e.target.value; guardar();
+  if (opciones.giroscopio !== 'apagado' && !(await pedirPermisoGiroscopio())) $('#aviso-giroscopio').textContent = 'El teléfono no dio permiso para usar el giroscopio.';
+  else $('#aviso-giroscopio').textContent = '';
+};
+if (!giroscopioPosible()) $('#aviso-giroscopio').textContent = 'Este dispositivo no informa el giro: la opción no tendrá efecto.';
+if (!puedeVibrar()) $('#aviso-vibracion').textContent = 'Este navegador no permite vibrar (por ejemplo, Safari en iPhone).';
+addEventListener('touchend', () => { if (opciones.giroscopio !== 'apagado') void pedirPermisoGiroscopio(); }, { once: true });
 $('#controles').value = opciones.controles;
 $('#controles').onchange = (e) => { opciones.controles = e.target.value; guardar(); marcar(); pintarAcademia(); };
 $('#nivel-bot').value = opciones.nivelBot;
@@ -135,7 +152,7 @@ $('#calidad').value = opciones.calidad;
 $('#calidad').onchange = (e) => { opciones.calidad = e.target.value; guardar(); marcar(); };
 
 // ----------------------------------------------------------------- juego
-const audio = new Audio();
+const audio = envolverConVibracion(new Audio(), () => opciones.vibracion !== false && !!juego && usaTactil());
 function fijarMezcla() {
   audio.fijarVolumen(opciones.volumen);
   audio.fijarMezcla(opciones.volumenRadio, opciones.volumenEfectos);
@@ -461,8 +478,10 @@ function montarEntrada(tactil, online) {
   entrada.reiniciar();
   if (tactil) {
     fijarZoom(true);
-    desconectar = conectarTactil(entrada, $('#tactil'), opciones, { alPausar: pausar, enLinea: online,
+    const quitarTactil = conectarTactil(entrada, $('#tactil'), opciones, { alPausar: pausar, enLinea: online,
       ...controlesEjercicio[juego?.desafio?.tipo] });
+    const quitarGiro = conectarGiroscopio(entrada, opciones, { apuntando: () => !!juego?.apuntando });
+    desconectar = () => { quitarTactil(); quitarGiro(); };
     hud.ayudaTeclas('');
   } else {
     const off = conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero: pausar });
@@ -656,6 +675,8 @@ function mostrarSala() {
   $('#enlace-sala').hidden = true;
   $('#compartir-sala').textContent = 'Copiar invitación';
   $('#entrenar-en-cola').hidden = !enColaCompetitiva;
+  $('#invitar-amigo-sala').hidden = !cuentaActual() || $('#compartir-sala').hidden;
+  if (!enColaCompetitiva) { $('#info-cola').hidden = true; $('#aceptar-cruzado').hidden = true; }
 }
 
 function entrarTorneo(codigo, cruce) {
@@ -1002,6 +1023,34 @@ $('#entrenar-en-cola').onclick = () => {
 $('#juego-cruzado').checked = !!opciones.cruzado;
 conectarCuenta();
 conectarProgreso();
+// Amigos: se puede invitar a la sala privada propia mientras espera rival; una invitación recibida entra a esa sala.
+const salaParaInvitar = () => (salaActiva && red.sala && !red.sala.publica && !red.sala.torneo && !enLinea()
+  && !(ultimoEstado && ultimoEstado.jugadores?.length >= 2) ? red.sala.codigo : null);
+conectarAmigos({
+  salaParaInvitar,
+  verPerfil: (alias) => abrirProgreso('perfil', alias),
+  unirse: ({ codigo, arma }) => {
+    if (enLinea() || cargaActual || (juego && !juego.pausado)) return 'Termina tu partida para unirte (la invitación dura 2 minutos).';
+    if (salaActiva) return 'Sal de la sala en la que estás para unirte.';
+    if (esArma(arma)) { opciones.arma = arma; guardar(); marcar(); }
+    $('#pantalla-progreso').hidden = true;
+    elegirModo('linea');
+    $('#codigo').value = codigo;
+    solicitarSala(true);
+    return null;
+  },
+});
+$('#invitar-amigo-sala').onclick = () => abrirAmigos();
+conectarRankingRegional();
+conectarInstalable({ aviso: avisoBreve });
+// Cartel del evento: abre sus misiones (con cuenta) o deja elegida la Calle Volcada para practicar.
+conectarCartelEvento($('#cartel-evento'), () => {
+  const ev = eventoVigente();
+  if (!ev) return;
+  if (MAPAS[ev.mapa]?.habilitado) { opciones.mapa = ev.mapa; guardar(); marcar(); }
+  if (cuentaActual()) abrirProgreso('evento');
+  else elegirModo('practica');
+});
 $('#guardar-video').onclick = () => guardarClip($('#estado-video'));
 $('#jugar-tutorial').onclick = () => empezar('tutorial');
 alCambiarCuenta(() => { $('#jugar-tutorial').hidden = tutorialHecho(); });
@@ -1025,12 +1074,31 @@ red.addEventListener('liquidacion', ({ detail }) => {
   if (!$('#fin').hidden) pintarLiquidacion();
   void refrescarCuenta();
 });
-red.addEventListener('cola', () => {
+red.addEventListener('cola', ({ detail }) => {
   if (!salaActiva) return;
   enColaCompetitiva = true;
+  if (typeof detail?.cruzado === 'boolean') opciones.cruzado = detail.cruzado;
   $('#entrenar-en-cola').hidden = false;
   $('#estado-sala').textContent = `Buscando · ${ARMAS[opciones.arma].nombre} · ${usaTactil() ? 'Táctil' : 'PC'}${opciones.cruzado ? ' · cruzado' : ''}`;
 });
+// Cuántos esperan con la misma arma, por tipo de control. Si nadie de tu tipo busca y ya pasó un rato,
+// se ofrece aceptar el juego cruzado sin salir de la cola.
+red.addEventListener('cola_info', ({ detail: c }) => {
+  if (!salaActiva || !enColaCompetitiva) return;
+  const mio = usaTactil() ? 'tactil' : 'pc', otro = mio === 'pc' ? 'tactil' : 'pc';
+  const nombre = { pc: 'en PC', tactil: 'en celular' };
+  const mismos = Math.max(0, c[mio] - 1);
+  $('#info-cola').hidden = false;
+  $('#info-cola').textContent = `${c.segundos} s buscando · ${mismos} rival${mismos === 1 ? '' : 'es'} ${nombre[mio]} y ${c[otro]} ${nombre[otro]} con esta arma${c.cruzado ? ' · aceptas juego cruzado' : ''}`;
+  $('#aceptar-cruzado').hidden = c.cruzado || c.segundos < 30 || mismos > 0 || c[otro] === 0;
+});
+$('#aceptar-cruzado').onclick = () => {
+  if (!red.cruzado(true)) return;
+  opciones.cruzado = true;
+  $('#juego-cruzado').checked = true;
+  guardar();
+  $('#aceptar-cruzado').hidden = true;
+};
 red.addEventListener('estado', ({ detail: estado }) => {
   if (!salaActiva) return;
   ultimoEstado = estado;
@@ -1248,6 +1316,11 @@ $('#minijuego-unir').onclick = () => {
 
 // Antes de jugar hay que ingresar con la cuenta: así el alias, el rango y la billetera ya están cargados.
 function arrancar() {
+  if (jugandoSinConexion()) {
+    elegirModo('practica');
+    avisoBreve('Sin conexión: puedes practicar contra el bot. Las misiones y el rango no suman hasta que vuelvas a conectarte.');
+    return;
+  }
   // ?auto inicia directo (útil para pruebas y para abrir el prototipo desde un enlace).
   if (params.has('minijuego')) {
     opciones.minijuego = params.get('minijuego') === 'recorrido' ? 'recorrido' : 'punteria';

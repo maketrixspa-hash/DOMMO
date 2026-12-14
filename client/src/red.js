@@ -101,6 +101,8 @@ export class Red extends EventTarget {
   }
 
   revancha() { return this.conectado && this.#enviar({ t: 'revancha' }); }
+  // En la cola competitiva: aceptar o no el juego cruzado sin perder el lugar.
+  cruzado(valor) { return this.#enCola && this.#socket?.readyState === WebSocket.OPEN && this.#enviar({ t: 'cruzado', valor }); }
   listo(rival) { return this.conectado && this.#enviar({ t: 'listo', rival }); }
   informarCarga(rival, estado) { return this.conectado && this.#enviar({ t: 'carga_estado', rival, estado }); }
   comprar(articulo) { return this.conectado && this.#enviar({ t: 'comprar', articulo }); }
@@ -201,7 +203,10 @@ export class Red extends EventTarget {
         clearTimeout(this.#limiteApertura);
         this.#limiteApertura = null;
         this.#enCola = true;
-        this.#emitir('cola', { arma: mensaje.arma });
+        this.#emitir('cola', { arma: mensaje.arma, cruzado: mensaje.cruzado });
+        break;
+      case 'cola_info':
+        if (this.#enCola) this.#emitir('cola_info', { pc: mensaje.pc, tactil: mensaje.tactil, segundos: mensaje.segundos, cruzado: mensaje.cruzado });
         break;
       case 'estado': {
         if (!this.#vinculado) break;

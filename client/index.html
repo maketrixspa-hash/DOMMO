@@ -6,6 +6,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#1b1323" />
+  <meta name="apple-mobile-web-app-title" content="DOMO" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./iconos/favicon-32.png" />
+  <link rel="apple-touch-icon" href="./iconos/apple-touch-icon.png" />
   <title>DOMO · Duelo táctico</title>
   <link rel="stylesheet" href="./src/estilos.css" />
   <link rel="stylesheet" href="./src/portada.css" />
@@ -32,6 +37,8 @@
         <button type="button" id="alternar-pantalla-completa" data-pantalla-completa><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa">Pantalla completa</span></button>
         <button type="button" id="abrir-ajustes" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button type="button" id="abrir-progreso" hidden>Progreso</button>
+        <button type="button" id="abrir-amigos" hidden>Amigos</button>
+        <button type="button" id="instalar-app" hidden>Instalar DOMO</button>
         <button type="button" id="abrir-cuenta" title="Invitado">Cuenta</button>
       </nav>
       <span id="resumen-cuenta" hidden>Invitado</span>
@@ -41,6 +48,7 @@
         <p class="etiqueta-domo">Duelo táctico <span>1 vs. 1</span></p>
         <h1>DOMO</h1>
         <p class="portada-descripcion">Elige tu arma. Tu rival juega con la misma.</p>
+        <button type="button" id="cartel-evento" class="cartel-evento" hidden></button>
         <div class="acciones-portada">
           <button type="button" class="primario" data-abrir="competitiva">Jugar 1 vs. 1 <span aria-hidden="true">→</span></button>
           <button type="button" data-abrir="linea">Sala privada</button>
@@ -176,6 +184,18 @@
           <ol id="tabla-liga" class="tabla"></ol>
           <ul id="ritmo-arenas" class="tabla"></ul>
         </details>
+        <details id="panel-regiones">
+          <summary>Ranking por región de Chile</summary>
+          <div class="fila campos-sala">
+            <label>Ver región <select id="ver-region"></select></label>
+            <label>Tu región (opcional) <select id="mi-region"></select></label>
+          </div>
+          <p id="estado-region" class="ayuda" role="status"></p>
+          <ol id="tabla-region" class="tabla"></ol>
+          <h3>Las 16 regiones</h3>
+          <p class="ayuda">Nivel: promedio de los 5 mejores puntajes de la región. Campeón: más victorias competitivas de la semana.</p>
+          <ol id="tabla-regiones" class="tabla"></ol>
+        </details>
         <section class="copa-semanal" aria-labelledby="copa-semanal-titulo">
           <h3 id="copa-semanal-titulo">Copa semanal</h3>
           <p id="estado-copa-semanal" class="ayuda" role="status">Cada sábado a las 18:00. Ocho cupos; el campeón queda en la tabla.</p>
@@ -217,7 +237,10 @@
       <p id="codigo-sala" aria-label="Código de sala" hidden></p>
       <ul id="jugadores-sala" class="arena-jugadores" aria-label="Jugadores en la sala"></ul>
       <p id="estado-sala" role="status">Conectando…</p>
+      <p id="info-cola" class="ayuda" hidden></p>
+      <button id="aceptar-cruzado" type="button" hidden>Aceptar juego cruzado ahora</button>
       <div class="acciones">
+        <button id="invitar-amigo-sala" type="button" class="primario" hidden>Invitar a un amigo</button>
         <button id="compartir-sala" type="button" hidden>Copiar invitación</button>
         <button id="compartir-espectador" type="button" hidden>Copiar enlace para espectadores</button>
         <button id="entrenar-en-cola" type="button" hidden>Entrenar durante la búsqueda</button>
@@ -226,6 +249,21 @@
         <button id="cancelar-sala" type="button">Cancelar</button>
       </div>
       <input id="enlace-sala" aria-label="Enlace de invitación" readonly hidden />
+    </div>
+  </div>
+
+  <div class="pantalla" id="pantalla-amigos" role="dialog" aria-modal="true" aria-labelledby="titulo-amigos" hidden>
+    <div class="menu menu-amigos">
+      <header class="config-cabeza">
+        <h2 id="titulo-amigos">Amigos</h2>
+        <button type="button" id="cerrar-amigos" class="primario">Volver</button>
+      </header>
+      <form id="form-amigo" class="fila">
+        <input name="alias" maxlength="16" placeholder="Alias de tu amigo" aria-label="Alias del amigo a agregar" autocomplete="off" />
+        <button type="submit">Agregar</button>
+      </form>
+      <p id="mensaje-amigos" role="status" class="aviso-sala"></p>
+      <div id="contenido-amigos"></div>
     </div>
   </div>
 
@@ -291,6 +329,15 @@
         <label class="opcion">Zona muerta del joystick <input type="range" id="zonaMuerta" min="0" max="0.35" step="0.01" /><output></output></label>
         <label class="opcion"><input type="checkbox" id="invertirTactil" /> Invertir eje vertical en celular</label>
         <label class="opcion">Mira táctil <select id="miraTactil"><option value="alternar">Alternar</option><option value="mantener">Mantener</option></select></label>
+        <label class="opcion">Apuntar con el giroscopio
+          <select id="giroscopio"><option value="apagado">Apagado</option><option value="apuntando">Solo al apuntar</option><option value="siempre">Siempre</option></select>
+        </label>
+        <label class="opcion">Sensibilidad del giroscopio <input type="range" id="sensGiroscopio" min="0.2" max="3" step="0.05" /><output></output></label>
+        <label class="opcion"><input type="checkbox" id="invertirGiroscopio" /> Invertir eje vertical del giroscopio</label>
+        <p class="ayuda">Mueve el teléfono para ajustar la mira; el dedo sigue funcionando para los giros grandes.</p>
+        <p class="ayuda" id="aviso-giroscopio" role="status"></p>
+        <label class="opcion"><input type="checkbox" id="vibracion" /> Vibración al disparar, acertar, recibir daño y pisar zonas ruidosas</label>
+        <p class="ayuda" id="aviso-vibracion"></p>
         <p class="ayuda">El tamaño, la posición y la transparencia de los botones están en <b>Botones táctiles</b>.</p>
         </fieldset>
         <p class="ayuda" id="ayuda">
@@ -503,7 +550,7 @@
         <div class="acciones"><button type="button" id="cerrar-sesion">Cerrar sesión</button></div>
       </div>
       <p id="aviso-cuenta" role="status" class="aviso-sala"></p>
-      <div class="acciones"><button type="button" id="reintentar-cuenta" hidden>Reintentar</button><button type="button" id="volver-cuenta">Volver</button></div>
+      <div class="acciones"><button type="button" id="reintentar-cuenta" hidden>Reintentar</button><button type="button" id="entrenar-sin-conexion" hidden>Entrenar sin conexión</button><button type="button" id="volver-cuenta">Volver</button></div>
     </div>
   </div>
 
@@ -521,6 +568,7 @@
       <div class="panel-cabecera"><h2>Progreso</h2><span id="progreso-fichas" class="fichas"></span></div>
       <div class="fila modos-domo" role="tablist" aria-label="Secciones de progreso">
         <button class="tarjeta" data-pestana-progreso="misiones" aria-pressed="true" type="button"><b>Misiones</b></button>
+        <button class="tarjeta" data-pestana-progreso="evento" aria-pressed="false" type="button" hidden><b>Evento</b></button>
         <button class="tarjeta" data-pestana-progreso="pase" aria-pressed="false" type="button"><b>Pase</b></button>
         <button class="tarjeta" data-pestana-progreso="tienda" aria-pressed="false" type="button"><b>Tienda</b></button>
         <button class="tarjeta" data-pestana-progreso="perfil" aria-pressed="false" type="button"><b>Perfil</b></button>

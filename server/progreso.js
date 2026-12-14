@@ -5,6 +5,8 @@ import {
   temporadaDe, finTemporada, diaDe, misionesDe, MISIONES, XP, nivelDe, TEMPORADA, recompensaNivel,
   avanzarRacha, premioRacha, CATALOGO,
 } from '../shared/progreso.js';
+import { eventoActivo, avanceEvento } from '../shared/eventos.js';
+import { MAPAS } from '../shared/mapas/index.js';
 
 export class ErrorProgreso extends Error {
   constructor(motivo, estado = 400) { super(motivo); this.motivo = motivo; this.estado = estado; }
@@ -14,10 +16,13 @@ const PRACTICA_MIN_MS = 45_000; // un duelo de práctica dura más que esto: evi
 const SUMABLES = ['duelos', 'victorias', 'bajas', 'cabeza', 'granadas', 'rondas', 'rondasConHumo'];
 
 export class Progreso {
-  constructor(almacen, { ahora = () => Date.now() } = {}) {
+  // eventoForzado: id de un evento para probarlo fuera de fecha (variable DOMMO_EVENTO del servidor).
+  constructor(almacen, { ahora = () => Date.now(), eventoForzado = null } = {}) {
     this.al = almacen;
     this.ahora = ahora;
+    this.eventoForzado = eventoForzado;
   }
+  evento() { return eventoActivo(this.ahora(), this.eventoForzado); }
   cuenta(id) {
     const c = this.al.datos.cuentas[id];
     if (!c) throw new ErrorProgreso('cuenta', 404);
@@ -75,6 +80,22 @@ export class Progreso {
         hechas.push({ texto: m.texto, xp: m.xp, fichas: m.fichas });
       }
     }
+    // Misiones del evento vigente: cada una entrega un premio que no se vende.
+    const ev = this.evento();
+    if (ev) {
+      const estado = ((p.eventos ??= {})[ev.id] ??= {});
+      for (const m of ev.misiones) {
+        const e = (estado[m.id] ??= { progreso: 0, lista: false });
+        const suma = e.lista ? 0 : avanceEvento(m, datos, donde);
+        if (!suma) continue;
+        e.progreso = Math.min(m.meta, e.progreso + suma);
+        if (e.progreso < m.meta) continue;
+        e.lista = true;
+        xp += m.xp;
+        if (!p.tengo.includes(m.premio)) p.tengo.push(m.premio);
+        hechas.push({ texto: m.texto, xp: m.xp, fichas: 0, premio: m.premio, evento: ev.id });
+      }
+    }
     const niveles = this.ganarXp(p, xp);
     this.al.guardar();
     return { xp, misiones: hechas, niveles };
@@ -88,7 +109,7 @@ export class Progreso {
     r.porArma[arma] = (r.porArma[arma] ?? 0) + 1;
     if (gano) r.victoriasPorMapa[mapa] = (r.victoriasPorMapa[mapa] ?? 0) + 1;
     const datos = { duelos: 1, victorias: gano ? 1 : 0, bajas: stats.bajas ?? 0, cabeza: stats.cabeza ?? 0,
-      granadas: stats.granadas ?? 0, rondas: stats.rondas ?? 0, rondasConHumo: stats.rondasConHumo ?? 0 };
+      granadas: stats.granadas ?? 0, rondas: stats.rondas ?? 0, rondasConHumo: stats.rondasConHumo ?? 0, mapa };
     return this.sumar(id, datos, 'linea', XP.duelo + (gano ? XP.victoria : 0) + XP.ronda * datos.rondas);
   }
 
@@ -102,6 +123,7 @@ export class Progreso {
       granadas: tope(cuerpo.granadas, 14), rondas: tope(cuerpo.rondas, 7), rondasConHumo: tope(cuerpo.rondasConHumo, 7) };
     datos.cabeza = Math.min(datos.cabeza, datos.bajas);
     datos.rondasConHumo = Math.min(datos.rondasConHumo, datos.rondas);
+    datos.mapa = MAPAS[cuerpo.mapa]?.habilitado ? cuerpo.mapa : null;
     return this.sumar(id, datos, 'practica', XP.practica + (datos.victorias ? XP.practicaVictoria : 0));
   }
 
@@ -158,7 +180,18 @@ export class Progreso {
       xpNivel: TEMPORADA.xpPorNivel, proximo: p.nivel < TEMPORADA.nivelesPase ? recompensaNivel(p.nivel + 1) : null,
       fichas: p.fichas, racha: p.racha?.dias ?? 0, tutorial: p.tutorial,
       misiones: vigentes.map((m) => ({ ...m, progreso: p.misiones[m.id].progreso, lista: p.misiones[m.id].lista })),
-      tengo: p.tengo, equipo: p.equipo, insignias: p.insignias,
+      tengo: p.tengo, equipo: p.equipo, insignias: p.insignias, evento: this.estadoEvento(p),
+    };
+  }
+
+  estadoEvento(p) {
+    const ev = this.evento();
+    if (!ev) return null;
+    const est = p.eventos?.[ev.id] ?? {};
+    return {
+      id: ev.id, nombre: ev.nombre, inicio: ev.inicio, fin: ev.fin, medianoche: ev.medianoche, mapa: ev.mapa,
+      misiones: ev.misiones.map((m) => ({ id: m.id, texto: m.texto, meta: m.meta, xp: m.xp, premio: m.premio,
+        progreso: est[m.id]?.progreso ?? 0, lista: est[m.id]?.lista ?? false })),
     };
   }
 

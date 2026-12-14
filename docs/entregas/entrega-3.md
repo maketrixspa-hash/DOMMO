@@ -4,6 +4,126 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Siete mejoras: evento de Año Nuevo, juego instalable, amigos, ranking regional, giroscopio, vibración y cola por control · 14 de diciembre de 2026
+
+Ninguna de estas mejoras vende ventajas y el dinero real sigue apagado.
+
+**1. Evento de Año Nuevo en la Calle Volcada.**
+- `shared/eventos.js` define `ano_nuevo_2027`, en hora de Chile (UTC−3): del 22 de diciembre de 2026 al 6 de enero de 2027, con la medianoche del 1 de enero.
+- Hay un cartel en la portada:
+  - antes del evento, un adelanto 14 días antes;
+  - durante el evento, la cuenta regresiva a las 00:00 (en horas el último día) y después "¡Feliz Año Nuevo!".
+  - Al tocarlo, deja elegida la Calle Volcada y abre la pestaña Evento del progreso. Sin cuenta, lleva a la práctica.
+- Mientras dura el evento, la Calle Volcada se juega de noche y despejada, con fuegos artificiales (`client/src/render/fuegos.js`):
+  - cohetes que suben por detrás de las fachadas y estallan sobre la calle;
+  - un solo conjunto de puntos (700 en calidad mínima, 1600 en el resto);
+  - un destello leve en la luz del cielo con cada estallido.
+- Los fuegos no suenan a propósito, para que se oigan los pasos del rival.
+- Tres misiones del evento (`server/progreso.js`, `p.eventos`):
+
+| Misión | Meta | Premio |
+| --- | --- | --- |
+| `an_calle` | Jugar 6 partidas en la Calle Volcada | tarjeta "Fuegos sobre la Calle" + 300 XP |
+| `an_cabeza` | 10 bajas a la cabeza | título "Pirotécnico" + 300 XP |
+| `an_linea` | Ganar 4 duelos en línea | aspecto de arma "Champaña" + 400 XP |
+
+- La práctica también suma, porque ahora informa el mapa, pero la misión en línea no avanza practicando.
+- Los tres premios tienen `precio: null`: no se venden, solo se ganan. La tienda los muestra como "Del evento".
+- Para probarlo antes de la fecha:
+  - en el cliente, `?evento=ano_nuevo`;
+  - en el servidor, `DOMMO_EVENTO=ano_nuevo`.
+
+**2. Juego instalable (PWA).**
+- Archivos nuevos:
+  - `client/public/manifest.webmanifest`: pantalla completa, horizontal, colores de DOMO.
+  - Íconos originales generados sin dependencias por `tools/iconos.js`: dos paralelogramos ámbar.
+- El service worker lo genera el plugin `tools/vite-sw.js` en cada compilación.
+- Lo que hace el service worker:
+  - precarga el HTML, el código y los íconos;
+  - la página va primero a la red y, sin conexión, usa la copia guardada;
+  - `/assets/` se guarda la primera vez (los modelos y texturas van a un caché aparte que sobrevive a las versiones);
+  - nunca intercepta `/api`, `/ws` ni `/salud`.
+- Botón "Instalar":
+  - en Android y en PC usa el aviso del navegador;
+  - en iPhone explica "Compartir → Agregar a inicio".
+- Sin conexión, la puerta de ingreso ofrece "Entrenar sin conexión" (práctica contra el bot). Las misiones y el rango no suman.
+
+**3. Amigos.**
+- `server/social.js` y `client/src/amigos.js`.
+- Solicitudes por alias. Si los dos se piden, quedan como amigos de inmediato.
+- Presencia: jugando, en sala, buscando, conectado o desconectado.
+- Desde una sala privada propia, el botón "Invitar" (o "Invitar a un amigo" en la sala) manda la invitación:
+  - le aparece al amigo como aviso con "Unirme" y "Ahora no";
+  - vence a los 2 minutos;
+  - hay que esperar 8 s entre una invitación y la siguiente.
+- El encabezado muestra solicitudes pendientes y amigos en línea.
+- Límites: 100 amigos y 30 solicitudes enviadas.
+
+**4. Ranking por región de Chile.**
+- `shared/regiones.js` tiene las 16 regiones.
+- Cada jugador elige la suya en Torneos → "Ranking por región":
+  - es opcional y se muestra en el perfil público;
+  - la primera vez es libre; después se puede cambiar una vez cada 30 días.
+- Para cada región se muestra:
+  - una tabla con los 20 mejores puntajes, solo de quienes jugaron competitivo;
+  - el campeón regional de la semana: más victorias competitivas, desde el lunes en hora de Chile;
+  - un resumen de las 16 regiones, con su nivel (promedio de sus 5 mejores puntajes).
+
+**5. Giroscopio.**
+- `client/src/entrada/giroscopio.js` tiene tres modos: apagado, solo al apuntar y siempre.
+- Sensibilidad propia y la opción de invertir el eje vertical.
+- Convierte el giro del teléfono en giro de la vista según la orientación de la pantalla e ignora el temblor de la mano.
+- En iPhone pide permiso al primer toque o al elegir el modo.
+
+**6. Vibración.**
+- `client/src/entrada/hapticos.js` envuelve el audio y vibra solo con los controles táctiles. Se puede apagar en Configuración.
+- Vibra en estos casos:
+  - disparo propio (como máximo uno cada 70 ms);
+  - cuchillo;
+  - impacto, con un patrón distinto si es a la cabeza;
+  - daño recibido;
+  - baja a la cabeza;
+  - pisar grava, vidrio o chapa;
+  - granada cercana.
+- Los disparos y los pasos del rival no vibran.
+
+**7. Competitivo separado por control.**
+- Esto **ya existía**: `shared/emparejamiento.js` agrupa PC con PC y táctil con táctil, y el juego cruzado se juega solo si ambos lo aceptan.
+- Lo nuevo:
+  - en la cola, cada segundo se ve cuántos esperan con PC y cuántos con táctil;
+  - después de 30 s sin rival del mismo control, si hay alguien con el otro, aparece "Aceptar juego cruzado" sin salir de la cola (mensajes `cola_info` y `cruzado`).
+
+**Pruebas**
+- `tests/mejoras7.test.js` tiene 12 pruebas:
+  - fechas del evento y evento forzado;
+  - misiones del evento por mapa, por partida en línea y con la práctica, y que los premios no se pueden comprar;
+  - límite de cambio de región, ranking y campeón semanal;
+  - flujo de amigos, presencia e invitaciones;
+  - giroscopio y patrones de vibración;
+  - service worker;
+  - cola por WebSocket con `cola_info` y juego cruzado aceptado en espera;
+  - API de amigos y regiones con una sala privada real;
+  - servidor con `DOMMO_EVENTO`.
+- `tests/cuentas.test.js` ahora espera `region` en el perfil público.
+- `npm test`: 151 de 151.
+
+**Revisión en el navegador** (servidor de prueba aparte en el puerto 8791, con cuentas de prueba):
+- se ven el cartel, la noche y los estallidos en la Calle Volcada;
+- la lista de amigos muestra estado y región;
+- la invitación llega como aviso y "Unirme" entra al duelo;
+- funcionan el ranking regional y los controles de giroscopio y vibración;
+- en Edge:
+  - el service worker se activa y la página es instalable, sin errores de manifiesto;
+  - sin red, la página carga y la práctica contra el bot arranca.
+- El panel de navegador integrado no permite registrar service workers, por eso la parte instalable se probó en Edge.
+
+**Límites**
+- iPhone no vibra: Safari no ofrece `navigator.vibrate`.
+- El giroscopio y la instalación no se probaron en un teléfono real; la conversión de ejes está cubierta por pruebas.
+- Sin conexión solo se puede practicar, y únicamente después de haber abierto el juego una vez con internet (así quedan guardados los modelos).
+- La presencia de amigos se actualiza consultando cada 20 s, no al instante.
+- Los fuegos son solo visuales y no tienen sonido.
+
 ### Quince mejoras de mapas · 14 de diciembre de 2026
 
 Los cambios de esta sección son de mapa y presentación: no se compran ventajas y el dinero real sigue apagado.

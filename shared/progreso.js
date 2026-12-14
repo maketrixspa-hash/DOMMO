@@ -83,6 +83,10 @@ export const CATALOGO = {
   tarjeta_aurora: { tipo: 'tarjeta', nombre: 'Aurora', fondo: 'linear-gradient(135deg,#1b2a4a,#2e8a7a 50%,#9be08a)', precio: null },
   titulo_veterano: { tipo: 'titulo', nombre: 'Veterano de temporada', precio: null },
   titulo_imparable: { tipo: 'titulo', nombre: 'Imparable', precio: null },
+  // Solo del evento de Año Nuevo (se ganan con sus misiones).
+  arma_champana: { tipo: 'aspecto', nombre: 'Champaña', color: '#cfae62', precio: null, evento: 'ano_nuevo_2027' },
+  tarjeta_fuegos: { tipo: 'tarjeta', nombre: 'Fuegos sobre la Calle', fondo: 'radial-gradient(circle at 25% 30%,#f7d774 0 3%,transparent 9%),radial-gradient(circle at 72% 22%,#ff6b8a 0 2.5%,transparent 8%),radial-gradient(circle at 55% 55%,#7fd6ff 0 2%,transparent 7%),linear-gradient(180deg,#0b0f2a,#2a1840 70%,#4a2a35)', precio: null, evento: 'ano_nuevo_2027' },
+  titulo_pirotecnico: { tipo: 'titulo', nombre: 'Pirotécnico', precio: null, evento: 'ano_nuevo_2027' },
 };
 
 // Paquetes con dinero real: se muestran, pero el pago real está desactivado hasta tener revisión legal.

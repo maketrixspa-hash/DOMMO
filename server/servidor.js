@@ -17,6 +17,7 @@ import { Billeteras } from './billetera.js';
 import { crearApi } from './api.js';
 import { Torneos } from './torneos.js';
 import { Progreso } from './progreso.js';
+import { Social } from './social.js';
 import { Duelo, RED, limitarDatosRival } from '../shared/duelo.js';
 import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
 import { semanaDe } from '../shared/progreso.js';
@@ -29,14 +30,14 @@ const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L: se dict
 const MAX_COLA_ESTADOS = 64 * 1024;
 const ESPECTADORES_MAX = 8;
 const TIPOS = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
 };
 const mapasHabilitados = () => Object.values(MAPAS).filter((m) => m.habilitado).map((m) => m.id);
 
 export function crearServidor({
   puerto = 8787, host = '0.0.0.0', estaticos = null, registro = console.log, vaciaMax = 60,
-  datos = null, almacen = null, devolverCodigos = false, ahoraApi, origenes = ['*'],
+  datos = null, almacen = null, devolverCodigos = false, ahoraApi, origenes = ['*'], eventoForzado = null,
 } = {}) {
   const salas = new Map();
   const colas = new Map(); // arma → Map(conexión → perfil de espera)
@@ -55,10 +56,29 @@ export function crearServidor({
   });
   const billeteras = new Billeteras(al);
   const torneos = new Torneos(al, ahoraApi);
-  const progreso = new Progreso(al, ahoraApi ? { ahora: ahoraApi } : {});
+  const progreso = new Progreso(al, { ...(ahoraApi ? { ahora: ahoraApi } : {}), eventoForzado });
   const liberadas = billeteras.liberarPendientes('servidor_reiniciado');
   if (liberadas) registro(`[billetera] ${liberadas} apuesta(s) de duelos anulados por reinicio: aportes devueltos`);
-  const api = crearApi({ cuentas, billeteras, almacen: al, torneos, progreso, devolverCodigos, ahora: ahoraApi });
+  const social = new Social(al, cuentas, { ...(ahoraApi ? { ahora: ahoraApi } : {}), presencia: estadoCuenta, salaInvitable });
+  const api = crearApi({ cuentas, billeteras, almacen: al, torneos, progreso, social, devolverCodigos, ahora: ahoraApi });
+
+  // Presencia para la lista de amigos: qué está haciendo una cuenta en el servidor de juego.
+  function estadoCuenta(id) {
+    for (const sala of salas.values()) {
+      for (const [jugador, cuenta] of sala.cuentas) {
+        if (cuenta === id && sala.conexiones.has(jugador)) return sala.duelo.fase === 'espera' || sala.duelo.fase === 'fin_duelo' ? 'en_sala' : 'jugando';
+      }
+    }
+    for (const cola of colas.values()) for (const p of cola.values()) if (p.cuenta === id && vigente(p)) return 'buscando';
+    return null;
+  }
+  // Una sala privada se puede compartir con un amigo si espera rival y quien invita está adentro.
+  function salaInvitable(codigo, id) {
+    const s = salas.get(codigo);
+    if (!s || s.publica || s.torneo || s.duelo.fase !== 'espera' || s.duelo.jugadores.length >= 2) return null;
+    if (![...s.cuentas.values()].includes(id)) return null;
+    return { codigo: s.codigo, arma: s.arma, mapa: s.mapa, apuesta: s.apuesta?.aporte ?? null };
+  }
 
   // ---------------------------------------------------------------- http (juego compilado y API)
   const http = createServer(async (req, res) => {
@@ -374,6 +394,30 @@ export function crearServidor({
         if (rival) emparejarPar(arma, rival, p);
       }
     }
+    informarColas();
+  }
+
+  // A quien espera se le cuenta cuántos buscan con la misma arma, por tipo de control, y cuánto lleva:
+  // así sabe si le conviene aceptar el juego cruzado sin salir de la búsqueda.
+  function informarColas() {
+    const ahora = Date.now();
+    for (const [arma, cola] of colas) {
+      const esperan = { pc: 0, tactil: 0 };
+      for (const p of cola.values()) if (vigente(p)) esperan[p.control]++;
+      for (const p of cola.values()) {
+        if (vigente(p)) p.con.enviar({ t: 'cola_info', arma, ...esperan, segundos: Math.round((ahora - p.desde) / 1000), cruzado: p.cruzado });
+      }
+    }
+  }
+
+  // Cambiar "acepto juego cruzado" sin perder el lugar en la cola.
+  function cambiarCruzado(con, valor) {
+    const p = con.colaArma && colas.get(con.colaArma)?.get(con);
+    if (!p) return;
+    p.cruzado = valor === true;
+    con.enviar({ t: 'cola', arma: con.colaArma, control: p.control, cruzado: p.cruzado });
+    const rival = elegirRival(p, candidatosDe(colas.get(con.colaArma), p), Date.now());
+    if (rival) emparejarPar(con.colaArma, rival, p);
   }
 
   // ---------------------------------------------------------------- mensajes
@@ -405,6 +449,7 @@ export function crearServidor({
         break;
       }
       case 'buscar': if (!sala) emparejar(con, m, arma); break;
+      case 'cruzado': if (!sala) cambiarCruzado(con, m.valor); break;
       case 'torneo': {
         if (sala) break;
         con.cuenta = cuentas.sesion(m.sesion) ?? null;
@@ -595,7 +640,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const devolverCodigos = process.env.NODE_ENV !== 'production';
   // Orígenes permitidos para la API desde otra página (coma), p. ej. https://dommo.vercel.app. Por defecto, todos.
   const origenes = (process.env.DOMMO_ORIGENES || '*').split(',').map((o) => o.trim()).filter(Boolean);
-  const srv = crearServidor({ puerto, estaticos, datos, devolverCodigos, origenes });
+  // DOMMO_EVENTO=ano_nuevo activa un evento fuera de fecha (para probarlo antes de que empiece).
+  const eventoForzado = process.env.DOMMO_EVENTO || null;
+  const srv = crearServidor({ puerto, estaticos, datos, devolverCodigos, origenes, eventoForzado });
   const p = await srv.escuchar();
   const ips = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
   console.log(`Servidor de DOMMO en el puerto ${p}${estaticos ? ' (sirve dist/)' : ' (solo salas: abre el juego con npm run dev)'}`);

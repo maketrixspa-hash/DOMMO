@@ -16,7 +16,7 @@ const LIMITE_CUERPO = 1_500_000; // un recorrido de 3 minutos ocupa unos 200 kB
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LUNES_EPOCH = Date.UTC(1970, 0, 5), UNA_SEMANA = 7 * 24 * 3600e3;
 
-export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, devolverCodigos = false, ahora = () => Date.now() }) {
+export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, social, devolverCodigos = false, ahora = () => Date.now() }) {
   const desafios = new Map(); // id → desafío de minijuego (en memoria; vencen a la hora)
   const porCodigo = new Map();
 
@@ -158,6 +158,16 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, devo
       const id = requerirCuenta(req);
       return { premio: progreso.tutorial(id), progreso: progreso.estado(id) };
     },
+    // ------------------------------------------------ amigos, región y ranking regional
+    'GET /api/amigos': async (req) => social.lista(requerirCuenta(req), { marcar: true }),
+    'POST /api/amigos/pedir': async (req, b) => social.pedir(requerirCuenta(req), String(b.alias ?? '')),
+    'POST /api/amigos/aceptar': async (req, b) => social.aceptar(requerirCuenta(req), String(b.alias ?? '')),
+    'POST /api/amigos/quitar': async (req, b) => social.quitar(requerirCuenta(req), String(b.alias ?? '')),
+    'POST /api/amigos/invitar': async (req, b) => social.invitar(requerirCuenta(req), String(b.alias ?? ''), b.codigo),
+    'POST /api/amigos/descartar': async (req, b) => social.descartar(requerirCuenta(req), String(b.alias ?? '')),
+    'POST /api/perfil/region': async (req, b) => social.fijarRegion(requerirCuenta(req), b.region ?? null),
+    'GET /api/ranking/regiones': async () => social.regiones(),
+    'GET /api/ranking/region': async (req, b, url) => social.ranking(url.searchParams.get('region')),
     'GET /api/tienda': async () => ({ catalogo: CATALOGO, paquetes: PAQUETES, pagoReal: false }),
     'POST /api/tienda/comprar': async (req, b) => {
       // Los paquetes con precio en pesos se muestran, pero el pago real sigue apagado (solo dinero de prueba).

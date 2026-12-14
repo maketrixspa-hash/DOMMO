@@ -4,6 +4,7 @@ import { api, cuentaActual, alCambiarCuenta, textoError } from './cuenta.js';
 import { CATALOGO, PAQUETES } from '../../shared/progreso.js';
 import { ARMAS } from '../../shared/constantes.js';
 import { MAPAS } from '../../shared/mapas/index.js';
+import { regionChile } from '../../shared/regiones.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -39,6 +40,7 @@ export function textoPremio(premio) {
   if (!premio || (!premio.xp && !premio.misiones?.length)) return '';
   const partes = [`+${premio.xp} XP`];
   for (const m of premio.misiones ?? []) partes.push(`Misión lista: ${m.texto} (+${m.fichas} fichas)`);
+  for (const m of premio.misiones ?? []) if (m.premio) partes.push(`Premio del evento: ${CATALOGO[m.premio]?.nombre ?? m.premio}`);
   for (const n of premio.niveles ?? []) partes.push(`Nivel ${n.nivel} del pase${n.cosmetico ? `: ${CATALOGO[n.cosmetico].nombre}` : ''}`);
   return partes.join(' · ');
 }
@@ -88,6 +90,21 @@ function pintarPase() {
     ${p.insignias.length ? `<p>Insignias: ${p.insignias.map((i) => `<span class="insignia">T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')}</p>` : ''}`;
 }
 
+function pintarEvento() {
+  const ev = estado.evento;
+  if (!ev) return '<p class="ayuda">No hay un evento en curso.</p>';
+  const fila = (m) => {
+    const premio = CATALOGO[m.premio];
+    const tipo = { aspecto: 'aspecto de arma', tarjeta: 'tarjeta de perfil', titulo: 'título' }[premio?.tipo] ?? '';
+    return `<li class="${m.lista ? 'lista' : ''}"><div><b>${esc(m.texto)}</b><small>Premio: ${esc(premio?.nombre ?? m.premio)} (${tipo}) · +${m.xp} XP</small></div>
+      ${barra(m.progreso, m.meta)}<span class="cuenta-mision">${m.lista ? '✓' : `${m.progreso}/${m.meta}`}</span></li>`;
+  };
+  return `<p class="ayuda"><b>${esc(ev.nombre)}</b> · termina en ${dias(ev.fin)} día${dias(ev.fin) === 1 ? '' : 's'}. En la Calle Volcada es de noche y hay fuegos artificiales.
+    Los premios solo se ganan con estas misiones: no se venden.</p>
+    <ol class="lista-misiones">${ev.misiones.map(fila).join('')}</ol>
+    <p class="ayuda">La práctica contra el bot también suma, salvo “Gana 4 duelos en línea”.</p>`;
+}
+
 function pintarTienda() {
   const p = estado;
   const tipos = { aspecto: 'Aspectos de arma', tarjeta: 'Tarjetas de perfil', titulo: 'Títulos' };
@@ -97,7 +114,7 @@ function pintarTienda() {
       const muestra = tipo === 'aspecto' ? `<i class="muestra" style="background:${x.color}"></i>` : tipo === 'tarjeta' ? `<i class="muestra" style="background:${x.fondo}"></i>` : '<i class="muestra titulo">“”</i>';
       const accion = puesto ? `<button type="button" data-equipar="${tipo}" data-articulo="">Quitar</button>`
         : tengo ? `<button type="button" data-equipar="${tipo}" data-articulo="${id}">Equipar</button>`
-          : x.precio === null ? '<small>Del pase</small>' : `<button type="button" class="primario" data-comprar="${id}">${x.precio} fichas</button>`;
+          : x.precio === null ? `<small>${x.evento ? 'Del evento' : 'Del pase'}</small>` : `<button type="button" class="primario" data-comprar="${id}">${x.precio} fichas</button>`;
       return `<li class="${puesto ? 'puesto' : ''}">${muestra}<b>${esc(x.nombre)}</b>${accion}</li>`;
     });
     return `<h3>${nombre}</h3><ul class="tienda">${items.join('')}</ul>`;
@@ -134,6 +151,7 @@ async function pintarPerfil(alias) {
         <div><dt>Arma favorita</dt><dd>${esc(ARMAS[g.armaFavorita]?.nombre ?? '—')}</dd></div>
         <div><dt>Mapa más ganado</dt><dd>${esc(MAPAS[g.mapaFuerte]?.nombre ?? '—')}</dd></div>
         <div><dt>Jugador desde</dt><dd>${new Date(p.desde).toLocaleDateString('es-CL')}</dd></div>
+        ${p.region ? `<div><dt>Región</dt><dd>${esc(regionChile(p.region)?.nombre ?? '—')}</dd></div>` : ''}
       </dl>
       ${g.insignias?.length ? `<p>${g.insignias.map((i) => `<span class="insignia">T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')}</p>` : ''}
       ${riv ? `<p class="rivalidad">Tu historial contra ${esc(riv.rival)}: <b>${riv.victorias}–${riv.derrotas}</b>${riv.empates ? ` (${riv.empates} sin ganador)` : ''}${riv.ultimos.length ? ` · Últimos: ${riv.ultimos.map((u) => (u.resultado === 'victoria' ? 'V' : u.resultado === 'derrota' ? 'D' : 'E')).join(' ')}` : ''}</p>` : ''}
@@ -155,7 +173,9 @@ async function pintar(perfilAlias) {
   if (!estado) caja.innerHTML = '<p class="ayuda">Cargando…</p>';
   try { estado = await api('progreso'); guardarAspecto(estado); } catch (e) { caja.innerHTML = `<p class="aviso-sala">${esc(error(e))}</p>`; return; }
   $('#progreso-fichas').textContent = `${estado.fichas} fichas · Nivel ${estado.nivel}`;
-  caja.innerHTML = pestana === 'misiones' ? pintarMisiones() : pestana === 'pase' ? pintarPase() : pintarTienda();
+  document.querySelector('[data-pestana-progreso="evento"]').hidden = !estado.evento;
+  if (pestana === 'evento' && !estado.evento) pestana = 'misiones';
+  caja.innerHTML = pestana === 'misiones' ? pintarMisiones() : pestana === 'evento' ? pintarEvento() : pestana === 'pase' ? pintarPase() : pintarTienda();
 }
 
 export function abrirProgreso(destino = 'misiones', alias = null) {
@@ -183,6 +203,7 @@ export function conectarProgreso() {
   alCambiarCuenta((c) => {
     $('#abrir-progreso').hidden = !c;
     if (c?.progreso) { estado = c.progreso; guardarAspecto(estado); }
+    document.querySelector('[data-pestana-progreso="evento"]').hidden = !c?.progreso?.evento;
     if (c?.racha) {
       aviso(`Racha de ${c.racha.dias} día${c.racha.dias === 1 ? '' : 's'}: +${c.racha.xp} XP${c.racha.fichas ? ` y ${c.racha.fichas} fichas` : ''}`);
       c.racha = null;
