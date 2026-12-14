@@ -7,7 +7,7 @@ const EPS = 1e-4;
 export function crearEstadoJugador(x, y, z, yaw = 0) {
   return {
     x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0,
-    enSuelo: true, agachado: false, tendido: false, frenado: 0,
+    enSuelo: true, agachado: false, tendido: false, frenado: 0, barrida: 0, enfriaBarrida: 0,
   };
 }
 
@@ -83,12 +83,25 @@ export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
   const cajas = mundo.cajas;
   const estabaEnSuelo = s.enSuelo;
 
-  if (!s.tendido && ent.arrastrarse && s.enSuelo && espacioLibre(s, cajas, JUGADOR.alturaTendido, APOYOS_TENDIDO)) s.tendido = true;
+  // Barrida: arrastrarse yendo a la carrera (no caminando ni agachado) desliza en vez de tenderse.
+  s.enfriaBarrida = Math.max(0, (s.enfriaBarrida || 0) - dt);
+  if (ent.arrastrarse && !s.tendido && !s.agachado && !(s.barrida > 0) && s.enSuelo && !ent.caminar && s.enfriaBarrida <= 0) {
+    const rapidez = Math.hypot(s.vx, s.vz);
+    if (rapidez >= JUGADOR.velocidadCorrer * factorVelocidad * JUGADOR.minimoBarrida) {
+      const k = Math.max(rapidez, JUGADOR.velocidadCorrer * factorVelocidad * JUGADOR.impulsoBarrida) / rapidez;
+      s.vx *= k; s.vz *= k;
+      s.barrida = JUGADOR.duracionBarrida;
+      s.agachado = true;
+    }
+  }
+  const barriendo = s.barrida > 0;
+
+  if (!barriendo && !s.tendido && ent.arrastrarse && s.enSuelo && espacioLibre(s, cajas, JUGADOR.alturaTendido, APOYOS_TENDIDO)) s.tendido = true;
   if (s.tendido && !ent.arrastrarse) {
     if (espacioLibre(s, cajas, JUGADOR.alturaAgachado)) { s.tendido = false; s.agachado = true; }
   }
   if (ent.agachar) s.agachado = true;
-  else if (!s.tendido && s.agachado && espacioLibre(s, cajas, JUGADOR.alturaDePie)) s.agachado = false;
+  else if (!barriendo && !s.tendido && s.agachado && espacioLibre(s, cajas, JUGADOR.alturaDePie)) s.agachado = false;
 
   const postura = s.agachado ? JUGADOR.velocidadAgachado : ent.caminar ? JUGADOR.velocidadCaminar : JUGADOR.velocidadCorrer;
   s.frenado = Math.max(0, (s.frenado || 0) - JUGADOR.recuperaFrenado * dt);
@@ -101,7 +114,14 @@ export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
   const dx = (fx * mf + rx * md) * vel;
   const dz = (fz * mf + rz * md) * vel;
 
-  if (s.enSuelo) {
+  if (barriendo) {
+    // Desliza en la dirección en que venía, sin aceleración del jugador, y pierde velocidad poco a poco.
+    const k = Math.max(0, 1 - JUGADOR.friccionBarrida * dt);
+    s.vx *= k; s.vz *= k;
+    s.barrida = Math.max(0, s.barrida - dt);
+    if (!s.enSuelo || Math.hypot(s.vx, s.vz) < JUGADOR.velocidadAgachado) s.barrida = 0;
+    if (s.barrida === 0) s.enfriaBarrida = JUGADOR.enfriamientoBarrida;
+  } else if (s.enSuelo) {
     // Fricción: pierde una fracción de la velocidad (constante bajo la velocidad de parada).
     const rapidez = Math.hypot(s.vx, s.vz);
     if (rapidez > 0) {

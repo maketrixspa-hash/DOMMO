@@ -247,16 +247,27 @@ details summary { cursor: pointer; color: var(--ocre-claro); margin: 10px 0 4px;
   box-shadow: 0 0 4px rgba(255, 60, 40, 0.8);
 }
 
-/* Voz con el rival: indicadores en el HUD y botón táctil para hablar (se mantiene presionado). */
+/* Voz con el rival: indicadores en el HUD e interruptor del micrófono arriba. */
 .hud-voz { position: absolute; left: 16px; top: 48px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .hud-voz span { background: var(--panel); padding: 3px 8px; border: 1px solid rgba(224,164,58,0.25); }
 .hud-voz .voz-propia { color: #9be3a4; }
 .hud-voz .voz-rival { color: var(--ocre-claro); }
 .hud-voz .voz-aviso { color: var(--tenue); font-weight: normal; }
 .controles-tactiles .hud-voz { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(34px + env(safe-area-inset-top, 0px)); font-size: 11px; }
-.boton-hablar {
-  position: fixed; z-index: 13; padding: 0;
-  background: rgba(18, 16, 12, 0.55); color: #f1e6cf; border: 2px solid rgba(243, 207, 134, 0.5);
-  font: bold 11px system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; letter-spacing: 0;
+
+/* Interruptor del micrófono (duelos en línea): pequeño, arriba a la derecha, junto a la pausa. */
+.interruptor-mic {
+  position: fixed; z-index: 14; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 5px 0 6px; border-radius: 13px;
+  background: rgba(18, 16, 12, .6); border: 1px solid rgba(243, 207, 134, .45); color: #f1e6cf; letter-spacing: 0;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
-.boton-hablar.activo { background: rgba(70, 140, 80, 0.75); border-color: #9be3a4; }
+.controles-tactiles .interruptor-mic { right: calc(60px + env(safe-area-inset-right, 0px)); top: calc(17px + env(safe-area-inset-top, 0px)); }
+.interruptor-mic .mic-icono { font-size: 13px; line-height: 1; filter: grayscale(1) opacity(.7); }
+.interruptor-mic .mic-pista { position: relative; width: 26px; height: 14px; border-radius: 7px; background: #4a3f35; transition: background .15s; }
+.interruptor-mic .mic-pista i { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #d8cbb6; transition: transform .15s; }
+.interruptor-mic.encendido { border-color: #9be3a4; }
+.interruptor-mic.encendido .mic-icono { filter: none; }
+.interruptor-mic.encendido .mic-pista { background: #3f9a52; }
+.interruptor-mic.encendido .mic-pista i { transform: translateX(12px); background: #fff; }
+.interruptor-mic.error .mic-pista { background: #b0473b; }

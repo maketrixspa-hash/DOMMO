@@ -1,7 +1,7 @@
 // Configuración: ventana con pestañas que se abre desde el menú, el panel de cada modo, la sala de espera, la
 // pantalla de carga y las opciones del duelo. Los controles de siempre (sensibilidad, volúmenes, calidad…) los
 // conecta main.js por su id; aquí van el editor de botones táctiles, el micrófono, la imagen y la mira.
-import { BOTONES_POR_DEFECTO, BOTON_HABLAR, TAM_BOTON, LIMITES_POSICION, botonesConfigurados, esTactil } from './entrada/tactil.js';
+import { BOTONES_POR_DEFECTO, TAM_BOTON, LIMITES_POSICION, botonesConfigurados, esTactil } from './entrada/tactil.js';
 import { restriccionesMicrofono } from './voz.js';
 import { CALIDADES, nivelGrafico } from './calidades.js';
 
@@ -81,8 +81,8 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   const editor = $('#editor-tactil');
   const lienzo = $('#editor-lienzo');
   const selector = $('#boton-tactil-editar');
-  const nombres = { ...Object.fromEntries(Object.entries(BOTONES_POR_DEFECTO).map(([a, d]) => [a, d.texto])), hablar: BOTON_HABLAR.texto };
-  const notas = { comprar: ' (al inicio de la ronda)', medir: ' (solo práctica)', vista: ' (solo práctica)', hablar: ' (solo en línea)' };
+  const nombres = Object.fromEntries(Object.entries(BOTONES_POR_DEFECTO).map(([a, d]) => [a, d.texto]));
+  const notas = { comprar: ' (al inicio de la ronda)', medir: ' (solo práctica)', vista: ' (solo práctica)', arrastrarse: ' (corriendo: barrida)' };
   for (const [accion, texto] of Object.entries(nombres)) selector.add(new Option(texto + (notas[accion] ?? ''), accion));
   let elegido = 'disparar';
   const elementos = {};
@@ -110,7 +110,7 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
     }
     const ancho = lienzo.clientWidth || 1, alto = lienzo.clientHeight || 1;
     const escala = ancho / ref.w;
-    const botones = botonesConfigurados(opciones, { conHablar: true });
+    const botones = botonesConfigurados(opciones);
     for (const [accion, b] of Object.entries(elementos)) {
       const cfg = botones[accion];
       const radio = Math.min(cfg.tam / 2, ref.h * 0.11) * escala;
@@ -126,7 +126,7 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
     fijarTam(Math.round((cfg.tamPropio / (accionBase(elegido).tam)) * 100));
     $('#editor-nombre').textContent = nombres[elegido];
   }
-  const accionBase = (accion) => (accion === 'hablar' ? BOTON_HABLAR : BOTONES_POR_DEFECTO[accion]);
+  const accionBase = (accion) => BOTONES_POR_DEFECTO[accion];
   const propio = (accion) => ((opciones.botones ??= {})[accion] ??= {});
   function elegirBoton(accion) { elegido = accion; pintarEditor(); }
   function cambiarTam(porciento) {
@@ -168,7 +168,7 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
     if (!accion) return;
     const paso = e.shiftKey ? 0.05 : 0.01;
     const d = { ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso] }[e.key];
-    const cfg = botonesConfigurados(opciones, { conHablar: true })[accion];
+    const cfg = botonesConfigurados(opciones)[accion];
     if (d) { e.preventDefault(); mover(accion, cfg.x + d[0], cfg.y + d[1]); guardar(); }
     else if (e.key === '+' || e.key === '-') { e.preventDefault(); cambiarTam(Number($('#tam-boton').value) + (e.key === '+' ? 10 : -10)); }
   });

@@ -241,7 +241,7 @@
       <div class="acciones">
         <button class="primario" id="continuar-duelo" type="button">Continuar</button>
         <label class="opcion">Voz con el rival
-          <select id="modoVozDuelo"><option value="pulsar">Mantener K (o Hablar)</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
+          <select id="modoVozDuelo"><option value="pulsar">Micrófono apagado (se oye al rival)</option><option value="abierto">Micrófono encendido</option><option value="apagado">Voz desactivada</option></select>
         </label>
         <button type="button" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button data-pantalla-completa type="button">Pantalla completa</button>
@@ -324,7 +324,7 @@
         </fieldset>
         <fieldset class="arena-ajustes"><legend>Voz con el rival</legend>
         <label class="opcion">Modo de voz
-          <select id="modoVoz"><option value="pulsar">Mantener K (o Hablar) para hablar</option><option value="abierto">Micrófono abierto</option><option value="apagado">Apagada</option></select>
+          <select id="modoVoz"><option value="pulsar">Micrófono apagado al empezar (se oye al rival)</option><option value="abierto">Micrófono encendido al empezar</option><option value="apagado">Voz desactivada</option></select>
         </label>
         <label class="opcion">Volumen de la voz del rival <input type="range" id="volumenVoz" min="0" max="1" step="0.05" /><output></output></label>
         <label class="opcion">Micrófono <select id="microfono"><option value="">Predeterminado del sistema</option></select></label>
@@ -335,7 +335,7 @@
           <meter id="nivel-microfono" min="0" max="1" low="0.15" high="0.85" optimum="0.5" value="0" aria-label="Nivel de tu micrófono"></meter>
         </div>
         <p class="ayuda" id="estado-microfono" role="status"></p>
-        <p class="ayuda">Solo en duelos en línea. El audio va directo entre los dos jugadores; el navegador pide permiso para el micrófono la primera vez.</p>
+        <p class="ayuda">En el duelo, el interruptor 🎙 de arriba (o la tecla <kbd>K</kbd>) enciende y apaga tu micrófono. Solo en duelos en línea. El audio va directo entre los dos jugadores; el navegador pide permiso para el micrófono la primera vez.</p>
         </fieldset>
       </section>
 

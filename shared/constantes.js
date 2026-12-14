@@ -25,6 +25,12 @@ export const JUGADOR = {
   // Al recibir un impacto el jugador pierde velocidad (frenado por impacto) y la recupera en ~0,4 s.
   frenadoImpacto: 0.5,
   recuperaFrenado: 1.25,
+  // Barrida: arrastrarse corriendo lanza al jugador agachado y deslizándose; al terminar se levanta (o sigue agachado si lo pide).
+  impulsoBarrida: 1.7, // velocidad inicial, en veces la de carrera
+  duracionBarrida: 0.8,
+  friccionBarrida: 0.6, // fracción de la velocidad que se pierde por segundo durante la barrida
+  minimoBarrida: 0.8, // fracción de la velocidad de carrera necesaria para barrerse
+  enfriamientoBarrida: 0.8,
   gravedad: 16,
   alturaSalto: 1.0,
   alturaPaso: 0.45,

@@ -174,7 +174,7 @@ button:disabled { opacity: .48; }
 .config-seccion { padding-top: 6px; }
 .config-seccion .opcion select { min-height: 40px; }
 .boton-config { min-height: 48px; }
-.contador-fps { position: fixed; z-index: 11; right: calc(60px + env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px));
+.contador-fps { position: fixed; z-index: 11; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(46px + env(safe-area-inset-top, 0px));
   padding: 2px 7px; font: bold 12px/1.4 system-ui, sans-serif; color: #c9f7c2; background: #000a; pointer-events: none; font-variant-numeric: tabular-nums; }
 
 .editor-tactil { margin: 8px 0 12px; }
@@ -190,7 +190,6 @@ button:disabled { opacity: .48; }
   text-align: center; line-height: 1.05; letter-spacing: 0; text-transform: uppercase; font-weight: bold; color: var(--texto); cursor: grab; touch-action: none;
   background: rgba(20,16,12,0.55); border: 2px solid rgba(240,220,180,0.55); opacity: var(--opacidad-botones, 1); overflow: hidden; word-break: break-word; }
 .editor-boton.disparar { background: #873247bc; }
-.editor-boton.hablar { background: rgba(40, 80, 50, .6); }
 .editor-boton.elegido { border-color: #ffe69e; box-shadow: 0 0 0 3px #ffe69e66; opacity: 1; z-index: 1; }
 .editor-boton:active { cursor: grabbing; }
 .editor-barra { display: none; }

@@ -4,6 +4,47 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Botones táctiles corridos, interruptor de micrófono y barrida · 13 de diciembre de 2026
+
+**Botones que se activaban corridos (celular).**
+- **Problema.** El usuario jugó en su celular y al apretar un botón se activaba otro, como si las posiciones estuvieran corridas.
+- **Causa.** El juego decidía qué botón se tocó con `document.elementFromPoint(x, y)`. En celulares esas coordenadas pueden no coincidir con lo dibujado: zoom de la página, barra de direcciones que aparece o desaparece, entrada y salida de pantalla completa.
+- **Arreglo, en dos partes:**
+  - Ahora se usa el elemento que el propio navegador marcó como tocado (`touch.target`), así que el botón activado es siempre el que está bajo el dedo.
+  - Además, durante la partida táctil se fija el zoom de la página en 1 (`maximum-scale=1, user-scalable=no`) y se restablece al volver al menú.
+- **Archivos:** `client/src/entrada/tactil.js` y `client/src/main.js`.
+
+**Interruptor del micrófono arriba de la pantalla.**
+- Reemplaza al botón grande "Hablar" (mantener para hablar). Es un interruptor pequeño 🎙 arriba a la derecha, junto a la pausa, en todos los duelos en línea, en celular y en PC.
+- Encendido: el micrófono queda abierto todo el rato. Apagado: no se transmite nada, pero se sigue oyendo al rival.
+- En PC la tecla **K** hace lo mismo.
+- Si el navegador bloquea el micrófono, el interruptor se pone rojo.
+- La elección se guarda.
+- En Configuración → Audio y en las opciones del duelo, la lista de voz ahora dice "Micrófono apagado / encendido / Voz desactivada".
+- Se quitó el botón Hablar del editor de botones.
+
+**Barrida.**
+- Al tocar **Arrastrarse** (tecla P en PC) yendo a la carrera (al menos el 80 % de la velocidad de carrera, sin caminar ni ir agachado), el jugador ya no se tiende: se barre.
+- Sale agachado a 1,7 veces la velocidad de carrera y desliza 0,8 s, perdiendo velocidad poco a poco. Recorre unos 5,8 m, contra ~4,3 m corriendo en el mismo tiempo (un 35 % más).
+- Al terminar se levanta, salvo que tenga activado agachar. Arrastrarse queda apagado solo, para no tenderse al final.
+- Hay 0,8 s de espera entre barridas.
+- Quieto o caminando, Arrastrarse sigue tendiéndose como antes.
+- Al ir más rápido que corriendo, la precisión es la peor posible: barrerse sirve para cruzar, no para disparar.
+- Se calcula en la física compartida (`shared/fisica.js`), así que el servidor y la predicción del cliente coinciden. Constantes en `shared/constantes.js`.
+
+**Pruebas.**
+- `npm test`: 112 de 112. Se agregó `tests/barrida.test.js`:
+  - la barrida es más rápida que correr y no termina tendido;
+  - quieto o caminando se tiende como antes;
+  - no se pueden encadenar barridas.
+- Duelo en línea de prueba en el navegador de la app, en tamaño celular horizontal (844×390):
+  - el interruptor aparece junto a la pausa, sin el botón Hablar;
+  - al tocarlo se enciende, se guarda "abierto" y, como el navegador de prueba no tiene micrófono, se pone rojo; al tocarlo otra vez vuelve a apagado;
+  - el zoom queda fijo durante la partida.
+- Toques simulados sobre los botones: cada toque activó el botón bajo el dedo, y tocar Arrastrarse corriendo disparó la barrida (el botón se apagó solo).
+- Captura: `docs/capturas/interruptor-microfono.jpg`.
+- **Pendiente:** probar en un celular real.
+
 ### Configuración antes de entrar a la partida · 13 de diciembre de 2026
 
 **Dónde se abre.** Un botón **⚙ Configuración** en:

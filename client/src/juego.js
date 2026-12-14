@@ -347,6 +347,7 @@ export class Juego {
     const antes = [s.x, s.z];
     pasoFisico(s, { ...mov, saltar: !congelado && e.consumir('saltar'), agachar: e.mantener.agachar,
       caminar: e.mantener.caminar, arrastrarse: e.mantener.arrastrarse }, dt, this.mapa, factorMovimiento(yo, this.apuntando));
+    if (s.barrida > 0) e.soltar('arrastrarse'); // la barrida usa la pulsación: al terminar no queda tendido
     const recorrido = Math.hypot(s.x - antes[0], s.z - antes[1]);
 
     // Pasos audibles al correr (caminar o ir agachado es silencioso, como en los tácticos clásicos).

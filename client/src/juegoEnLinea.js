@@ -269,6 +269,7 @@ export class JuegoEnLinea extends Juego {
     };
     const { x, z } = s;
     const r = pasoSim(this.yo, env, PASO, this.mapa, this.contexto());
+    if (s.barrida > 0) e.soltar('arrastrarse'); // la barrida usa la pulsación: al terminar no queda tendido
     this.apuntando = r.apuntando;
     if (r.recargo) this.efectoRecarga();
     if (r.vacio) this.audio.vacio();

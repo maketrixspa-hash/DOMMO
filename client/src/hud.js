@@ -133,7 +133,6 @@ export class Hud {
   // Voz con el rival: quién habla ahora (o por qué no hay voz).
   voz(e) {
     const partes = [];
-    if (e?.transmitiendo) partes.push('<span class="voz-propia">● Hablando</span>');
     if (e?.hablaRival) partes.push('<span class="voz-rival">● Rival hablando</span>');
     if (e?.error === 'permiso') partes.push('<span class="voz-aviso">Micrófono bloqueado por el navegador</span>');
     else if (e?.error === 'sin_microfono') partes.push('<span class="voz-aviso">No se encontró micrófono</span>');

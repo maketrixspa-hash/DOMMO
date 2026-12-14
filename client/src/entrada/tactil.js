@@ -14,8 +14,6 @@ export const BOTONES_POR_DEFECTO = {
   vista: { x: 0.14, y: 0.12, tam: 44, texto: 'Plano', tipo: 'pulso' },
 };
 
-// Botón Hablar (solo en duelos en línea con la voz en "mantener"): se edita junto a los demás.
-export const BOTON_HABLAR = { x: 0.05, y: 0.53, tam: 58, texto: 'Hablar', tipo: 'voz' };
 export const ESCALA_BOTONES = [0.7, 1.5];
 export const TAM_BOTON = [0.6, 1.7]; // tamaño propio de cada botón respecto del original
 export const LIMITES_POSICION = { x: [0.02, 0.98], y: [0.04, 0.96] };
@@ -23,10 +21,9 @@ const limitar = (v, min, max) => Math.min(max, Math.max(min, v));
 const numero = (v, si) => (Number.isFinite(v) ? v : si);
 
 // Botones con las preferencias del jugador aplicadas y saneadas (un valor guardado roto vuelve al original).
-export function botonesConfigurados(opciones = {}, { conHablar = false } = {}) {
+export function botonesConfigurados(opciones = {}) {
   const escala = limitar(numero(opciones.escalaBotones, 1), ...ESCALA_BOTONES);
-  const base = conHablar ? { ...BOTONES_POR_DEFECTO, hablar: BOTON_HABLAR } : BOTONES_POR_DEFECTO;
-  return Object.fromEntries(Object.entries(base).map(([accion, def]) => {
+  return Object.fromEntries(Object.entries(BOTONES_POR_DEFECTO).map(([accion, def]) => {
     const propio = opciones.botones?.[accion] ?? {};
     const x = limitar(numero(propio.x, def.x), ...LIMITES_POSICION.x);
     const y = limitar(numero(propio.y, def.y), ...LIMITES_POSICION.y);
@@ -78,23 +75,28 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
   const toques = new Map(); // id → { modo, x, y, accion }
   const RADIO = 55;
   const sens = () => opciones.sensibilidadTactil * 0.006;
+  function pintar(id) {
+    const boton = elementos[id];
+    if (!boton) return;
+    boton.classList.toggle('activo', !!entrada.mantener[id]);
+    boton.setAttribute('aria-pressed', String(!!entrada.mantener[id]));
+  }
   function alternar(accion) {
     entrada.mantener[accion] = !entrada.mantener[accion];
     const opuesta = { agachar: 'arrastrarse', arrastrarse: 'agachar' }[accion];
     if (opuesta && entrada.mantener[accion]) entrada.mantener[opuesta] = false;
-    for (const id of [accion, opuesta]) {
-      const boton = elementos[id];
-      if (!boton) continue;
-      boton.classList.toggle('activo', entrada.mantener[id]);
-      boton.setAttribute('aria-pressed', String(entrada.mantener[id]));
-    }
+    pintar(accion);
+    if (opuesta) pintar(opuesta);
   }
+  entrada.alCambiar = pintar; // el juego apaga "arrastrarse" tras una barrida
 
   const inicio = (e) => {
     if (e.target === pausa) return;
     for (const t of e.changedTouches) {
-      const el = document.elementFromPoint(t.clientX, t.clientY);
-      const accion = el?.dataset?.accion;
+      // El botón lo decide el propio navegador (t.target), no elementFromPoint: en celulares la barra de
+      // direcciones, el zoom o la pantalla completa pueden desplazar esas coordenadas y "correr" los botones.
+      const el = t.target?.closest?.('[data-accion]');
+      const accion = el && elementos[el.dataset.accion] === el ? el.dataset.accion : null;
       if (accion) {
         const b = botones[accion];
         el.classList.add('pulsado');
@@ -167,6 +169,7 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
     window.removeEventListener('touchend', fin);
     window.removeEventListener('touchcancel', fin);
     contenedor.hidden = true;
+    if (entrada.alCambiar === pintar) entrada.alCambiar = null;
   };
 }
 

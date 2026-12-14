@@ -2,7 +2,7 @@
 // al navegador para el micrófono.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOTONES_POR_DEFECTO, BOTON_HABLAR, botonesConfigurados } from '../client/src/entrada/tactil.js';
+import { BOTONES_POR_DEFECTO, botonesConfigurados } from '../client/src/entrada/tactil.js';
 import { restriccionesMicrofono } from '../client/src/voz.js';
 
 test('botones táctiles: sin preferencias quedan como el original', () => {
@@ -12,8 +12,6 @@ test('botones táctiles: sin preferencias quedan como el original', () => {
     assert.equal(b[accion].y, def.y);
     assert.equal(b[accion].tam, def.tam);
   }
-  assert.equal(b.hablar, undefined);
-  assert.deepEqual({ x: botonesConfigurados({}, { conHablar: true }).hablar.x, tam: botonesConfigurados({}, { conHablar: true }).hablar.tam }, { x: BOTON_HABLAR.x, tam: BOTON_HABLAR.tam });
 });
 
 test('botones táctiles: posición, tamaño propio y tamaño general se combinan', () => {

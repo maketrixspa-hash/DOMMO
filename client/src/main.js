@@ -8,7 +8,7 @@ import { Hud } from './hud.js';
 import { Audio } from './audio.js';
 import { Entrada } from './entrada/entrada.js';
 import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.js';
-import { conectarTactil, esTactil, botonesConfigurados } from './entrada/tactil.js';
+import { conectarTactil, esTactil } from './entrada/tactil.js';
 import { conectarConfiguracion } from './configuracion.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
 import { conectarCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
@@ -162,39 +162,42 @@ const red = new Red();
 // ----------------------------------------------------------------- voz con el rival (solo en línea)
 const voz = new Voz(red);
 voz.configurar({ modo: opciones.modoVoz, volumen: opciones.volumenVoz });
-voz.addEventListener('cambio', ({ detail }) => hud.voz(detail));
+voz.addEventListener('cambio', ({ detail }) => { hud.voz(detail); pintarInterruptorMic(detail); });
 function elegirModoVoz(modo) {
   opciones.modoVoz = modo; guardar();
   for (const id of ['#modoVoz', '#modoVozDuelo']) $(id).value = modo;
   voz.configurar({ modo });
-  if (juego && enLinea()) montarEntrada(usaTactil(), true); // ayuda de teclas y botón Hablar
 }
 for (const id of ['#modoVoz', '#modoVozDuelo']) { $(id).value = opciones.modoVoz; $(id).onchange = (e) => elegirModoVoz(e.target.value); }
 const esCampo = (e) => e.target?.matches?.('input, select, textarea, [contenteditable="true"]');
-window.addEventListener('keydown', (e) => { if (e.code === TECLA_VOZ && !e.repeat && salaActiva && !esCampo(e)) voz.hablar(true); });
-window.addEventListener('keyup', (e) => { if (e.code === TECLA_VOZ) voz.hablar(false); });
-window.addEventListener('blur', () => voz.hablar(false));
-let botonHablar = null;
-function montarBotonHablar(visible) {
-  botonHablar?.remove();
-  botonHablar = null;
+// Interruptor del micrófono: encendido = micrófono abierto todo el rato; apagado = silencio (se sigue oyendo al rival).
+const alternarMic = () => elegirModoVoz(opciones.modoVoz === 'abierto' ? 'pulsar' : 'abierto');
+window.addEventListener('keydown', (e) => { if (e.code === TECLA_VOZ && !e.repeat && salaActiva && juego && !esCampo(e)) alternarMic(); });
+let interruptorMic = null;
+function pintarInterruptorMic(e = voz.estado) {
+  if (!interruptorMic) return;
+  const encendido = e.modo === 'abierto';
+  interruptorMic.setAttribute('aria-checked', String(encendido));
+  interruptorMic.classList.toggle('encendido', encendido);
+  interruptorMic.classList.toggle('error', encendido && !!e.error);
+  interruptorMic.title = encendido ? (e.error ? 'Micrófono bloqueado o no encontrado' : 'Micrófono encendido: toca para apagar') : 'Micrófono apagado: toca para hablar';
+}
+function montarInterruptorMic(visible) {
+  interruptorMic?.remove();
+  interruptorMic = null;
   if (!visible) return;
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'boton-hablar';
-  b.textContent = 'Hablar';
-  b.setAttribute('aria-label', 'Mantener para hablar con el rival');
-  const pos = botonesConfigurados(opciones, { conHablar: true }).hablar;
-  b.className = 'boton-tactil boton-hablar';
-  b.style.setProperty('--control-x', `${pos.x * 100}%`);
-  b.style.setProperty('--control-y', `${pos.y * 100}%`);
-  b.style.setProperty('--control-tam', `${pos.tam}px`);
-  const soltar = () => { b.classList.remove('activo'); voz.hablar(false); };
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.setPointerCapture?.(e.pointerId); b.classList.add('activo'); voz.hablar(true); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, soltar);
+  b.className = 'interruptor-mic';
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-label', 'Micrófono con el rival');
+  b.innerHTML = '<span class="mic-icono" aria-hidden="true">🎙</span><span class="mic-pista" aria-hidden="true"><i></i></span>';
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
   b.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  b.addEventListener('click', (e) => { e.stopPropagation(); alternarMic(); b.blur(); });
   document.body.append(b);
-  botonHablar = b;
+  interruptorMic = b;
+  pintarInterruptorMic();
 }
 const actualizarTorneo = conectarTorneos(opciones, entrarTorneo);
 let salaActiva = false;
@@ -438,16 +441,19 @@ function reanudar() {
   if (!usaTactil()) bloquearPuntero(lienzo);
 }
 
+// En partida con controles táctiles se fija el zoom en 1: un zoom heredado del menú desalinea los botones.
+const metaVista = document.querySelector('meta[name="viewport"]');
+const vistaNormal = metaVista?.content ?? '';
+function fijarZoom(fijo) { if (metaVista) metaVista.content = fijo ? `${vistaNormal}, maximum-scale=1, user-scalable=no` : vistaNormal; }
+
 function montarEntrada(tactil, online) {
   desconectar?.();
   entrada.reiniciar();
   if (tactil) {
+    fijarZoom(true);
     desconectar = conectarTactil(entrada, $('#tactil'), opciones, { alPausar: pausar, enLinea: online,
       ...controlesEjercicio[juego?.desafio?.tipo] });
     hud.ayudaTeclas('');
-    const conBoton = online && opciones.modoVoz === 'pulsar' && Voz.disponible();
-    montarBotonHablar(conBoton);
-    if (conBoton) { const off = desconectar; desconectar = () => { off(); montarBotonHablar(false); }; }
   } else {
     const off = conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero: pausar });
     const clic = () => { if (juego && !juego.pausado && $('#fin').hidden && $('#opciones-duelo').hidden) bloquearPuntero(lienzo); };
@@ -456,8 +462,11 @@ function montarEntrada(tactil, online) {
     const tipo = juego?.desafio?.tipo;
     hud.ayudaTeclas(tipo === 'recorrido' ? '<b>WASD</b> moverte · <b>Espacio</b> saltar · <b>Esc</b> salir'
       : tipo ? '<b>Mouse</b> apuntar · <b>Clic</b> disparar · <b>Esc</b> salir'
-        : online ? `${opciones.modoVoz === 'pulsar' && Voz.disponible() ? '<b>K</b> hablar · ' : ''}<b>Esc</b> opciones del duelo` : '<b>M</b> medición · <b>V</b> plano · <b>T</b> bloqueo/estilo · <b>Esc</b> pausa');
+        : online ? `${Voz.disponible() ? '<b>K</b> micrófono · ' : ''}<b>Esc</b> opciones del duelo` : '<b>M</b> medición · <b>V</b> plano · <b>T</b> bloqueo/estilo · <b>Esc</b> pausa');
   }
+  const conMic = online && Voz.disponible();
+  montarInterruptorMic(conMic);
+  if (conMic) { const off = desconectar; desconectar = () => { off(); montarInterruptorMic(false); }; }
 }
 
 function liberarJuego() {
@@ -467,6 +476,7 @@ function liberarJuego() {
   juego?.renderer.dispose();
   juego = null;
   document.body.classList.remove('en-partida');
+  fijarZoom(false);
   document.body.classList.remove('controles-tactiles');
   document.body.removeAttribute('data-ejercicio');
   entrada.reiniciar();

@@ -12,6 +12,12 @@ export class Entrada {
   }
 
   pulsar(accion) { this.pulsos.add(accion); }
+  // Apaga una acción alternada desde el juego (p. ej. arrastrarse tras una barrida) y avisa a los controles.
+  soltar(accion) {
+    if (!this.mantener[accion]) return;
+    this.mantener[accion] = false;
+    this.alCambiar?.(accion);
+  }
   consumir(accion) { const s = this.pulsos.has(accion); this.pulsos.delete(accion); return s; }
   mirar(dx, dy) { this.dYaw += dx; this.dPitch += dy; }
   tomarMirada() { const r = [this.dYaw, this.dPitch]; this.dYaw = 0; this.dPitch = 0; return r; }
