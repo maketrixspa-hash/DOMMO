@@ -33,7 +33,12 @@ export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = 
     hemi.groundColor.set(noche ? 0x1c1a20 : 0x6a4a3a);
     hemi.intensity *= noche ? 0.42 : 0.8;
   }
-  if (cielo?.material) { cielo.material.color.set(noche ? 0x1a2238 : 0xffb48a); cielo.material.needsUpdate = true; }
+  if (cielo?.material?.color) { cielo.material.color.set(noche ? 0x1a2238 : 0xffb48a); cielo.material.needsUpdate = true; }
+  else if (cielo?.material?.uniforms?.sunPosition) {
+    // Cielo físico (shader, sin color): al atardecer se baja su sol; de noche se oculta y queda un fondo oscuro.
+    if (noche) { cielo.visible = false; escena.background = new THREE.Color(0x0b1020); }
+    else cielo.material.uniforms.sunPosition.value.copy(sol.position).normalize();
+  }
   if (escena.fog) escena.fog.color.set(noche ? 0x141a28 : 0xc9967a);
   escena.environmentIntensity = (escena.environmentIntensity ?? 0.65) * (noche ? 0.2 : 0.7);
   // De noche, focos en las cuatro esquinas y al centro: se ve, pero con zonas de sombra para esconderse.

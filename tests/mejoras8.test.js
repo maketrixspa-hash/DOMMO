@@ -7,6 +7,9 @@ import { JUGADOR } from '../shared/constantes.js';
 import { crearAlmacen } from '../server/almacen.js';
 import { crearServidor } from '../server/servidor.js';
 import { htmlVitrina, htmlPlaca } from '../client/src/placas.js';
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { aplicarHora } from '../client/src/render/ambiente.js';
 
 const CAMPO = { apariciones: { A: { x: 0, z: 10, yaw: 0 }, B: { x: 0, z: -10, yaw: Math.PI } }, cajas: [] };
 
@@ -150,4 +153,38 @@ test('placas: escapan el texto y la vitrina vacía invita a ganarlas', () => {
   assert.match(html, /A&quot;na/);
   assert.match(htmlVitrina([], 'Ana', { propia: true }), /primera placa/);
   assert.match(htmlVitrina([{ tipo: 'temporada', nivel: 'oro', titulo: 'Temporada 1', detalle: 'Rango Oro' }], 'Ana'), /placa-oro/);
+});
+
+test('competitivo sortea un mapa común sin repetir el anterior de ninguno de los dos', async () => {
+  const { srv, puerto } = await montar();
+  const anteriores = new Map();
+  try {
+    for (let i = 0; i < 12; i++) {
+      const nombres = ['Ana', i % 2 ? 'Beto' : 'Caro'];
+      const par = nombres.map(() => new Cliente(puerto));
+      await Promise.all(par.map(c => c.abierto));
+      par.forEach((c, j) => c.enviar({ t: 'buscar', nombre: nombres[j], personaje: 'vega', control: 'pc', arma: 'm4a1' }));
+      const [a, b] = await Promise.all(par.map(c => c.esperar(m => m.t === 'sala')));
+      assert.ok(a.mapa);
+      assert.equal(a.mapa, b.mapa);
+      for (const nombre of nombres) {
+        assert.notEqual(a.mapa, anteriores.get(nombre));
+        anteriores.set(nombre, a.mapa);
+      }
+      await Promise.all(par.map(c => c.cerrar()));
+    }
+  } finally { await srv.cerrar(); }
+});
+
+test('hora del día: atardecer y noche funcionan con el cielo físico (antes el mapa no se preparaba)', () => {
+  const mapa = { id: 'patio', limites: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 } };
+  for (const hora of ['atardecer', 'noche']) {
+    const escena = new THREE.Scene();
+    const sol = new THREE.DirectionalLight(0xffffff, 2); sol.position.set(30, 60, 20);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+    const cielo = new Sky();
+    assert.doesNotThrow(() => aplicarHora({ sol, hemi, cielo }, escena, mapa, hora), hora);
+    if (hora === 'noche') { assert.equal(cielo.visible, false); assert.ok(escena.background instanceof THREE.Color); }
+    else assert.ok(cielo.material.uniforms.sunPosition.value.y < 0.3, 'el sol del cielo queda bajo');
+  }
 });

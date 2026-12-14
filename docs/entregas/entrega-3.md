@@ -4,6 +4,35 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Prueba completa con la cuenta ClaudePrueba y arreglo del mapa de noche o al atardecer · 14 de diciembre de 2026
+
+Probé todos los cambios con la cuenta de prueba fija, en el servidor del PC (el mismo que usa Vercel por el túnel), a 844×390 con controles táctiles.
+
+**Fallo encontrado y arreglado: "No se pudo preparar el mapa"**
+- Al buscar partida con escopeta, el emparejamiento funcionó, pero la partida no arrancaba: "No se pudo preparar el mapa. Puedes reintentar."
+- Causa: la hora del día. En línea sale del código de la sala, y la mitad de las partidas son al atardecer o de noche. Al aplicarla, `aplicarHora` (`client/src/render/ambiente.js`) le cambiaba el color al cielo, pero en los mapas con cielo realista (shader `Sky`) el cielo no tiene color y se caía. Pasaba con cualquier arma, en línea y en práctica, desde que existen la hora del día y el clima.
+- Ahora, con cielo realista, al atardecer se baja su sol y de noche se oculta y queda un fondo oscuro.
+- Prueba nueva en `tests/mejoras8.test.js`: atardecer y noche con el cielo realista. Falla sin el arreglo y pasa con él. `npm test`: 158 de 158.
+
+**Lo que funcionó**
+- Ingreso con la cuenta y portada: "Buscar partida" de un toque, con "Competitivo · Vega con Escopeta" debajo y el contador en vivo.
+- Colas por arma en el servidor real: con un jugador de escopeta y uno de subfusil en la cola, nadie se emparejó; al llegar el segundo de cada arma, escopeta jugó con escopeta y subfusil con subfusil, en salas distintas.
+- Partida competitiva con escopeta contra un rival de prueba con escopeta: entra, 6 balas, y el disparo baja a 5.
+- Partida competitiva con subfusil: entra, 32 balas y 96 en reserva.
+- Al cerrar la página en plena partida y volver, el juego reconecta a la misma partida. Cuando el rival no vuelve, dice "El rival no volvió a conectarse a tiempo".
+- Asomarse a la derecha: la vista y el arma se corren a ese lado.
+- Práctica en Patio Ferroviario de noche: el mapa carga (antes fallaba). Al comprar humo y apretar "Arma", el ciclo es arma → cuchillo → "Humo ×1" → arma. El gatillo lanza el humo y la mano vuelve al rifle con las 30 balas.
+- Práctica en Torre de Agua al atardecer: el botón "Puerta" se ve tenue y, lejos de la puerta, avisa "Acércate a una puerta para abrirla o cerrarla".
+- Perfil: la vitrina de medallas vacía invita a ganar la primera placa.
+
+**Correcciones a la sección anterior**
+- La puerta está en Torre de Agua, no en Patio Ferroviario; ya quedó corregido abajo.
+
+**No probado**
+- El botón "Abrir" o "Cerrar" encendido junto a la puerta: no caminé hasta ella.
+- Placas con medallas reales en esta cuenta: no tiene ninguna todavía. Las placas con medallas se probaron antes en un servidor de prueba.
+- Un celular real.
+
 ### Granadas en el cambio de arma, botón de puertas, tiro al asomarse, escopeta y subfusil en competitivo, portada y placas de medallas · 14 de diciembre de 2026
 
 **Granadas en el cambio de arma**
@@ -20,7 +49,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 **Botón de puertas**
 - El botón táctil "Usar" ya existía, pero solo aparecía a 2,3 m de una puerta, así que no se encontraba.
-- Ahora, en los mapas con puertas (Patio Ferroviario y los mapas del editor con portón), el botón se ve siempre:
+- Ahora, en los mapas con puertas (Torre de Agua y los mapas del editor con portón), el botón se ve siempre:
   - tenue y con el texto "Puerta" cuando no hay ninguna cerca;
   - encendido, con brillo ámbar y el texto "Abrir" o "Cerrar", al llegar a una.
 - Si se toca lejos de una puerta, avisa "Acércate a una puerta para abrirla o cerrarla".
@@ -68,7 +97,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 - En el navegador, a 844×390 con controles táctiles, en un servidor de prueba:
   - comprar humo, pasar al cuchillo, pasar a "Humo ×1", lanzarlo con el gatillo y volver al arma con 30 balas;
   - la granada se ve en la mano;
-  - el botón "Puerta" se ve en Patio Ferroviario;
+  - el botón "Puerta" se ve en Torre de Agua;
   - el arma se ladea al asomarse;
   - con escopeta, un rival de prueba con subfusil no se empareja en 12 s; al cambiar a subfusil entra al tiro;
   - "Buscar partida" de un toque con el contador en vivo;
