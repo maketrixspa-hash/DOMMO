@@ -139,6 +139,11 @@ export class BrazosPrimeraPersona {
     this.posCargador = this.fusil.cargador.position.clone();
     this.cuchillo = crearCuchillo();
     this.cuchillo.grupo.visible = false;
+    this.piezasCuchillo = [...this.cuchillo.grupo.children]; // la mano se agrega después
+    // Granada en la mano: se toma con el mismo agarre del cuchillo (cuerpo, palanca y anilla).
+    this.granada = crearGranadaMano();
+    this.granada.grupo.visible = false;
+    this.cuchillo.grupo.add(this.granada.grupo);
     this.manoLibre = new THREE.Group();
     c.add(this.cuchillo.grupo, this.manoLibre);
     this.arma = 'fusil';
@@ -212,13 +217,27 @@ export class BrazosPrimeraPersona {
   sacar() { this.subida = 0; this.recarga = -1; this.tCorte = 0; }
   mover(dx, dy) { this.balanceo.x += dx; this.balanceo.y += dy; }
 
+  // Lanzamiento de una granada: el mismo arco del golpe rápido del cuchillo.
+  lanzar() {
+    this.golpe = 'rapido';
+    this.tCorte = this.duracionCorte = GOLPES_CUCHILLO.rapido.duracion;
+  }
+
+  // arma: 'fusil', 'cuchillo', 'humo' o 'cegadora' (las granadas usan la mano del cuchillo).
   equipar(arma) {
     if (this.arma === arma) return;
+    const granada = arma === 'humo' || arma === 'cegadora';
+    for (const p of this.piezasCuchillo) p.visible = !granada;
+    this.granada.grupo.visible = granada;
+    if (granada) this.granada.cuerpo.material = this.granada.materiales[arma];
+    const eraMano = this.arma && this.arma !== 'fusil';
     this.arma = arma;
+    // Entre cuchillo y granada la mano ya está puesta: solo se cambia lo que sostiene.
+    if (eraMano && arma !== 'fusil') return;
     this.subida = 0.35;
     this.tCorte = this.tDestello = this.retroceso = 0;
     this.recarga = -1;
-    const cuchillo = arma === 'cuchillo';
+    const cuchillo = arma !== 'fusil';
     const { der, izq } = this.manos;
     this.cuchillo.grupo.visible = cuchillo;
     this.fusil.grupo.visible = !cuchillo;
@@ -264,7 +283,9 @@ export class BrazosPrimeraPersona {
     const levantar = 1 - suave(this.subida);
     const paso = Math.sin(this.fase * 0.5) * 0.014 * bob;
     const k = this.cuchillo.grupo;
-    k.position.set(0.238 + paso + dx - this.balanceo.x * 0.00035, -0.19 - 0.175 * levantar + dy, -0.435 + dz);
+    // La granada se sostiene más arriba y más al centro que el cuchillo, para que se vea sobre los botones.
+    const g = this.arma === 'humo' || this.arma === 'cegadora' ? 1 : 0;
+    k.position.set(0.238 - 0.07 * g + paso + dx - this.balanceo.x * 0.00035, -0.19 + 0.085 * g - 0.175 * levantar + dy, -0.435 + 0.03 * g + dz);
     k.rotation.set(-0.31 + rx - 0.35 * levantar, -0.60 + ry, 0.34 + rz);
     // La mano libre acompaña el giro del cuerpo en el gancho (se recoge hacia el pecho).
     const giro = this.golpe === 'gancho' ? Math.sin(Math.PI * fase) : 0;
@@ -274,9 +295,13 @@ export class BrazosPrimeraPersona {
   // e: { velocidad, apuntando, agachado, enSuelo, aspecto, arma }
   actualizar(dt, e) {
     dt = Math.min(0.1, Math.max(0, dt || 0));
-    const arma = e.arma === 'cuchillo' ? 'cuchillo' : 'fusil';
+    const arma = e.granada ? e.granada : e.arma === 'cuchillo' ? 'cuchillo' : 'fusil';
     this.equipar(arma);
     this.t += dt;
+    // Asomado: el arma se ladea con la cámara del mundo y se corre hacia el lado (el tiro sale de ahí).
+    const inc = e.inclinacion || 0;
+    this.raiz.rotation.z = -inc * 0.14;
+    this.raiz.position.x = inc * 0.035;
     this.camara.aspect = e.aspecto;
     this.camara.updateProjectionMatrix();
     const m4 = this.armaPrincipal === 'm4a1';
@@ -289,7 +314,7 @@ export class BrazosPrimeraPersona {
     const bob = Math.min(1, v / 5.2) * (1 - this.apuntar * 0.8);
     const a = this.apuntar;
 
-    if (arma === 'cuchillo') {
+    if (arma !== 'fusil') {
       this.actualizarCuchillo(dt, bob);
       this.colocarAntebrazos();
       return;
@@ -378,4 +403,28 @@ export class BrazosPrimeraPersona {
     ante.position.copy(codo);
     ante.quaternion.setFromUnitVectors(ARRIBA.clone().negate(), dir.negate());
   }
+}
+
+// Granada para la vista en primera persona: un bote con tapa, palanca y anilla, en el color de cada tipo
+// (los mismos de render/granadas.js). Se sostiene con el agarre del cuchillo.
+function crearGranadaMano() {
+  const grupo = new THREE.Group();
+  const materiales = {
+    humo: new THREE.MeshStandardMaterial({ color: 0x6f7a62, roughness: 0.55, metalness: 0.4 }),
+    cegadora: new THREE.MeshStandardMaterial({ color: 0x2e2f33, roughness: 0.5, metalness: 0.5 }),
+  };
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9b4a6, roughness: 0.35, metalness: 0.85 });
+  const cuerpo = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.1, 16), materiales.humo);
+  const tapa = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.019, 0.018, 12), metal);
+  tapa.position.y = 0.059;
+  const palanca = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.08, 0.005), metal);
+  palanca.position.set(0, 0.025, 0.027);
+  palanca.rotation.x = -0.1;
+  const anilla = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0022, 6, 16), metal);
+  anilla.position.set(-0.02, 0.068, 0);
+  anilla.rotation.y = Math.PI / 2;
+  grupo.add(cuerpo, tapa, palanca, anilla);
+  grupo.position.y = 0.012;
+  grupo.scale.setScalar(1.25);
+  return { grupo, cuerpo, materiales };
 }

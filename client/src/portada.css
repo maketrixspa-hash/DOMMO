@@ -123,3 +123,34 @@ body:not(.en-partida) .giro-celular { display: none; }
   #menu .acciones-portada button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .intro-fondo, .intro-fondo::before, .intro-titulo { animation: none; } .intro-fondo::before { display: none; } }
+
+/* Portada: logo junto al título, búsqueda de un toque y actividad en vivo. */
+.portada-domo h1 { display: flex; align-items: center; gap: .08em; }
+.logo-portada { width: .62em; height: .5em; color: var(--ambar-domo); flex: none; margin-right: .06em; filter: drop-shadow(0 4px 18px #efb54855); }
+.buscar-rapido {
+  position: relative; display: grid; gap: 3px; text-align: left; margin-top: clamp(16px, 3.4vh, 34px);
+  width: min(430px, 100%); min-height: 66px; padding: 12px 64px 12px 22px; overflow: hidden;
+  background: linear-gradient(100deg, #f4c25e, #e59c2d) !important; color: #1d1608 !important; border: 0 !important;
+  box-shadow: 0 10px 34px #efb5484d, inset 0 -3px 0 #0000002b; animation: latido-buscar 2.4s ease-in-out infinite;
+}
+.buscar-rapido::after { content: '›'; position: absolute; right: 20px; top: 50%; transform: translateY(-54%); font-size: 40px; font-weight: 300; }
+.buscar-rapido::before {
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, #fff6 50%, transparent 70%); animation: brillo-buscar 3.6s ease-in-out infinite;
+}
+.buscar-rapido:hover { filter: brightness(1.08); }
+.buscar-rapido:active { transform: translateY(1px) scale(.99); }
+.buscar-rapido-titulo { font-size: clamp(19px, 2.6vw, 24px); font-weight: 900; letter-spacing: .02em; text-transform: uppercase; }
+.buscar-rapido-detalle { font-size: 12px; font-weight: 650; opacity: .78; }
+.actividad-portada { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12.5px; color: #d9ceb8; }
+.actividad-portada i { width: 8px; height: 8px; border-radius: 50%; background: #7ee07a; box-shadow: 0 0 0 0 #7ee07a99; animation: punto-vivo 1.8s infinite; }
+.acciones-portada { margin-top: clamp(12px, 2.4vh, 24px); }
+@keyframes latido-buscar { 0%, 100% { box-shadow: 0 10px 34px #efb5484d, inset 0 -3px 0 #0000002b; } 50% { box-shadow: 0 10px 46px #efb54896, inset 0 -3px 0 #0000002b; } }
+@keyframes brillo-buscar { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes punto-vivo { 70% { box-shadow: 0 0 0 7px #7ee07a00; } 100% { box-shadow: 0 0 0 0 #7ee07a00; } }
+@media (max-height: 490px) and (orientation: landscape) {
+  .buscar-rapido { min-height: 54px; padding-block: 8px; margin-top: 12px; }
+  .portada-descripcion { display: none; }
+  .portada-domo h1 { font-size: clamp(60px, 17vh, 90px); }
+}
+@media (prefers-reduced-motion: reduce) { .buscar-rapido, .buscar-rapido::before, .actividad-portada i { animation: none; } }

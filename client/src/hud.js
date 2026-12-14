@@ -68,7 +68,9 @@ export class Hud {
     this.poner('salud', String(Math.max(0, Math.ceil(e.salud))));
     this.r.salud.classList.toggle('bajo', e.salud <= 25);
     const cuchillo = e.arma === 'cuchillo';
-    this.poner('municion', cuchillo ? 'Cuchillo' : String(e.cargador));
+    // Granada en la mano: su nombre y cuántas quedan en vez de la munición.
+    const granada = e.granadaEnMano ? `${e.granadaEnMano === 'humo' ? 'Humo' : 'Cegadora'} ×${e.granadas?.[e.granadaEnMano] ?? 0}` : null;
+    this.poner('municion', granada ?? (cuchillo ? 'Cuchillo' : String(e.cargador)));
     this.r.municion.classList.toggle('bajo', !cuchillo && e.cargador <= 5);
     this.r.detalleMunicion.hidden = cuchillo;
     this.r.panelMunicion.classList.toggle('equipo-cuchillo', cuchillo);
@@ -103,6 +105,10 @@ export class Hud {
     cuerpo.toggle('compra-abierta', compra);
     for (const a of ['chaleco', 'humo', 'cegadora']) cuerpo.toggle(`compra-${a}`, !!opciones[a]);
     cuerpo.toggle('puerta-cerca', !!e.puerta);
+    // El botón táctil dice qué hará: abrir o cerrar la puerta que está al alcance.
+    const textoBoton = e.puerta === 'abierta' ? 'Cerrar' : e.puerta ? 'Abrir' : 'Puerta';
+    if (!this.botonUsar?.isConnected) this.botonUsar = document.querySelector('.boton-tactil.usar'); // los controles se rearman
+    if (this.botonUsar && this.botonUsar.textContent !== textoBoton) this.botonUsar.textContent = textoBoton;
     if (!this.cajaUsar) {
       this.cajaUsar = Object.assign(document.createElement('div'), { className: 'hud-usar', hidden: true });
       this.raiz.append(this.cajaUsar);

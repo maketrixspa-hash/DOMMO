@@ -253,8 +253,8 @@ export class JuegoEnLinea extends Juego {
     if (this.pendientes.length >= RED.colaMax) return;
     const e = this.entrada, s = this.yo.estado;
     const [dy, dp] = e.tomarMirada();
-    const apuntar = !this.entradaBloqueada && e.mantener.apuntar;
-    const cambiarArma = !this.entradaBloqueada && e.consumir('cambiarArma');
+    const cambiarArma = this.cicloArma(!this.entradaBloqueada && e.consumir('cambiarArma'));
+    const apuntar = !this.entradaBloqueada && e.mantener.apuntar && !this.granadaEnMano;
     const zoom = apuntar && !cambiarArma && puedeApuntar(this.yo) ? armaPorId(this.yo.armaPrincipal).zoom : 1;
     pasoRetroceso(this.retro, this.yo.armaPrincipal, PASO);
     if (!this.entradaBloqueada) {
@@ -276,9 +276,10 @@ export class JuegoEnLinea extends Juego {
       lanzar: (!this.entradaBloqueada && this.granadaPedida()) || undefined, // solo viaja cuando se lanza
       recargar: !this.entradaBloqueada && e.consumir('recargar'),
       usar: (!this.entradaBloqueada && e.consumir('usar')) || undefined, // abrir o cerrar puertas: lo decide el servidor
-      disparar: !this.entradaBloqueada && e.mantener.disparar,
+      disparar: !this.entradaBloqueada && this.gatilloArma(),
     };
     if (env.lanzar) this.cuenta.granadas[env.lanzar]--; // el servidor lo confirma con el aviso 'granada'
+    if (env.usar && this.yo.vivo) this.avisoSinPuerta();
     const { x, z } = s;
     const r = pasoSim(this.yo, env, PASO, this.mapa, this.contexto());
     if (s.barrida > 0) e.soltar('arrastrarse'); // la barrida usa la pulsación: al terminar no queda tendido

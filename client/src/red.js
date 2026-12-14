@@ -206,7 +206,8 @@ export class Red extends EventTarget {
         this.#emitir('cola', { arma: mensaje.arma, cruzado: mensaje.cruzado });
         break;
       case 'cola_info':
-        if (this.#enCola) this.#emitir('cola_info', { pc: mensaje.pc, tactil: mensaje.tactil, segundos: mensaje.segundos, cruzado: mensaje.cruzado });
+        if (this.#enCola) this.#emitir('cola_info', { pc: mensaje.pc, tactil: mensaje.tactil, segundos: mensaje.segundos, cruzado: mensaje.cruzado,
+          total: mensaje.total, otraArmaEn: mensaje.otraArmaEn });
         break;
       case 'estado': {
         if (!this.#vinculado) break;

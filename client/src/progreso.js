@@ -5,6 +5,7 @@ import { CATALOGO, PAQUETES } from '../../shared/progreso.js';
 import { ARMAS } from '../../shared/constantes.js';
 import { MAPAS } from '../../shared/mapas/index.js';
 import { regionChile } from '../../shared/regiones.js';
+import { htmlVitrina, conectarVitrina } from './placas.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -87,7 +88,7 @@ function pintarPase() {
     ${p.nivel < p.niveles ? barra(enNivel, p.xpNivel) : ''}
     <ol class="pase">${celdas.join('')}</ol>
     <p class="ayuda">El pase es gratis y solo da cosas visuales. Se sube jugando duelos, ganando rondas, cumpliendo misiones y entrando seguido.</p>
-    ${p.insignias.length ? `<p>Insignias: ${p.insignias.map((i) => `<span class="insignia">T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')}</p>` : ''}`;
+    ${htmlVitrina(p.medallas, cuentaActual()?.cuenta?.perfil?.alias, { propia: true })}`;
 }
 
 function pintarEvento() {
@@ -153,10 +154,11 @@ async function pintarPerfil(alias) {
         <div><dt>Jugador desde</dt><dd>${new Date(p.desde).toLocaleDateString('es-CL')}</dd></div>
         ${p.region ? `<div><dt>Región</dt><dd>${esc(regionChile(p.region)?.nombre ?? '—')}</dd></div>` : ''}
       </dl>
-      ${g.insignias?.length ? `<p>${g.insignias.map((i) => `<span class="insignia">T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')}</p>` : ''}
+      ${htmlVitrina(p.medallas, p.alias, { propia: alias === yo })}
       ${riv ? `<p class="rivalidad">Tu historial contra ${esc(riv.rival)}: <b>${riv.victorias}–${riv.derrotas}</b>${riv.empates ? ` (${riv.empates} sin ganador)` : ''}${riv.ultimos.length ? ` · Últimos: ${riv.ultimos.map((u) => (u.resultado === 'victoria' ? 'V' : u.resultado === 'derrota' ? 'D' : 'E')).join(' ')}` : ''}</p>` : ''}
       <div class="acciones"><button type="button" id="copiar-perfil">Copiar enlace del perfil</button></div>
       <form id="buscar-perfil" class="fila"><input name="alias" placeholder="Buscar alias" maxlength="16" aria-label="Alias a buscar" /><button type="submit">Ver perfil</button></form>`;
+    conectarVitrina(caja, p.medallas, p.alias);
     $('#copiar-perfil').onclick = async () => {
       try { await navigator.clipboard.writeText(enlace); aviso('Enlace copiado'); } catch { prompt('Copia el enlace', enlace); }
     };
@@ -176,6 +178,7 @@ async function pintar(perfilAlias) {
   document.querySelector('[data-pestana-progreso="evento"]').hidden = !estado.evento;
   if (pestana === 'evento' && !estado.evento) pestana = 'misiones';
   caja.innerHTML = pestana === 'misiones' ? pintarMisiones() : pestana === 'evento' ? pintarEvento() : pestana === 'pase' ? pintarPase() : pintarTienda();
+  if (pestana === 'pase') conectarVitrina(caja, estado.medallas, cuentaActual()?.cuenta?.perfil?.alias);
 }
 
 export function abrirProgreso(destino = 'misiones', alias = null) {

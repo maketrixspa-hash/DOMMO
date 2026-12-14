@@ -404,3 +404,57 @@ button.enlace:hover:not(:disabled) { background: none; color: #fff; }
 .giro-celular { flex-direction: column; gap: 18px; background: radial-gradient(ellipse at 50% 30%, #533044, var(--arena-fondo) 70%); color: var(--arena-texto); }
 .giro-celular .logo-domo { width: 92px; height: 72px; filter: drop-shadow(0 0 20px #efb54866); }
 .giro-celular p { margin: 0; max-width: 260px; font-size: 19px; line-height: 1.35; }
+
+/* Botón de puertas: a la vista en los mapas con puertas; se enciende al llegar a una. */
+body.mapa-con-puertas .boton-tactil.usar { display: flex; opacity: .5; }
+body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 0 0 0 3px #efb54888, 0 0 18px #efb54866; }
+
+/* Placas de medallas: metal cepillado según el nivel, remaches, emblema grabado y brillo que pasa. */
+.vitrina-placas { margin-top: 16px; }
+.vitrina-placas h4 { margin: 0 0 9px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #eec77d; }
+.vitrina-placas h4 small { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: #efb54833; color: #f7e3b8; letter-spacing: 0; }
+.vitrina-placas .placas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.placa {
+  --metal-1: #e0a36e; --metal-2: #8a5230; --metal-3: #5b3219; --tinta: #2a1609;
+  position: relative; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 74px; padding: 10px 14px 10px 12px;
+  text-align: left; color: var(--tinta) !important; border: 1px solid #0006 !important; border-radius: 7px; overflow: hidden; cursor: pointer;
+  background:
+    repeating-linear-gradient(90deg, #ffffff10 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, var(--metal-1), var(--metal-2) 55%, var(--metal-3)) !important;
+  box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 0 #0000004d, 0 6px 18px #0007;
+}
+.placa::after {
+  content: ''; position: absolute; inset: -40% auto -40% -60%; width: 40%; transform: rotate(18deg);
+  background: linear-gradient(90deg, transparent, #ffffff73, transparent); animation: brillo-placa 5s ease-in-out infinite;
+}
+.placa:hover, .placa:focus-visible { filter: brightness(1.1); transform: translateY(-1px); }
+.placa-plata { --metal-1: #f2f4f6; --metal-2: #a5adb6; --metal-3: #636b74; --tinta: #1d2329; }
+.placa-oro { --metal-1: #ffe9a3; --metal-2: #d9a630; --metal-3: #8d6512; --tinta: #2e2006; }
+.placa-elite { --metal-1: #c9f1ff; --metal-2: #5aa7d6; --metal-3: #284d7a; --tinta: #071a2e; }
+.placa-copa { --metal-1: #fff1b8; --metal-2: #e3b23c; --metal-3: #9a5e10; --tinta: #2f1d03; }
+.placa-reto { --metal-1: #d6f2c8; --metal-2: #73a85c; --metal-3: #355f2c; --tinta: #10230b; }
+.placa-remache { position: absolute; width: 6px; height: 6px; border-radius: 50%; top: 7px; left: 7px;
+  background: radial-gradient(circle at 35% 35%, #fff9, #0006 70%); }
+.placa-remache + .placa-remache { left: auto; right: 7px; }
+.placa-emblema { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 1px 0 #ffffff80) drop-shadow(0 -1px 0 #0005); }
+.placa-emblema .placa-fondo { fill: var(--metal-3); }
+.placa-emblema .placa-brillo { fill: var(--metal-1); }
+.placa-emblema .placa-linea { fill: none; stroke: var(--metal-3); stroke-width: 3.5; stroke-linecap: round; }
+.placa-texto { display: grid; gap: 2px; min-width: 0; }
+.placa-texto b { font-size: 14px; font-weight: 850; letter-spacing: .01em; text-shadow: 0 1px 0 #ffffff70; }
+.placa-texto small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; opacity: .8; }
+.placa-texto em { font-style: normal; font-size: 13px; font-weight: 800; margin-top: 6px; padding-top: 6px; border-top: 1px solid #0003; }
+.placa-grande { flex-direction: column; text-align: center; width: min(320px, 84vw); min-height: 0; padding: 26px 22px 22px; gap: 14px; cursor: default; }
+.placa-grande .placa-emblema { width: 108px; height: 108px; }
+.placa-grande .placa-texto b { font-size: 22px; }
+.placa-grande .placa-texto small { font-size: 13px; }
+.placa-grande .placa-remache { top: 10px; left: 10px; width: 8px; height: 8px; }
+.placa-grande .placa-remache + .placa-remache { left: auto; right: 10px; }
+.placa-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #080907cc; backdrop-filter: blur(4px); animation: aparecer-placa .25s ease-out; }
+.placa-modal-cuerpo { display: grid; justify-items: center; gap: 14px; }
+.placa-modal-cuerpo .placa-grande { animation: girar-placa .6s cubic-bezier(.2, .9, .3, 1.2); }
+.placa-modal-cuerpo .acciones { display: flex; gap: 10px; }
+@keyframes brillo-placa { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+@keyframes aparecer-placa { from { opacity: 0; } }
+@keyframes girar-placa { from { transform: perspective(600px) rotateY(-70deg) scale(.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .placa::after, .placa-modal, .placa-modal-cuerpo .placa-grande { animation: none; } }

@@ -62,7 +62,7 @@ if (Object.hasOwn(PERFILES, personajeEnlace)) opciones.personaje = personajeEnla
 
 const panelArena = {
   linea: ['Sala privada', 'Duelo · 1 vs. 1', 'Prepara una sala y comparte el código.', ['crear-sala', 'unirse-sala']],
-  competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma. Tu rival juega con la misma.', ['buscar-rival']],
+  competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma y busca. Si nadie juega con la misma, en segundos te toca un rival con otra.', ['buscar-rival']],
   practica: ['Entrena en la arena', 'Academia', 'Practica una habilidad y compara tu próxima marca.', ['jugar', 'continuar']],
   minijuegos: ['Minijuegos', 'Academia', 'Prueba tu marca o invita a un rival.', ['minijuego-solo']],
   torneos: ['Torneos', 'Competición', 'Organiza una copa con el mapa y el arma elegidos.', ['crear-torneo']],
@@ -367,6 +367,7 @@ function entrenar(tipo) {
 function mostrarPortada() {
   if (!$('#panel-domo').hidden) desplazamientoPanel.set(modo, $('#menu').scrollTop);
   $('#portada-domo').hidden = false;
+  void pintarActividad(); // equipamiento recién elegido y gente buscando
   $('#panel-domo').hidden = true;
   $('#menu').classList.remove('panel-abierto');
   $('#menu').scrollTop = 0;
@@ -591,6 +592,10 @@ function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticio
   const abandono = ganador && ganador !== red.sala?.lado ? 'Abandonaste el duelo' : 'El rival abandonó';
   const titulos = { victoria: 'Victoria', derrota: 'Derrota', sin_ganador: 'Duelo sin ganador', abandono, anulado: 'Duelo anulado' };
   $('#fin-titulo').textContent = titulos[resultado] ?? 'Duelo terminado';
+  // Los motivos llegan como códigos del servidor: se muestran en palabras.
+  const motivos = { plazo_reconexion: ganador && ganador !== red.sala?.lado
+    ? 'Se acabó el plazo para volver a conectarte.' : 'El rival no volvió a conectarse a tiempo.' };
+  if (motivo) motivo = motivos[motivo] ?? (/^[a-z_]+$/.test(motivo) ? '' : motivo);
   $('#fin-detalle').textContent = escenario ? `${escenario} · ${segundos} s en juego` : motivo || (resultado === 'sin_ganador'
     ? 'Dos empates consecutivos cierran el duelo sin ganador.'
     : puntos?.length === 2 ? `Marcador final ${puntos[0]} – ${puntos[1]}.` : '');
@@ -1030,6 +1035,33 @@ for (const b of document.querySelectorAll('[data-abrir]')) {
 $('#alias').value = opciones.alias ?? '';
 $('#crear-sala').onclick = crearSalaConApuesta;
 $('#buscar-rival').onclick = buscarCompetitiva;
+// Portada: un toque busca rival competitivo con el personaje y el arma guardados (sin pasar por el panel).
+$('#buscar-rapido').onclick = () => {
+  void prepararMicrofono();
+  elegirModo('competitiva');
+  void buscarCompetitiva();
+};
+function pintarBuscarRapido() {
+  $('#buscar-rapido-detalle').textContent = `Competitivo · ${PERFILES[opciones.personaje].nombre} con ${ARMAS[opciones.arma].nombre}`;
+}
+pintarBuscarRapido();
+// Cuántos buscan y juegan ahora: se consulta mientras la portada está a la vista.
+async function pintarActividad() {
+  if ($('#menu').hidden || $('#portada-domo').hidden || document.hidden) return;
+  pintarBuscarRapido();
+  try {
+    const r = await fetch(urlServidor('/api/actividad'), { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const { buscando = 0, jugando = 0 } = await r.json();
+    const caja = $('#actividad-portada');
+    caja.querySelector('span').textContent = buscando || jugando
+      ? `${buscando} buscando rival · ${jugando} jugando ahora`
+      : 'Sé el primero en la cola: si nadie juega con tu arma, te cruzamos con otra';
+    caja.hidden = false;
+  } catch { $('#actividad-portada').hidden = true; }
+}
+void pintarActividad();
+setInterval(pintarActividad, 10000);
 $('#entrenar-en-cola').onclick = () => {
   if (!enColaCompetitiva) return;
   entrenandoCola = true;
@@ -1104,7 +1136,9 @@ red.addEventListener('cola_info', ({ detail: c }) => {
   const nombre = { pc: 'en PC', tactil: 'en celular' };
   const mismos = Math.max(0, c[mio] - 1);
   $('#info-cola').hidden = false;
-  $('#info-cola').textContent = `${c.segundos} s buscando · ${mismos} rival${mismos === 1 ? '' : 'es'} ${nombre[mio]} y ${c[otro]} ${nombre[otro]} con esta arma${c.cruzado ? ' · aceptas juego cruzado' : ''}`;
+  const otrasArmas = Math.max(0, (c.total?.[mio] ?? 0) - 1 - mismos);
+  const cruce = mismos > 0 ? '' : c.otraArmaEn > 0 ? ` · en ${c.otraArmaEn} s también con otras armas` : otrasArmas ? ` · ${otrasArmas} con otras armas` : '';
+  $('#info-cola').textContent = `${c.segundos} s buscando · ${mismos} rival${mismos === 1 ? '' : 'es'} ${nombre[mio]} y ${c[otro]} ${nombre[otro]} con esta arma${cruce}${c.cruzado ? ' · aceptas juego cruzado' : ''}`;
   $('#aceptar-cruzado').hidden = c.cruzado || c.segundos < 30 || mismos > 0 || c[otro] === 0;
 });
 $('#aceptar-cruzado').onclick = () => {

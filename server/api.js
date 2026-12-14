@@ -11,6 +11,7 @@ import { semillaAcademia } from '../shared/academia.js';
 import { ligaActual, ritmoDeMapas } from './competicion.js';
 import { ErrorProgreso } from './progreso.js';
 import { CATALOGO, PAQUETES } from '../shared/progreso.js';
+import { RANGOS } from '../shared/habilidad.js';
 
 const LIMITE_CUERPO = 1_500_000; // un recorrido de 3 minutos ocupa unos 200 kB
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -102,6 +103,27 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
     return { semana, tipo: semana % 2 ? 'punteria' : 'recorrido', semilla: (2027 + semana * 7919) >>> 0, vence: LUNES_EPOCH + (semana + 1) * UNA_SEMANA };
   }
 
+  // Medallas ganadas para mostrarlas en placas: insignia de cada temporada (con su rango), copas semanales
+  // ganadas y retos semanales de minijuego superados. La más reciente primero dentro de cada tipo.
+  function medallasDe(id) {
+    const p = almacen.datos.cuentas[id]?.progreso;
+    const lista = [];
+    for (const i of [...(p?.insignias ?? [])].reverse()) {
+      const rango = RANGOS.find((r) => r.nombre === i.rango)?.id ?? 'bronce';
+      lista.push({ tipo: 'temporada', nivel: rango, titulo: `Temporada ${i.temporada}`, detalle: `Rango ${i.rango}` });
+    }
+    for (const t of Object.values(torneos?.torneos ?? {}).filter((x) => x.ganador === id).sort((a, b) => b.creado - a.creado)) {
+      lista.push({ tipo: 'copa', nivel: 'copa', titulo: t.nombre, detalle: 'Campeón', fecha: t.creado });
+    }
+    for (const [semana, tabla] of Object.entries(almacen.datos.semanales ?? {}).sort((a, b) => b[0] - a[0])) {
+      if (!tabla[id]?.insignia) continue;
+      const tipo = Number(semana) % 2 ? 'punteria' : 'recorrido';
+      lista.push({ tipo: 'reto', nivel: 'reto', titulo: `Reto semanal · ${tipo === 'punteria' ? 'Puntería' : 'Recorrido'}`,
+        detalle: 'Meta superada', fecha: tabla[id].fecha });
+    }
+    return lista;
+  }
+
   // ---------------------------------------------------------------- rutas
   const rutas = {
     'GET /api/liga': async (req, b, url) => {
@@ -149,7 +171,7 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
       return { cuenta: cuentas.privado(id), billetera: billeteras.saldo(id), progreso: progreso.estado(id), racha };
     },
     // ------------------------------------------------ progreso: misiones, pase, tienda
-    'GET /api/progreso': async (req) => progreso.estado(requerirCuenta(req)),
+    'GET /api/progreso': async (req) => { const id = requerirCuenta(req); return { ...progreso.estado(id), medallas: medallasDe(id) }; },
     'POST /api/progreso/practica': async (req, b) => {
       const id = requerirCuenta(req);
       return { premio: progreso.practica(id, b), progreso: progreso.estado(id) };
@@ -209,7 +231,7 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
     'GET /api/perfil': async (req, b, url) => {
       const id = cuentas.porAlias(url.searchParams.get('alias'));
       if (!id) throw new ErrorCuenta('perfil_inexistente', 404);
-      return { ...cuentas.publico(id), progreso: progreso.publico(id) };
+      return { ...cuentas.publico(id), progreso: progreso.publico(id), medallas: medallasDe(id) };
     },
     'GET /api/billetera': async (req) => {
       const id = requerirCuenta(req);

@@ -53,11 +53,16 @@
     <main class="portada-domo" id="portada-domo">
       <div class="portada-texto">
         <p class="etiqueta-domo">Duelo táctico <span>1 vs. 1</span></p>
-        <h1>DOMO</h1>
-        <p class="portada-descripcion">Elige tu arma. Tu rival juega con la misma.</p>
+        <h1><svg class="logo-portada" aria-hidden="true"><use href="#logo-domo"/></svg>DOMO</h1>
+        <p class="portada-descripcion">Un rival, una ronda a la vez. Gana tres y sube en el ranking.</p>
         <button type="button" id="cartel-evento" class="cartel-evento" hidden></button>
+        <button type="button" class="buscar-rapido" id="buscar-rapido">
+          <span class="buscar-rapido-titulo">Buscar partida</span>
+          <span class="buscar-rapido-detalle" id="buscar-rapido-detalle">Competitivo · tu equipamiento</span>
+        </button>
+        <p class="actividad-portada" id="actividad-portada" hidden><i aria-hidden="true"></i><span></span></p>
         <div class="acciones-portada">
-          <button type="button" class="primario" data-abrir="competitiva">Jugar 1 vs. 1 <span aria-hidden="true">→</span></button>
+          <button type="button" data-abrir="competitiva">Cambiar arma</button>
           <button type="button" data-abrir="linea">Sala privada</button>
           <button type="button" data-abrir="practica">Entrenar</button>
           <button type="button" id="jugar-tutorial" class="destacado" hidden>Primera partida guiada · 3 min</button>

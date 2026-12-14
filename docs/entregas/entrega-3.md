@@ -4,6 +4,79 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Granadas en el cambio de arma, botón de puertas, tiro al asomarse, escopeta y francotirador en competitivo, portada y placas de medallas · 14 de diciembre de 2026
+
+**Granadas en el cambio de arma**
+- Antes la granada comprada solo se lanzaba con su propio botón ("Humo", "Ceg.") o con la tecla G o H, y el botón "Arma" solo alternaba entre el arma y el cuchillo.
+- Ahora "Arma" (o la tecla de cambiar arma) recorre: arma principal → cuchillo → humo → cegadora → arma principal. Las granadas entran al ciclo solo si se tienen.
+- Con la granada en la mano:
+  - se ve en primera persona (bote con palanca y anilla, del color de cada tipo);
+  - la munición dice "Humo ×1" o "Cegadora ×1";
+  - el gatillo la lanza, con el mismo arco del cuchillo. Antes de que empiece la ronda, avisa que todavía no se puede lanzar.
+- Al lanzar la última, la mano vuelve al arma principal. El disparo queda bloqueado hasta soltar el gatillo, para no gastar una bala sin querer.
+- Los botones "Humo" y "Ceg." siguen funcionando como antes.
+- En línea, el lanzamiento viaja como siempre (`lanzar`) y el servidor lo valida. La granada no es un arma de la simulación: el jugador sigue con el cuchillo.
+- Archivos: `client/src/juego.js` (`cicloArma`, `gatilloArma`, `granadaPedida`), `client/src/juegoEnLinea.js`, `client/src/render/brazos.js` y `client/src/hud.js`.
+
+**Botón de puertas**
+- El botón táctil "Usar" ya existía, pero solo aparecía a 2,3 m de una puerta, así que no se encontraba.
+- Ahora, en los mapas con puertas (Patio Ferroviario y los mapas del editor con portón), el botón se ve siempre:
+  - tenue y con el texto "Puerta" cuando no hay ninguna cerca;
+  - encendido, con brillo ámbar y el texto "Abrir" o "Cerrar", al llegar a una.
+- Si se toca lejos de una puerta, avisa "Acércate a una puerta para abrirla o cerrarla".
+
+**El tiro al asomarse**
+- La simulación ya hacía salir la bala 0,36 m hacia el lado de la inclinación, en el servidor y en la práctica. La prueba nueva lo confirma.
+- El problema era visual: el arma en primera persona se dibuja con su propia cámara y no se movía, así que parecía que el tiro seguía saliendo del centro.
+- Ahora, al asomarse, el arma se corre hacia ese lado y se ladea con la cámara. La trazadora también sale desde ahí.
+
+**Escopeta y francotirador en competitivo**
+- Las dos armas funcionaban dentro del duelo (lo probé en una partida competitiva real con escopeta). El problema era la cola: emparejaba solo con alguien que buscara con la misma arma, y con estas casi nunca había nadie.
+- Ahora, si en 8 s no aparece nadie con la misma arma, la cola cruza con quien busque con otra, siempre que los dos lleven al menos esos 8 s buscando. Cada jugador juega con su propia arma; el duelo ya lo permitía.
+- La espera informa "en N s también con otras armas" y cuántos buscan con otras armas.
+- El progreso (misiones, arma favorita) cuenta el arma de cada jugador, no la de la sala.
+- Archivos: `shared/emparejamiento.js` (`esperaOtraArma`, `aceptaOtraArma`), `server/servidor.js` y `client/src/red.js`.
+
+**Inicio más atractivo y más fácil buscar partida**
+- Botón grande "Buscar partida": un toque y ya busca rival competitivo con el personaje y el arma guardados, sin pasar por el panel. Debajo dice con qué se va a jugar, por ejemplo "Competitivo · Vega con Escopeta".
+- Indicador en vivo "N buscando rival · M jugando ahora", con un punto verde. Viene de la ruta nueva `GET /api/actividad`, que solo entrega números, sin nombres. Si no hay nadie, invita a ser el primero en la cola.
+- El logo va junto al título, y el botón tiene un brillo que pasa y un latido suave; los dos se apagan con "reducir movimiento".
+- La frase "Tu rival juega con la misma" se cambió porque ya no es así.
+- "Cambiar arma", "Sala privada" y "Entrenar" quedaron como botones secundarios.
+- En el celular en horizontal se oculta la descripción para que todo quepa.
+
+**Placas de medallas**
+- Cada medalla ganada se muestra como una placa metálica con remaches, un emblema grabado y un brillo que pasa. El metal depende de lo que se ganó:
+  - insignia de temporada: bronce, plata, oro o élite según el rango;
+  - copa semanal ganada: dorada, con una copa;
+  - reto semanal de minijuego superado: verde, con una diana.
+- Las placas están en el perfil (propio y de otros jugadores) y en la pestaña del pase.
+- Un toque abre la placa en grande, con el alias del dueño, y un botón "Compartir" (menú del sistema o copiar el texto con el enlace del perfil).
+- El servidor arma la lista en `medallasDe` (`server/api.js`) y la entrega en `GET /api/perfil` y `GET /api/progreso`.
+- Placas en `client/src/placas.js`; estilos en `client/src/arena.css`.
+
+**También**
+- Al terminar un duelo por desconexión se veía el código "plazo_reconexion". Ahora dice "Se acabó el plazo para volver a conectarte" o "El rival no volvió a conectarse a tiempo".
+
+**Pruebas**
+- `tests/mejoras8.test.js`, con 6 pruebas:
+  - la espera mínima para cruzar armas;
+  - un duelo con escopeta contra francotirador, donde la escopeta tira 8 perdigones;
+  - el origen del disparo con inclinación a la derecha, al centro y a la izquierda, en el servidor;
+  - en un servidor real, escopeta y francotirador se emparejan tras la espera, cada uno con su arma, y `/api/actividad` cuenta a quienes buscan y juegan;
+  - las medallas del perfil y del progreso;
+  - las placas escapan el texto.
+- `npm test`: 157 de 157. `npm run build`: sin errores.
+- En el navegador, a 844×390 con controles táctiles, en un servidor de prueba:
+  - comprar humo, pasar al cuchillo, pasar a "Humo ×1", lanzarlo con el gatillo y volver al arma con 30 balas;
+  - la granada se ve en la mano;
+  - el botón "Puerta" se ve en Patio Ferroviario;
+  - el arma se ladea al asomarse;
+  - partida competitiva real con escopeta contra un rival de prueba con francotirador, cruzados a los 8 s;
+  - "Buscar partida" de un toque con el contador en vivo;
+  - las placas en el perfil y abiertas en grande.
+- Pendiente: probarlo en un celular real.
+
 ### Logo, ingreso en horizontal, "Recordarme", cerrar sesión y micrófono antes de la pantalla completa · 14 de diciembre de 2026
 
 Cambios pedidos después de probar en un iPhone.

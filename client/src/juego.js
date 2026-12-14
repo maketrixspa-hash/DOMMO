@@ -98,6 +98,8 @@ export class Juego {
     this.composer?.passes.forEach((pass) => pass.dispose());
     this.composer?.dispose();
     mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian en la partida
+    // En los mapas con puertas, el botón táctil "Usar" queda siempre a la vista (tenue lejos de una puerta).
+    document.body.classList.toggle('mapa-con-puertas', mapa.cajas.some((b) => b.puerta));
     this.mapa = mapa;
     this.calor = { ruta: [], muertes: [], bajas: [] }; // mapa de calor del duelo (fin de partida)
     this.tCalor = 0;
@@ -302,9 +304,60 @@ export class Juego {
     return Object.fromEntries(Object.keys(ARTICULOS).map((a) => [a, !motivoRechazo(cuenta, a, this.fase, transcurrido)]));
   }
 
+  // ------------------------------------------------------------------ granadas en la mano
+  // El botón de cambiar arma recorre: principal → cuchillo → humo → cegadora (las que se tengan) → principal.
+  // La granada no es un arma de la simulación (el jugador sigue con el cuchillo): en la mano, el gatillo la lanza
+  // y viaja como el lanzamiento de siempre. Devuelve si la simulación cambia de arma (principal ↔ cuchillo).
+  cicloArma(pedido) {
+    const tengo = this.cuenta ? TIPOS_GRANADA.filter((t) => this.cuenta.granadas?.[t] > 0) : [];
+    // Se lanzó la última, empezó otra ronda o murió: la mano vuelve al arma principal.
+    if (this.granadaEnMano && (!tengo.includes(this.granadaEnMano) || this.yo.arma !== 'cuchillo' || !this.yo.vivo)) {
+      const volver = this.yo.arma === 'cuchillo' && this.yo.vivo;
+      this.granadaEnMano = null;
+      return volver;
+    }
+    if (!pedido) return false;
+    if (this.granadaEnMano) {
+      const siguiente = tengo[tengo.indexOf(this.granadaEnMano) + 1];
+      this.granadaEnMano = siguiente ?? null;
+      if (siguiente) { this.avisoGranadaEnMano(); return false; }
+      return true; // del cuchillo a la principal
+    }
+    if (this.yo.arma === 'cuchillo' && tengo.length) {
+      this.granadaEnMano = tengo[0];
+      this.avisoGranadaEnMano();
+      return false;
+    }
+    return true;
+  }
+
+  avisoGranadaEnMano() {
+    this.brazos.sacar();
+    const nombre = this.granadaEnMano === 'humo' ? 'Humo' : 'Cegadora';
+    this.hud.aviso(`${nombre} en la mano · ${this.movil ? 'Disparar' : 'clic'} la lanza`, 2);
+  }
+
+  // Gatillo del arma: no dispara con una granada en la mano ni justo después de lanzarla (hay que soltarlo).
+  gatilloArma() {
+    const e = this.entrada;
+    if (!e.mantener.disparar) this.gatilloBloqueado = false;
+    return !!e.mantener.disparar && !this.granadaEnMano && !this.gatilloBloqueado;
+  }
+
   // Tecla o botón de una granada: si se tiene y la ronda está en juego, se lanza (devuelve el tipo);
-  // si no se tiene y es tiempo de compra, se compra.
+  // si no se tiene y es tiempo de compra, se compra. Con una granada en la mano, el gatillo la lanza.
   granadaPedida() {
+    const gatillo = !!this.entrada.mantener.disparar;
+    const pulso = gatillo && !this.gatilloAntes;
+    this.gatilloAntes = gatillo;
+    if (this.granadaEnMano && pulso) {
+      if (this.fase === 'jugando' && this.yo.vivo) {
+        this.gatilloBloqueado = true;
+        this.brazos.lanzar();
+        return this.granadaEnMano;
+      }
+      if (this.yo.vivo) this.hud.aviso('La granada se lanza cuando empiece la ronda', 1.5);
+    }
     for (const tipo of TIPOS_GRANADA) {
       if (!this.entrada.consumir(tipo) || !this.cuenta) continue; // los minijuegos no tienen compra
       if (this.cuenta.granadas?.[tipo] > 0) {
@@ -476,9 +529,9 @@ export class Juego {
   pasoJugador(dt) {
     const e = this.entrada, yo = this.yo, s = yo.estado;
     const congelado = this.fase === 'previa';
-    if (e.consumir('usar') && yo.vivo) this.usar();
-    const apuntar = e.mantener.apuntar;
-    const cambiarArma = e.consumir('cambiarArma');
+    if (e.consumir('usar') && yo.vivo && !this.usar()) this.avisoSinPuerta();
+    const cambiarArma = this.cicloArma(e.consumir('cambiarArma'));
+    const apuntar = e.mantener.apuntar && !this.granadaEnMano;
     const [dy, dp] = e.tomarMirada();
     const zoom = apuntar && !cambiarArma && puedeApuntar(yo) ? armaPorId(yo.armaPrincipal).zoom : 1;
     s.yaw += dy * zoom;
@@ -514,7 +567,7 @@ export class Juego {
 
     pasoRetroceso(this.retro, yo.armaPrincipal, dt);
     const ataque = pasoArma(yo, {
-      apuntar, cambiarArma, recargar: e.consumir('recargar'), disparar: e.mantener.disparar,
+      apuntar, cambiarArma, recargar: e.consumir('recargar'), disparar: this.gatilloArma(),
     }, dt, { disparar: this.fase === 'jugando' });
     this.apuntando = ataque.apuntando;
     if (ataque.recargo) this.efectoRecarga();
@@ -659,6 +712,10 @@ export class Juego {
     return r;
   }
 
+  avisoSinPuerta() {
+    if (!puertaCerca(this.mapa, this.yo.estado)) this.hud.aviso('Acércate a una puerta para abrirla o cerrarla', 1.4);
+  }
+
   // 'abierta' o 'cerrada' si hay una puerta al alcance (para el aviso y el botón Usar).
   puertaHud(s) {
     if (!this.yo?.vivo || !puertaCerca(this.mapa, s)) return null;
@@ -792,7 +849,8 @@ export class Juego {
   }
 
 // Boca del arma propia en el mundo (la misma que usa el fogonazo).
-  bocaPropia() { return this.camara.localToWorld(new THREE.Vector3(0.12, -0.08, -0.75)); }
+  // Boca del arma propia: sigue al arma cuando uno se asoma (se corre hacia ese lado).
+  bocaPropia() { return this.camara.localToWorld(new THREE.Vector3(0.12 + (this.yo.estado.inclinacion || 0) * 0.05, -0.08, -0.75)); }
 
   // Trazadora tenue: un trazo fino y cálido que viaja del arma al impacto. Los primeros metros no se dibujan
   // (cerca de la cámara un trazo se ve grueso) y el último tramo se apaga al llegar.
@@ -1165,7 +1223,7 @@ export class Juego {
       if (this.composer && this.escenario.modo === 'estilo') this.composer.render(dt);
       else this.renderer.render(this.escena, this.camara);
       if (this.yo.vivo) {
-        this.brazos.actualizar(dt, { arma: this.yo.arma, velocidad: Math.hypot(s.vx, s.vz), apuntando: this.apuntando, agachado: s.agachado, enSuelo: s.enSuelo, aspecto });
+        this.brazos.actualizar(dt, { arma: this.yo.arma, granada: this.granadaEnMano, inclinacion: this.yo.vivo ? s.inclinacion : 0, velocidad: Math.hypot(s.vx, s.vz), apuntando: this.apuntando, agachado: s.agachado, enSuelo: s.enSuelo, aspecto });
         // Con el ojo en la mira telescópica no se ven las manos ni el arma.
         if (!telescopica) {
           this.renderer.clearDepth();
@@ -1177,7 +1235,7 @@ export class Juego {
     this.hud.actualizar(dt, {
       salud: this.yo.salud, cargador: this.yo.cargador, reserva: this.yo.reserva, tiempo: this.tiempo,
       puntos: this.puntos, nombres: ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], lugar: zonaEn(this.mapa, s.x, s.z),
-      arma: this.yo.arma, armaPrincipal: this.yo.armaPrincipal, apuntando: this.apuntando,
+      arma: this.yo.arma, armaPrincipal: this.yo.armaPrincipal, apuntando: this.apuntando, granadaEnMano: this.granadaEnMano,
       recargando: this.yo.vivo && this.yo.recarga > 0, progresoRecarga: 1 - this.yo.recarga / armaPorId(this.yo.armaPrincipal).tiempoRecarga,
       dispersion: this.dispersionActual(), ocultarMira: !this.yo.vivo || this.vistaPlano,
       telescopica, dinero: this.cuenta?.dinero ?? 0, chaleco: !!this.cuenta?.chaleco, granadas: this.cuenta?.granadas,
