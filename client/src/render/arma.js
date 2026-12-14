@@ -387,6 +387,57 @@ function crearPistola(detalle) {
   });
 }
 
+// Subfusil compacto original: cajón corto, culata plegable de alambre y cargador recto.
+function crearSubfusil(detalle) {
+  const m = mats(), grupo = new THREE.Group(), cargador = new THREE.Group();
+  const add = (...args) => añadirMalla(grupo, ...args);
+  add(caja(0.05, 0.066, 0.3, 0.008), m.polimero, 0, 0.02, -0.07);
+  add(caja(0.044, 0.016, 0.22), m.acero, 0, 0.06, -0.08);
+  add(cil(0.012, 0.13), m.acero, 0, 0.03, -0.28);
+  add(cil(0.019, 0.05), m.oscuro, 0, 0.03, -0.355);
+  add(perfil([[0.034, -0.012], [-0.02, -0.02], [0.005, -0.128], [0.05, -0.122]], 0.036, 0.007), m.polimero, 0, 0, 0);
+  for (const y of [0.035, -0.01]) add(caja(0.008, 0.008, 0.22), m.acero, 0.018, y, 0.18);
+  for (const y of [0.035, -0.01]) add(caja(0.008, 0.008, 0.22), m.acero, -0.018, y, 0.18);
+  add(caja(0.048, 0.075, 0.012), m.goma, 0, 0.012, 0.295);
+  add(caja(0.04, 0.03, 0.09, 0.006), m.goma, 0, -0.028, -0.2);
+  const centroMira = 0.095;
+  if (detalle === 'alto') visorReflex(add, m, centroMira, -0.06);
+  else add(caja(0.018, 0.02, 0.014, 0.002), m.acero, 0, 0.078, 0.02);
+  cargador.position.set(0, -0.05, -0.105);
+  añadirMalla(cargador, caja(0.026, 0.15, 0.036), m.acero, 0, -0.05, 0);
+  return modeloArma(grupo, cargador, {
+    centroMira, boca: [0, 0.03, -0.38],
+    empunadura: { arriba: [0.012, -0.016], abajo: [0.044, -0.126], t: 0.35, ancho: 0.016, frente: 0.021, atras: 0.021 },
+    gatillo: [0, -0.026, -0.04],
+    apoyo: { centro: [0, -0.028, -0.2], formas: [[0, -0.028, 0.02, 0.015, 0.015]] },
+  });
+}
+
+// Escopeta de corredera original: cañón largo con tubo cargador debajo y corredera de goma.
+function crearEscopeta(detalle) {
+  const m = mats(), grupo = new THREE.Group(), cargador = new THREE.Group();
+  const add = (...args) => añadirMalla(grupo, ...args);
+  const culata = liso(0x3e3a33, { rugosidad: 0.9 });
+  add(perfil([[0.34, 0.03], [0.31, 0.06], [0.07, 0.04], [0.06, -0.02], [0.3, -0.1], [0.345, -0.095]], 0.05, 0.009), culata, 0, 0, 0);
+  add(perfil([[0.06, -0.01], [0.0, -0.022], [0.03, -0.13], [0.075, -0.12]], 0.038, 0.008), culata, 0, 0, 0);
+  add(caja(0.054, 0.07, 0.26, 0.008), m.acero, 0, 0.02, -0.07);
+  add(cil(0.017, 0.56), m.oscuro, 0, 0.045, -0.48);
+  add(cil(0.014, 0.42), m.acero, 0, 0.012, -0.41);
+  add(caja(0.05, 0.045, 0.16, 0.012), culata, 0, 0.012, -0.33);
+  add(caja(0.006, 0.008, 0.006, 0.001), m.brillo, 0, 0.066, -0.755);
+  add(caja(0.054, 0.085, 0.014), m.goma, 0, -0.022, 0.342);
+  const centroMira = 0.068;
+  if (detalle === 'alto') add(caja(0.02, 0.012, 0.18, 0.002), m.acero, 0, 0.06, -0.09);
+  cargador.position.set(0, -0.02, -0.07);
+  añadirMalla(cargador, caja(0.02, 0.02, 0.05), m.oscuro, 0, 0, 0);
+  return modeloArma(grupo, cargador, {
+    centroMira, boca: [0, 0.045, -0.76],
+    empunadura: { arriba: [0.02, -0.014], abajo: [0.062, -0.122], t: 0.35, ancho: 0.016, frente: 0.021, atras: 0.021 },
+    gatillo: [0, -0.03, -0.0],
+    apoyo: { centro: [0, 0.012, -0.33], formas: [[0, 0.012, 0.025, 0.022, 0.022]] },
+  });
+}
+
 function crearAK(detalle) {
   const m = mats(), grupo = new THREE.Group(), cargador = new THREE.Group();
   const add = (...args) => añadirMalla(grupo, ...args);
@@ -441,11 +492,31 @@ function crearSniper(detalle) {
   });
 }
 
+// Aspecto comprado en la tienda: tiñe el cuerpo del arma (no el visor ni la lente) con un color.
+export function teñirArma(modelo, color) {
+  if (!color) return modelo;
+  const tinte = new THREE.Color(color);
+  modelo.traverse((pieza) => {
+    if (!pieza.isMesh || pieza.material?.transparent) return;
+    const lista = Array.isArray(pieza.material) ? pieza.material : [pieza.material];
+    const nuevos = lista.map((m) => {
+      if (!m?.color) return m;
+      const c = m.clone();
+      c.color.lerp(tinte, 0.6);
+      return c;
+    });
+    pieza.material = Array.isArray(pieza.material) ? nuevos : nuevos[0];
+  });
+  return modelo;
+}
+
 // Modelos de Blender cuando están cargados; si no, las versiones armadas en código.
 export function crearArma(arma, { detalle = 'alto' } = {}) {
   if (arma === 'pistola') return crearDesdeBlender('pistola') ?? crearPistola(detalle);
   if (arma === 'sniper') return crearDesdeBlender('sniper') ?? crearSniper(detalle);
   if (arma === 'ak47') return crearDesdeBlender('ak47') ?? crearAK(detalle);
+  if (arma === 'subfusil') return crearSubfusil(detalle);
+  if (arma === 'escopeta') return crearEscopeta(detalle);
   return crearM4A1() ?? crearFusil({ detalle });
 }
 

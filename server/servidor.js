@@ -16,6 +16,7 @@ import { Cuentas } from './cuentas.js';
 import { Billeteras } from './billetera.js';
 import { crearApi } from './api.js';
 import { Torneos } from './torneos.js';
+import { Progreso } from './progreso.js';
 import { Duelo, RED, limitarDatosRival } from '../shared/duelo.js';
 import { MAPAS } from '../shared/mapas/index.js';
 import { ARMA, esArma } from '../shared/constantes.js';
@@ -25,6 +26,7 @@ import { HABILIDAD, rangoDe } from '../shared/habilidad.js';
 
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L: se dictan sin confusión
 const MAX_COLA_ESTADOS = 64 * 1024;
+const ESPECTADORES_MAX = 8;
 const TIPOS = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
@@ -52,9 +54,10 @@ export function crearServidor({
   });
   const billeteras = new Billeteras(al);
   const torneos = new Torneos(al, ahoraApi);
+  const progreso = new Progreso(al, ahoraApi ? { ahora: ahoraApi } : {});
   const liberadas = billeteras.liberarPendientes('servidor_reiniciado');
   if (liberadas) registro(`[billetera] ${liberadas} apuesta(s) de duelos anulados por reinicio: aportes devueltos`);
-  const api = crearApi({ cuentas, billeteras, almacen: al, torneos, devolverCodigos, ahora: ahoraApi });
+  const api = crearApi({ cuentas, billeteras, almacen: al, torneos, progreso, devolverCodigos, ahora: ahoraApi });
 
   // ---------------------------------------------------------------- http (juego compilado y API)
   const http = createServer(async (req, res) => {
@@ -123,6 +126,7 @@ export function crearServidor({
       conexiones: new Map(), tokens: new Map(), cuentas: new Map(), vaciaDesde: null, creada: Date.now(),
       apuesta: aporte ? { aporte, ...desglose(aporte), confirmados: new Set(), estado: 'pendiente' } : null,
       dueloId: null, dueloTerminado: false,
+      espectadores: new Set(), // solo salas privadas: ven a los dos, sin datos privados (munición, dinero, granadas)
     };
     if (sala.apuesta) sala.duelo.bloqueado = true; // no empieza hasta reservar los dos aportes
     salas.set(codigo, sala);
@@ -164,6 +168,7 @@ export function crearServidor({
 
   function alCerrar(con) {
     quitarDeCola(con);
+    con.mirando?.espectadores.delete(con);
     const sala = con.sala;
     if (!sala || sala.conexiones.get(con.id) !== con) return;
     sala.conexiones.delete(con.id);
@@ -239,9 +244,16 @@ export function crearServidor({
     registroDuelo.fin = Date.now();
     registroDuelo.resultado = { tipo: resultado.tipo, ganadorLado, ganadorCuenta: ganadorLado ? lados[ganadorLado] : null, puntos: resultado.puntos };
     registroDuelo.resumen = resultado.resumen;
+    if (resultado.marcas) {
+      // Antitrampas: el duelo queda en la cola de revisión con sus marcas (no se sanciona en automático).
+      registroDuelo.marcas = Object.fromEntries(Object.entries(resultado.marcas).map(([lado, m]) => [lados[lado] ?? lado, m]));
+      (al.datos.revision ??= []).push({ duelo: registroDuelo.id, marcas: registroDuelo.marcas, fecha: Date.now() });
+      registro(`[antitrampas] duelo ${registroDuelo.id} marcado para revisión: ${Object.values(resultado.marcas).flatMap((m) => m.motivos).join('; ')}`);
+    }
     if (sala.torneo) torneos.avanzar(sala.torneo, registroDuelo.resultado.ganadorCuenta);
     // Puntaje y estadísticas (solo si los dos tienen cuenta y son personas distintas).
     if (lados.A && lados.B && lados.A !== lados.B) {
+      progreso.ajustar(lados.A); progreso.ajustar(lados.B); // cambio de temporada antes de mover el puntaje
       const cambio = cuentas.registrarDuelo({
         A: lados.A, B: lados.B, resultado: ganadorLado ?? 'empate', competitivo: sala.publica,
         abandono: resultado.tipo === 'abandono' ? resultado.perdedor : null,
@@ -254,6 +266,14 @@ export function crearServidor({
       liquidacion = ganadorLado && lados[ganadorLado] ? billeteras.pagar(sala.dueloId, lados[ganadorLado]) : billeteras.liberar(sala.dueloId, 'sin_ganador');
       sala.apuesta.estado = 'liquidada';
     }
+    // Progreso (misiones, pase, perfil): cada cuenta suma lo suyo, también contra invitados.
+    const premios = {};
+    for (const lado of ['A', 'B']) {
+      const cuenta = lados[lado];
+      if (!cuenta || (lado === 'B' && cuenta === lados.A)) continue;
+      premios[cuenta] = progreso.alTerminarDuelo(cuenta, { gano: ganadorLado === lado, mapa: sala.mapa, arma: sala.arma,
+        stats: resultado.resumen?.jugadores?.[lado] ?? {} });
+    }
     al.guardar(true);
     for (const [id, con] of sala.conexiones) {
       const cuenta = sala.cuentas.get(id);
@@ -261,9 +281,10 @@ export function crearServidor({
       const c = al.datos.cuentas[cuenta];
       con.enviar({
         t: 'liquidacion', duelo: sala.dueloId, competitivo: sala.publica,
-        puntaje: registroDuelo.puntajes?.[cuenta] ?? null, rango: rangoDe(c.puntaje, c.estadisticas.competitivas),
+        puntaje: registroDuelo.puntajes?.[cuenta] ?? null, rango: rangoDe(c.puntaje, c.progreso?.competitivas ?? c.estadisticas.competitivas),
         apuesta: liquidacion && { estado: liquidacion.estado, aporte: liquidacion.aporte, pozo: liquidacion.pozo, comision: liquidacion.comision, pago: liquidacion.pago, gane: liquidacion.ganador === cuenta },
-        saldo: billeteras.saldo(cuenta),
+        saldo: billeteras.saldo(cuenta), premio: premios[cuenta] ?? null,
+        rival: (() => { const o = Object.values(lados).find((x) => x && x !== cuenta); return o ? al.datos.cuentas[o]?.alias ?? null : null; })(),
       });
     }
   }
@@ -311,6 +332,7 @@ export function crearServidor({
     return {
       con, cuenta: con.cuenta ?? null, nombre: datos.nombre, personaje: datos.personaje,
       control: datos.control === 'tactil' ? 'tactil' : 'pc', cruzado: !!datos.cruzado, carga: datos.carga === true,
+      region: /^[a-z]{2,5}$/.test(datos.region ?? '') ? datos.region : null,
       latencia: Number.isFinite(latencia) ? Math.max(0, Math.min(1000, latencia)) : 80,
       puntaje: c ? c.puntaje : HABILIDAD.inicial, desde: Date.now(),
     };
@@ -447,7 +469,22 @@ export function crearServidor({
         for (const c of sala.conexiones.values()) if (c !== con) c.enviar(reenvio);
         break;
       }
+      case 'mirar': {
+        if (sala || con.mirando) break;
+        const s = salas.get(String(m.codigo || '').toUpperCase().trim());
+        // Las salas competitivas no se pueden mirar (evita que alguien pase información al jugador).
+        if (!s || s.publica) return con.enviar({ t: 'error', motivo: 'sala_inexistente' });
+        if (s.espectadores.size >= ESPECTADORES_MAX) return con.enviar({ t: 'error', motivo: 'espectadores_llena' });
+        s.espectadores.add(con);
+        con.mirando = s;
+        con.enviar({ t: 'espectador', codigo: s.codigo, mapa: s.mapa, arma: s.arma, torneo: s.torneo ?? null, red: { hz: RED.hz, envioHz: RED.envioHz } });
+        con.enviar(limitarDatosRival({ t: 'estado', ...s.duelo.instantanea() }, null));
+        registro(`[sala ${s.codigo}] entra un espectador (${s.espectadores.size})`);
+        break;
+      }
       case 'salir':
+        con.mirando?.espectadores.delete(con);
+        con.mirando = null;
         quitarDeCola(con);
         if (sala) salirDeSala(sala, con);
         break;
@@ -461,10 +498,15 @@ export function crearServidor({
         if (c.socket.writableLength < MAX_COLA_ESTADOS) c.enviar(limitarDatosRival(obj, c.id));
         else metricas.estadosOmitidos++;
       }
+      if (sala.espectadores.size) {
+        const publico = JSON.stringify(limitarDatosRival(obj, null));
+        for (const c of sala.espectadores) if (c.socket.writableLength < MAX_COLA_ESTADOS) c.enviar(publico);
+      }
       return;
     }
     const texto = JSON.stringify(obj);
     for (const c of sala.conexiones.values()) c.enviar(texto);
+    for (const c of sala.espectadores) c.enviar(texto);
   }
 
   http.on('upgrade', (req, socket, head) => {

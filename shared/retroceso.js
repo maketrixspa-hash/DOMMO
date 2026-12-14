@@ -34,6 +34,19 @@ export const RETROCESO = {
   },
 };
 
+RETROCESO.subfusil = {
+  nombre: 'Vibra rápido y sube poco; tiembla a los lados',
+  vertical: 0.0072, subida: [0.5, 0.7, 0.9, 1], meseta: { desde: 10, factor: 0.5 },
+  horizontal: [[8, 0.0016], [16, -0.0022], [Infinity, 0.0018]],
+  azar: 0.0024, maximo: 0.13, retardo: 0.1, recuperacion: 11, reinicio: 0.28, sacudida: 0.1, empuje: 0.75,
+};
+RETROCESO.escopeta = {
+  nombre: 'Un golpe fuerte por disparo; vuelve a tiempo para el siguiente',
+  vertical: 0.04, subida: [1], meseta: { desde: 2, factor: 1 },
+  horizontal: [[Infinity, 0]],
+  azar: 0.006, maximo: 0.1, retardo: 0.08, recuperacion: 5, reinicio: 0.8, sacudida: 0.7, empuje: 1.9,
+};
+
 export const perfilRetroceso = (arma) => RETROCESO[arma] ?? RETROCESO.m4a1;
 
 export function nuevoRetroceso() {

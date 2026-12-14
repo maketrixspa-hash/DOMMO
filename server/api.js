@@ -9,12 +9,14 @@ import { MINIJUEGOS, validarPunteria, validarRecorrido, mejorResultado } from '.
 import { esArma } from '../shared/constantes.js';
 import { semillaAcademia } from '../shared/academia.js';
 import { ligaActual, ritmoDeMapas } from './competicion.js';
+import { ErrorProgreso } from './progreso.js';
+import { CATALOGO, PAQUETES } from '../shared/progreso.js';
 
 const LIMITE_CUERPO = 1_500_000; // un recorrido de 3 minutos ocupa unos 200 kB
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LUNES_EPOCH = Date.UTC(1970, 0, 5), UNA_SEMANA = 7 * 24 * 3600e3;
 
-export function crearApi({ cuentas, billeteras, almacen, torneos, devolverCodigos = false, ahora = () => Date.now() }) {
+export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, devolverCodigos = false, ahora = () => Date.now() }) {
   const desafios = new Map(); // id → desafío de minijuego (en memoria; vencen a la hora)
   const porCodigo = new Map();
 
@@ -122,6 +124,10 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, devolverCodigo
       desafios.set(id, d);
       return participar(d, req, b.alias);
     },
+    'GET /api/torneo/semanal': async (req) => {
+      const codigo = torneos.semanal();
+      return { ...torneos.detalle(codigo, cuentas.sesion(tokenDe(req))), campeones: torneos.campeones() };
+    },
     'POST /api/torneo/crear': async (req, b) => torneos.crear(requerirCuenta(req), b),
     'POST /api/torneo/inscribir': async (req, b) => torneos.inscribir(b.codigo, requerirCuenta(req)),
     'POST /api/torneo/ver': async (req, b) => torneos.detalle(b.codigo, cuentas.sesion(tokenDe(req))),
@@ -139,13 +145,61 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, devolverCodigo
     'POST /api/restablecer': async (req, b) => cuentas.restablecer(b),
     'GET /api/yo': async (req) => {
       const id = requerirCuenta(req);
-      return { cuenta: cuentas.privado(id), billetera: billeteras.saldo(id) };
+      const racha = progreso.visita(id); // primera visita del día: suma la racha
+      return { cuenta: cuentas.privado(id), billetera: billeteras.saldo(id), progreso: progreso.estado(id), racha };
+    },
+    // ------------------------------------------------ progreso: misiones, pase, tienda
+    'GET /api/progreso': async (req) => progreso.estado(requerirCuenta(req)),
+    'POST /api/progreso/practica': async (req, b) => {
+      const id = requerirCuenta(req);
+      return { premio: progreso.practica(id, b), progreso: progreso.estado(id) };
+    },
+    'POST /api/progreso/tutorial': async (req) => {
+      const id = requerirCuenta(req);
+      return { premio: progreso.tutorial(id), progreso: progreso.estado(id) };
+    },
+    'GET /api/tienda': async () => ({ catalogo: CATALOGO, paquetes: PAQUETES, pagoReal: false }),
+    'POST /api/tienda/comprar': async (req, b) => {
+      // Los paquetes con precio en pesos se muestran, pero el pago real sigue apagado (solo dinero de prueba).
+      if (b.paquete || PAQUETES.some((p) => p.id === b.articulo)) throw new ErrorProgreso('pago_real_desactivado', 403);
+      return progreso.comprar(requerirCuenta(req), String(b.articulo ?? ''));
+    },
+    'POST /api/tienda/equipar': async (req, b) => progreso.equipar(requerirCuenta(req), { tipo: b.tipo, articulo: b.articulo ?? null }),
+    // Historial entre dos cuentas (rivalidad), desde la vista de quien pregunta.
+    'GET /api/rivalidad': async (req, b, url) => {
+      const yo = requerirCuenta(req);
+      const otro = cuentas.porAlias(url.searchParams.get('alias'));
+      if (!otro) throw new ErrorCuenta('perfil_inexistente', 404);
+      const r = { victorias: 0, derrotas: 0, empates: 0, ultimos: [] };
+      const duelos = Object.values(almacen.datos.duelos ?? {})
+        .filter((d) => d.resultado && d.cuentas.includes(yo) && d.cuentas.includes(otro) && d.resultado.tipo !== 'anulado')
+        .sort((a, b2) => b2.inicio - a.inicio);
+      for (const d of duelos) {
+        const g = d.resultado.ganadorCuenta;
+        const x = g === yo ? 'victoria' : g === otro ? 'derrota' : 'empate';
+        r[x === 'victoria' ? 'victorias' : x === 'derrota' ? 'derrotas' : 'empates']++;
+        if (r.ultimos.length < 5) r.ultimos.push({ resultado: x, mapa: d.mapa, inicio: d.inicio });
+      }
+      return { rival: almacen.datos.cuentas[otro].alias, ...r };
+    },
+    // Reporte de juego sospechoso: queda con el duelo para revisarlo junto a sus marcas automáticas.
+    'POST /api/reporte': async (req, b) => {
+      const id = requerirCuenta(req);
+      const duelo = almacen.datos.duelos?.[String(b.duelo ?? '')];
+      if (!duelo || !duelo.cuentas.includes(id)) throw new ErrorCuenta('duelo', 404);
+      almacen.datos.reportes ??= [];
+      if (almacen.datos.reportes.some((r) => r.duelo === duelo.id && r.cuenta === id)) throw new ErrorCuenta('ya_reportado', 409);
+      const reporte = { id: almacen.nuevoId('r'), duelo: duelo.id, cuenta: id, motivo: String(b.motivo ?? '').slice(0, 300),
+        marcas: duelo.marcas ?? null, fecha: ahora(), estado: 'pendiente' };
+      almacen.datos.reportes.push(reporte);
+      almacen.guardar(true);
+      return { reporte: { id: reporte.id, estado: reporte.estado } };
     },
     'POST /api/verificar': async (req, b) => ({ verificacion: cuentas.verificarIdentidad(requerirCuenta(req), b), dineroReal: false }),
     'GET /api/perfil': async (req, b, url) => {
       const id = cuentas.porAlias(url.searchParams.get('alias'));
       if (!id) throw new ErrorCuenta('perfil_inexistente', 404);
-      return cuentas.publico(id);
+      return { ...cuentas.publico(id), progreso: progreso.publico(id) };
     },
     'GET /api/billetera': async (req) => {
       const id = requerirCuenta(req);
@@ -225,7 +279,7 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, devolverCodigo
       const cuerpo = req.method === 'POST' ? await leerCuerpo(req) : {};
       res.end(JSON.stringify(await ruta(req, cuerpo, url)));
     } catch (e) {
-      const conocido = e instanceof ErrorCuenta || e instanceof ErrorBilletera;
+      const conocido = e instanceof ErrorCuenta || e instanceof ErrorBilletera || e instanceof ErrorProgreso;
       res.statusCode = conocido ? e.estado : 500;
       res.end(JSON.stringify({ error: conocido ? e.motivo : 'interno' }));
       if (!conocido) console.error(e);

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ErrorCuenta } from './cuentas.js';
 import { esArma } from '../shared/constantes.js';
 import { MAPAS } from '../shared/mapas/index.js';
+import { semanaDe, DESFASE_CHILE } from '../shared/progreso.js';
 
 const CUPOS = 8;
 const ETAPAS = ['Cuartos', 'Semifinal', 'Final'];
@@ -27,6 +28,41 @@ export class Torneos {
     this.torneos[codigo] = { codigo, nombre: titulo, arma, mapa, horario: programado, creador: cuenta, creado: this.ahora(), participantes: [cuenta], cruces: [], ganador: null };
     this.almacen.guardar(true);
     return this.detalle(codigo, cuenta);
+  }
+
+  // Copa semanal automática: una por semana, sábado 18:00 (hora de Chile), arma y mapa rotan cada semana.
+  // Inscripción abierta hasta llenar los 8 cupos; el campeón queda en la tabla pública de campeones.
+  semanal() {
+    // Lunes 30-11-2026 00:00 de Chile + semana*7 + 5 días + 18 h = sábado 18:00 de esa semana.
+    const lunes = Date.UTC(2026, 10, 30) - DESFASE_CHILE;
+    const sabado = (n) => lunes + (n * 7 + 5) * 864e5 + 18 * 3600e3;
+    // Si el sábado de esta semana ya pasó (con 3 h de margen para jugarla), se muestra la del próximo sábado.
+    let semana = semanaDe(this.ahora());
+    if (sabado(semana) + 3 * 3600e3 < this.ahora()) semana++;
+    const codigo = ('C' + semana.toString(16).padStart(7, '0')).toUpperCase();
+    if (!this.torneos[codigo]) {
+      const mapas = Object.values(MAPAS).filter((m) => m.habilitado).map((m) => m.id);
+      const armas = ['m4a1', 'ak47', 'subfusil', 'escopeta', 'pistola', 'sniper'].filter(esArma);
+      this.torneos[codigo] = { codigo, nombre: `Copa semanal ${semana + 1}`, arma: armas[semana % armas.length], mapa: mapas[semana % mapas.length],
+        horario: sabado(semana), creador: null, semanal: semana, creado: this.ahora(), participantes: [], cruces: [], ganador: null };
+      this.almacen.guardar(true);
+    }
+    return codigo;
+  }
+
+  // Tabla pública: campeones y finalistas de las copas semanales (y cuántas ganó cada uno).
+  campeones() {
+    const alias = (id) => (id ? this.almacen.datos.cuentas[id]?.alias ?? 'Jugador' : null);
+    const copas = Object.values(this.torneos).filter((t) => t.semanal !== undefined && t.ganador).sort((a, b) => b.semanal - a.semanal);
+    const conteo = {};
+    for (const t of copas) conteo[t.ganador] = (conteo[t.ganador] ?? 0) + 1;
+    return {
+      ultimas: copas.slice(0, 10).map((t) => {
+        const final = t.cruces[6];
+        return { nombre: t.nombre, campeon: alias(t.ganador), finalista: alias(final?.jugadores.find((j) => j && j !== t.ganador)) };
+      }),
+      ranking: Object.entries(conteo).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, copasGanadas]) => ({ alias: alias(id), copas: copasGanadas })),
+    };
   }
 
   obtener(codigo) {

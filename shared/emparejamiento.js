@@ -4,7 +4,31 @@
 export const EMPAREJAMIENTO = {
   habilidadBase: 100, habilidadPorSegundo: 20, habilidadMax: 800,
   latenciaBase: 60, latenciaPorSegundo: 8, latenciaMax: 300,
+  esperaOtraRegion: 20, // segundos antes de aceptar un rival de otra región
 };
+
+// Región aproximada a partir de la zona horaria del navegador (no se pide ubicación).
+// Chile, Argentina, Uruguay y Paraguay forman el Cono Sur: entre ellos la latencia suele ser baja.
+const REGIONES = {
+  'America/Santiago': 'cl', 'America/Punta_Arenas': 'cl', 'Pacific/Easter': 'cl',
+  'America/Argentina': 'ar', 'America/Buenos_Aires': 'ar', 'America/Montevideo': 'uy', 'America/Asuncion': 'py',
+  'America/Lima': 'pe', 'America/La_Paz': 'bo', 'America/Bogota': 'co', 'America/Guayaquil': 'ec', 'America/Caracas': 've',
+  'America/Sao_Paulo': 'br', 'America/Mexico_City': 'mx',
+};
+const CONO_SUR = new Set(['cl', 'ar', 'uy', 'py']);
+export function regionDe(zonaHoraria = '') {
+  const z = String(zonaHoraria);
+  for (const [prefijo, r] of Object.entries(REGIONES)) if (z === prefijo || z.startsWith(prefijo + '/')) return r;
+  if (z.startsWith('America/')) return 'am';
+  if (z.startsWith('Europe/')) return 'eu';
+  return z ? 'otra' : null;
+}
+// 0 misma región, 0,2 vecinas del Cono Sur, 0,6 lejos; null si todavía no se acepta.
+export function distanciaRegion(a, b, esperaSeg) {
+  if (!a.region || !b.region || a.region === b.region) return 0;
+  if (CONO_SUR.has(a.region) && CONO_SUR.has(b.region)) return 0.2;
+  return esperaSeg >= EMPAREJAMIENTO.esperaOtraRegion ? 0.6 : null;
+}
 
 // perfil: { puntaje, control: 'pc'|'tactil', cruzado: bool, latencia: ms, desde: ms (inicio de la espera) }
 export function margenes(espera) {
@@ -22,11 +46,14 @@ export function mismoControlOCruzado(a, b) {
 // Costo del emparejamiento (menor es mejor) o null si todavía no son compatibles.
 export function costo(a, b, ahora) {
   if (!mismoControlOCruzado(a, b)) return null;
-  const m = margenes(ahora - Math.min(a.desde, b.desde));
+  const espera = ahora - Math.min(a.desde, b.desde);
+  const region = distanciaRegion(a, b, espera / 1000);
+  if (region === null) return null;
+  const m = margenes(espera);
   const dh = Math.abs(a.puntaje - b.puntaje), dl = Math.abs((a.latencia ?? 0) - (b.latencia ?? 0));
   if (dh > m.habilidad || dl > m.latencia) return null;
   // Mismo control antes que juego cruzado, aunque ambos lo acepten.
-  return dh / m.habilidad + dl / m.latencia + (a.control === b.control ? 0 : 0.5);
+  return dh / m.habilidad + dl / m.latencia + (a.control === b.control ? 0 : 0.5) + region;
 }
 
 export function elegirRival(solicitante, candidatos, ahora) {

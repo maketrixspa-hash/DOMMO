@@ -31,6 +31,7 @@
       <nav aria-label="Opciones de DOMO">
         <button type="button" id="alternar-pantalla-completa" data-pantalla-completa><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa">Pantalla completa</span></button>
         <button type="button" id="abrir-ajustes" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
+        <button type="button" id="abrir-progreso" hidden>Progreso</button>
         <button type="button" id="abrir-cuenta" title="Invitado">Cuenta</button>
       </nav>
       <span id="resumen-cuenta" hidden>Invitado</span>
@@ -44,6 +45,7 @@
           <button type="button" class="primario" data-abrir="competitiva">Jugar 1 vs. 1 <span aria-hidden="true">→</span></button>
           <button type="button" data-abrir="linea">Sala privada</button>
           <button type="button" data-abrir="practica">Entrenar</button>
+          <button type="button" id="jugar-tutorial" class="destacado" hidden>Primera partida guiada · 3 min</button>
         </div>
       </div>
       <div class="portada-mapa"><span>Patio Ferroviario</span><strong>Patio Sur</strong></div>
@@ -172,6 +174,12 @@
           <ol id="tabla-liga" class="tabla"></ol>
           <ul id="ritmo-arenas" class="tabla"></ul>
         </details>
+        <section class="copa-semanal" aria-labelledby="copa-semanal-titulo">
+          <h3 id="copa-semanal-titulo">Copa semanal</h3>
+          <p id="estado-copa-semanal" class="ayuda" role="status">Cada sábado a las 18:00. Ocho cupos; el campeón queda en la tabla.</p>
+          <div class="acciones"><button type="button" id="ver-copa-semanal">Ver la copa de esta semana</button></div>
+          <ol id="campeones-semanales" class="tabla"></ol>
+        </section>
         <h3 id="torneo-titulo">Copa de ocho jugadores</h3>
         <div class="fila campos-sala">
           <label>Nombre <input id="nombre-torneo" maxlength="48" /></label>
@@ -208,6 +216,7 @@
       <p id="estado-sala" role="status">Conectando…</p>
       <div class="acciones">
         <button id="compartir-sala" type="button" hidden>Copiar invitación</button>
+        <button id="compartir-espectador" type="button" hidden>Copiar enlace para espectadores</button>
         <button id="entrenar-en-cola" type="button" hidden>Entrenar durante la búsqueda</button>
         <button type="button" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
         <button data-pantalla-completa type="button">Pantalla completa</button>
@@ -390,12 +399,15 @@
         <div class="acciones"><button id="reproducir-repeticion" type="button">Reproducir</button><button id="guardar-repeticion" type="button" hidden>Guardar clip</button></div>
         <p id="estado-repeticion" role="status" hidden></p>
       </details>
+      <div class="acciones"><button id="guardar-video" type="button" hidden>Guardar video del final (para TikTok o Instagram)</button></div>
+      <p id="estado-video" role="status" hidden></p>
       <p id="fin-cuenta" class="fin-cuenta" hidden></p>
       <p id="fin-academia" class="fin-cuenta" hidden></p>
       <p id="estado-revancha" role="status" hidden></p>
       <div class="acciones">
         <button class="primario" id="revancha">Pedir revancha</button>
         <button class="primario" id="seguir-academia" type="button" hidden>Continuar entrenamiento</button>
+        <button id="reportar-rival" type="button" hidden>Reportar juego sospechoso</button>
         <button id="salir">Volver al menú</button>
       </div>
     </div>
@@ -485,6 +497,29 @@
       </div>
       <p id="aviso-cuenta" role="status" class="aviso-sala"></p>
       <div class="acciones"><button type="button" id="reintentar-cuenta" hidden>Reintentar</button><button type="button" id="volver-cuenta">Volver</button></div>
+    </div>
+  </div>
+
+  <div class="pantalla" id="pantalla-espectador" hidden>
+    <div class="espectador">
+      <header><h2 id="titulo-espectador">Modo espectador</h2><button type="button" id="salir-espectador">Salir</button></header>
+      <p id="info-espectador" role="status"></p>
+      <canvas id="lienzo-espectador" aria-label="Vista táctica en vivo de la sala"></canvas>
+      <ol id="feed-espectador" class="feed-espectador" aria-label="Últimos sucesos"></ol>
+    </div>
+  </div>
+
+  <div class="pantalla" id="pantalla-progreso" hidden>
+    <div class="menu menu-progreso">
+      <div class="panel-cabecera"><h2>Progreso</h2><span id="progreso-fichas" class="fichas"></span></div>
+      <div class="fila modos-domo" role="tablist" aria-label="Secciones de progreso">
+        <button class="tarjeta" data-pestana-progreso="misiones" aria-pressed="true" type="button"><b>Misiones</b></button>
+        <button class="tarjeta" data-pestana-progreso="pase" aria-pressed="false" type="button"><b>Pase</b></button>
+        <button class="tarjeta" data-pestana-progreso="tienda" aria-pressed="false" type="button"><b>Tienda</b></button>
+        <button class="tarjeta" data-pestana-progreso="perfil" aria-pressed="false" type="button"><b>Perfil</b></button>
+      </div>
+      <div id="progreso-contenido"></div>
+      <div class="acciones"><button type="button" id="volver-progreso">Volver</button></div>
     </div>
   </div>
 

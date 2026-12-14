@@ -360,7 +360,12 @@ export class JuegoEnLinea extends Juego {
           this.audio.aviso('inicio');
           break;
         case 'recarga':
-          if (e.id === this.idRemoto) this.modeloRival.recargar(armaPorId(e.arma).tiempoRecarga);
+          if (e.id === this.idRemoto) {
+            this.modeloRival.recargar(armaPorId(e.arma).tiempoRecarga);
+            // De cerca se oye al rival recargar: información para entrar.
+            const { x, y, z } = this.rival.estado;
+            this.audio.recarga(armaPorId(e.arma).tiempoRecarga, ...this.posicionAudio(x, z, y), this.audioTapado(x, y + 1.4, z));
+          }
           break;
         case 'golpe':
           if (e.id === this.idRemoto) {
@@ -434,9 +439,9 @@ export class JuegoEnLinea extends Juego {
     }
   }
 
-  efectoDisparo({ id, arma = 'm4a1', origen, dir, impacto, golpe }) {
+  efectoDisparo({ id, arma = 'm4a1', origen, dir, impacto, golpe, perdigon }) {
     const fusil = arma !== 'cuchillo';
-    if (id === this.idRemoto) {
+    if (id === this.idRemoto && !perdigon) {
       this.rival.arma = arma;
       this.modeloRival.equiparArma(arma);
       const posicion = this.posicionAudio(origen[0], origen[2], origen[1] - 1.5);

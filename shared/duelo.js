@@ -1,6 +1,6 @@
 // Duelo autoritativo 1 contra 1 (entrega 2). Lo ejecuta el servidor: decide movimiento, impactos, rondas y resultado.
 // No depende de la red: recibe entradas y entrega instantáneas y eventos, así se puede probar sin sockets.
-import { DUELO, armaPorId } from './constantes.js';
+import { DUELO, armaPorId, rayosDeDisparo } from './constantes.js';
 import { puntoOjos } from './fisica.js';
 import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './jugador.js';
 import { resolverAtaque, direccionDisparo } from './impactos.js';
@@ -20,8 +20,15 @@ export const RED = {
 export const PASO = 1 / RED.hz;
 const LADOS = ['A', 'B'];
 const otroLado = (l) => (l === 'A' ? 'B' : 'A');
-const nuevasEstadisticas = () => ({ tiros: 0, impactos: 0, dano: { cabeza: 0, torso: 0, brazos: 0, piernas: 0 } });
+const nuevasEstadisticas = () => ({ tiros: 0, impactos: 0, dano: { cabeza: 0, torso: 0, brazos: 0, piernas: 0 },
+  bajas: 0, cabeza: 0, granadas: 0, rondas: 0, rondasConHumo: 0 });
 const DURACION_DESEMPATE = 15, CAPTURA = 2;
+// Antitrampas: el servidor ya decide movimiento, cadencia y si una bala atraviesa o no; aquí además se marcan
+// patrones raros para revisión humana (nunca se sanciona solo con esto).
+//  - giro brusco seguido de impacto en ≤ 2 ticks ("enganche" de mira asistida);
+//  - porcentaje de impactos a la cabeza imposible de sostener.
+export const ANTITRAMPAS = { giroBrusco: 1.1, ticksEnganche: 2, enganchesParaMarcar: 3, minimoImpactos: 15, cabezaMaxima: 0.8 };
+const nuevasMarcas = () => ({ enganches: 0, impactosCabeza: 0, impactos: 0 });
 
 export class Duelo {
   constructor({ mapa, semilla = Date.now(), zonaDesempate = false, aparicionesCercanas = false }) {
@@ -40,6 +47,7 @@ export class Duelo {
     this.resultado = null;
     this.resumenRondas = [];
     this.estadisticas = { A: nuevasEstadisticas(), B: nuevasEstadisticas() };
+    this.marcas = {};
     this.eventos = [];
     this.historial = [];
     this.bloqueado = false;
@@ -156,7 +164,8 @@ export class Duelo {
     this.resultado = null;
     this.resumenRondas = [];
     this.estadisticas = { A: nuevasEstadisticas(), B: nuevasEstadisticas() };
-    for (const j of this.jugadores) { j.revancha = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); }
+    this.marcas = {};
+    for (const j of this.jugadores) { j.revancha = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); j.derrotasSeguidas = 0; }
     this.emitir({ tipo: 'inicio_duelo' });
     this.nuevaRonda();
   }
@@ -188,7 +197,12 @@ export class Duelo {
     this.fase = 'fin_ronda';
     this.tFase = DUELO.pausaEntreRondas;
     if (res === 'empate') this.empates++;
-    else { this.puntos[res]++; this.empates = 0; }
+    else {
+      this.puntos[res]++; this.empates = 0;
+      this.estadisticas[res].rondas++;
+      if (this.humoEnRonda?.has(res)) this.estadisticas[res].rondasConHumo++;
+    }
+    this.humoEnRonda = null;
     this.resumenRondas.push({ numero: this.ronda, ganador: res, puntos: { ...this.puntos }, primerDanoMs: this.primerDanoMs,
       encuentro: this.encuentro, ultimoImpacto: this.ultimoImpacto, dano: { ...this.danoPorRonda } });
     for (const j of this.jugadores) pagarRonda(j, { gano: j.lado === res, murio: !j.sim.vivo });
@@ -215,6 +229,8 @@ export class Duelo {
     this.fase = 'fin_duelo';
     this.resultado = { ...resultado, puntos: { ...this.puntos }, rondas: this.ronda,
       resumen: { jugadores: this.estadisticas, rondas: this.resumenRondas } };
+    const marcas = this.revisarMarcas();
+    if (marcas) this.resultado.marcas = marcas;
     this.emitir({ tipo: 'fin_duelo', resultado: this.resultado });
   }
 
@@ -281,6 +297,12 @@ export class Duelo {
 
   procesar(j, ent) {
     j.ultimaEnt = ent.n;
+    // Giro entre dos entradas (en radianes, por el camino corto).
+    if (Number.isFinite(ent.yaw) && Number.isFinite(j.ultimoYaw)) {
+      const giro = Math.abs(Math.atan2(Math.sin(ent.yaw - j.ultimoYaw), Math.cos(ent.yaw - j.ultimoYaw)));
+      if (giro > ANTITRAMPAS.giroBrusco) j.tickGiro = this.tick;
+    }
+    if (Number.isFinite(ent.yaw)) j.ultimoYaw = ent.yaw;
     if (GRANADAS[ent.lanzar]) this.lanzar(j, ent.lanzar);
     const ctx = { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
     const r = pasoSim(j.sim, ent, PASO, this.mapa, ctx);
@@ -295,6 +317,8 @@ export class Duelo {
   lanzar(j, tipo) {
     if (this.fase !== 'jugando' || !j.sim.vivo || !(j.granadas[tipo] > 0)) return;
     j.granadas[tipo]--;
+    this.estadisticas[j.lado].granadas++;
+    if (tipo === 'humo') (this.humoEnRonda ??= new Set()).add(j.lado);
     const g = crearGranada(tipo, j.sim.estado, ++this.idGranada, this.mapa);
     this.granadas.push(g);
     this.emitir({ tipo: 'granada', id: j.id, granada: { ...g } });
@@ -335,16 +359,32 @@ export class Duelo {
     if (arma !== 'cuchillo') estadisticas.tiros++;
     const s = j.sim.estado;
     const origen = puntoOjos(s);
-    const dir = direccionDisparo(s.yaw, s.pitch, dispersion, () => [this.azar() * 2 - 1, this.azar() * 2 - 1]);
     const rival = this.rivalDe(j);
     const objetivos = rival ? [{ id: rival.id, vivo: rival.sim.vivo, estado: this.rebobinar(rival, ent.vista) }] : [];
-    const imp = resolverAtaque(this.mapa, objetivos, j.id, origen, dir, arma, golpe);
-    this.emitir({
-      tipo: 'disparo', id: j.id, arma, origen, dir, ...(golpe ? { golpe } : {}),
-      impacto: imp && { tipo: imp.tipo, punto: imp.punto, n: imp.n, zona: imp.zona, dano: imp.dano, id: imp.id, t: imp.t, caja: imp.caja, atravesadas: imp.atravesadas },
+    // Escopeta: varios perdigones; el daño de todos se suma en un solo impacto.
+    const conos = arma === 'cuchillo' ? [dispersion] : rayosDeDisparo(armaPorId(arma), dispersion, () => this.azar() * 2 - 1);
+    let imp = null, danoTotal = 0, danoSinChaleco = 0;
+    conos.forEach((cono, i) => {
+      const dir = direccionDisparo(s.yaw, s.pitch, cono, () => [this.azar() * 2 - 1, this.azar() * 2 - 1]);
+      const r = resolverAtaque(this.mapa, objetivos, j.id, origen, dir, arma, golpe);
+      this.emitir({
+        tipo: 'disparo', id: j.id, arma, origen, dir, ...(golpe ? { golpe } : {}), ...(i ? { perdigon: i } : {}),
+        impacto: r && { tipo: r.tipo, punto: r.punto, n: r.n, zona: r.zona, dano: r.dano, id: r.id, t: r.t, caja: r.caja, atravesadas: r.atravesadas },
+      });
+      if (r?.tipo !== 'jugador' || !rival) return;
+      danoTotal += danoConChaleco(r.dano, r.zona, rival.chaleco);
+      danoSinChaleco += r.dano;
+      if (!imp || r.zona === 'cabeza') imp = r; // la zona que se informa: la cabeza si algún perdigón llegó
     });
-    if (imp?.tipo !== 'jugador' || !rival) return;
-    const dano = danoConChaleco(imp.dano, imp.zona, rival.chaleco);
+    if (!imp || !rival) return;
+    imp = { ...imp, dano: danoSinChaleco };
+    if (arma !== 'cuchillo') {
+      const m = (this.marcas[j.lado] ??= nuevasMarcas());
+      m.impactos++;
+      if (imp.zona === 'cabeza') m.impactosCabeza++;
+      if (j.tickGiro !== undefined && this.tick - j.tickGiro <= ANTITRAMPAS.ticksEnganche) m.enganches++;
+    }
+    const dano = danoTotal;
     const instante = Math.round(this.tiempoJugado * 1000);
     const lugar = zonaEn(this.mapa, s.x, s.z);
     const efectivo = Math.min(rival.sim.salud, dano);
@@ -360,9 +400,23 @@ export class Duelo {
       ...(imp.atravesadas?.length ? { madera: true } : {}), chaleco: dano !== imp.dano, salud: rival.sim.salud });
     if (rival.sim.salud <= 0 && rival.sim.vivo) {
       rival.sim.vivo = false;
+      estadisticas.bajas++;
+      if (imp.zona === 'cabeza' && arma !== 'cuchillo') estadisticas.cabeza++;
       this.emitir({ tipo: 'muerte', id: rival.id, de: j.id, zona: imp.zona });
       this.finRonda(j.lado);
     }
+  }
+
+  // Lados con un patrón sospechoso (o null si no hay ninguno).
+  revisarMarcas() {
+    const A = ANTITRAMPAS, salida = {};
+    for (const [lado, m] of Object.entries(this.marcas)) {
+      const motivos = [];
+      if (m.enganches >= A.enganchesParaMarcar) motivos.push(`${m.enganches} giros bruscos con impacto inmediato`);
+      if (m.impactos >= A.minimoImpactos && m.impactosCabeza / m.impactos > A.cabezaMaxima) motivos.push(`${Math.round((m.impactosCabeza / m.impactos) * 100)} % de impactos a la cabeza`);
+      if (motivos.length) salida[lado] = { ...m, motivos };
+    }
+    return Object.keys(salida).length ? salida : null;
   }
 
   // ------------------------------------------------------------------ salida

@@ -11,6 +11,8 @@ const DISPAROS = {
   m4a1: { brillo: 3800, chasquido: 7000, grave: 140, caida: 0.16, cola: 0.35, cuerpo: 0.75 },
   pistola: { brillo: 5200, chasquido: 8250, grave: 205, caida: 0.08, cola: 0.17, cuerpo: 0.40 },
   ak47: { brillo: 3300, chasquido: 6300, grave: 102, caida: 0.19, cola: 0.40, cuerpo: 0.94 },
+  subfusil: { brillo: 5600, chasquido: 8600, grave: 170, caida: 0.06, cola: 0.14, cuerpo: 0.38 },
+  escopeta: { brillo: 3400, chasquido: 6200, grave: 70, caida: 0.2, cola: 0.5, cuerpo: 1.15 },
   sniper: { brillo: 4200, chasquido: 7800, grave: 86, caida: 0.24, cola: 0.58, cuerpo: 1.05 },
 };
 
@@ -21,6 +23,7 @@ export const ALCANCE = {
   paso: { lleno: 2, max: 22, curva: 1.6, filtro: 260 },
   impacto: { lleno: 2, max: 35, curva: 1.2, filtro: 160 },
   cuchillo: { lleno: 1.5, max: 12, curva: 1.5, filtro: 300 },
+  recarga: { lleno: 1.5, max: 14, curva: 1.4, filtro: 320 }, // la recarga del rival se oye solo de cerca
   disparo: { referencia: 7, filtro: 0 }, // el disparo trae su propio filtro por distancia
 };
 
@@ -64,6 +67,20 @@ export class Audio {
     this.ruido = this.ctx.createBuffer(1, n, n);
     const d = this.ruido.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    // Eco de interiores: reverberación generada (ruido que decae en 1,3 s). Se abre al estar bajo techo.
+    if (this.ctx.createConvolver) {
+      const largo = Math.floor(n * 1.3), ir = this.ctx.createBuffer(2, largo, n);
+      for (let c = 0; c < 2; c++) {
+        const canal = ir.getChannelData(c);
+        for (let i = 0; i < largo; i++) canal[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / largo, 2.6);
+      }
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = ir;
+      this.envioEco = this.ctx.createGain();
+      this.envioEco.gain.value = 0;
+      this.envioEco.connect(this.reverb);
+      this.reverb.connect(this.efectos);
+    }
     const base = import.meta.env?.BASE_URL ?? '/';
     for (const [tipo, archivo] of Object.entries(ARCHIVOS)) {
       this.cargas[tipo] = fetch(`${base}audio/${archivo}`).then((respuesta) => {
@@ -141,7 +158,15 @@ export class Audio {
       p.pan.value = Math.max(-1, Math.min(1, pan)) * Math.min(1, distancia / 3); // muy cerca suena centrado
       salidaG.connect(p); p.connect(this.efectos);
     } else salidaG.connect(this.efectos);
+    if (this.envioEco) salidaG.connect(this.envioEco);
     return g;
+  }
+
+  // Bajo techo (bodegas, salas, galerías) los sonidos rebotan: más eco cuanto más cerrado.
+  fijarInterior(cantidad) {
+    if (!this.envioEco) return;
+    const objetivo = Math.max(0, Math.min(1, cantidad)) * 0.32;
+    this.envioEco.gain.setTargetAtTime(objetivo, this.ctx.currentTime, 0.25);
   }
 
   rafaga(destino, t, dur, { frec = 1200, q = 0.8, tipo = 'lowpass', ganancia = 1, caida = 0.06 }) {
@@ -222,9 +247,10 @@ export class Audio {
     this.rafaga(s, t, 0.03, { frec: 3000, tipo: 'bandpass', q: 4, ganancia: 0.6, caida: 0.02 });
   }
 
-  recarga(duracion = 2.3) {
+  recarga(duracion = 2.3, distancia = 0, pan = 0, tapado = false) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, s = this.salida();
+    const t = this.ctx.currentTime, s = distancia ? this.salida(distancia, pan, 'recarga', tapado) : this.salida();
+    if (!s) return;
     const clic = (dt, f, g = 0.7) => this.rafaga(s, t + dt, 0.04, { frec: f, tipo: 'bandpass', q: 3, ganancia: g, caida: 0.04 });
     clic(duracion * 0.2, 1800); clic(duracion * 0.24, 1200);
     clic(duracion * 0.7, 2200); clic(duracion * 0.74, 1500, 0.9);
@@ -241,6 +267,15 @@ export class Audio {
     } else if (superficie === 'hormigon') {
       this.tono(s, t, { frec: 125, hasta: 65, dur: .06, ganancia: .13 });
       this.rafaga(s, t, .06, { frec: 1500, tipo: 'bandpass', ganancia: .25, caida: .045 });
+    } else if (superficie === 'madera') { // golpe hueco de tablas
+      this.tono(s, t, { frec: 210 + Math.random() * 30, hasta: 140, dur: .09, ganancia: .2, tipo: 'triangle' });
+      this.rafaga(s, t, .05, { frec: 900, tipo: 'bandpass', q: 1.5, ganancia: .2, caida: .05 });
+    } else if (superficie === 'nieve') { // crujido suave
+      this.rafaga(s, t, .14, { frec: 3200 + Math.random() * 800, tipo: 'bandpass', q: .9, ganancia: .22, caida: .12 });
+      this.rafaga(s, t + .02, .1, { frec: 500, ganancia: .12, caida: .09 });
+    } else if (superficie === 'agua') { // chapoteo
+      this.rafaga(s, t, .2, { frec: 1800 + Math.random() * 900, tipo: 'bandpass', q: .7, ganancia: .32, caida: .18 });
+      this.tono(s, t + .03, { frec: 520, hasta: 900, dur: .07, ganancia: .06 });
     } else this.rafaga(s, t, .085, { frec: 710 + Math.random() * 320, ganancia: .30, caida: .075 });
   }
 

@@ -78,8 +78,8 @@ export class Red extends EventTarget {
     return this.#iniciar({ t: 'unir', codigo: codigo.trim().toUpperCase(), nombre, personaje, control, arma, sesion, carga: true });
   }
 
-  buscar({ nombre, personaje, control, arma, cruzado, latencia, sesion }) {
-    return this.#iniciar({ t: 'buscar', nombre, personaje, control, arma, cruzado, latencia, sesion, carga: true });
+  buscar({ nombre, personaje, control, arma, cruzado, latencia, sesion, region }) {
+    return this.#iniciar({ t: 'buscar', nombre, personaje, control, arma, cruzado, latencia, sesion, region, carga: true });
   }
 
   entrarTorneo({ codigo, cruce, personaje, control, sesion }) {

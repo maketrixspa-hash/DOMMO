@@ -81,6 +81,28 @@ export const ARMAS = {
   },
 };
 
+// Armas de la temporada 1: subfusil para rondas sin plata y escopeta para pasillos.
+ARMAS.subfusil = {
+  ...ARMA, id: 'subfusil', nombre: 'Subfusil', danoBase: 25, intervalo: 0.075, cargador: 32, reserva: 96, tiempoRecarga: 2.0,
+  multiplicadores: { cabeza: 2.6, torso: 1, brazos: 0.8, piernas: 0.8 }, alcance: 90,
+  dispersion: { ...ARMA.dispersion, base: 0.0055, movimiento: 0.018, aire: 0.05 }, // preciso corriendo, impreciso lejos
+  retroceso: 0.008, zoom: 0.8, movilidad: 1.07,
+};
+// Escopeta: 8 perdigones por disparo en un cono; mata de un tiro a corta distancia y casi no sirve lejos.
+ARMAS.escopeta = {
+  ...ARMA, id: 'escopeta', nombre: 'Escopeta', danoBase: 17, perdigones: 8, cono: 0.05, intervalo: 0.85, cargador: 6, reserva: 24,
+  multiplicadores: { cabeza: 2, torso: 1, brazos: 0.75, piernas: 0.75 }, tiempoRecarga: 2.8, alcance: 32,
+  dispersion: { ...ARMA.dispersion, base: 0.004, movimiento: 0.02, aire: 0.05, factorApuntar: 0.7 },
+  retroceso: 0.03, zoom: 0.86, automatico: false, movilidad: 1.0,
+};
+
+// Direcciones de los perdigones (o una sola para las demás armas). azar: () => número en [-1, 1].
+export function rayosDeDisparo(arma, dispersion, azar) {
+  const n = arma.perdigones ?? 1;
+  if (n === 1) return [dispersion];
+  return Array.from({ length: n }, () => Math.max(dispersion, arma.cono) * (0.35 + 0.65 * Math.abs(azar())));
+}
+
 export function esArma(id) { return typeof id === 'string' && Object.hasOwn(ARMAS, id); }
 export function armaPorId(id) { return esArma(id) ? ARMAS[id] : ARMA; }
 

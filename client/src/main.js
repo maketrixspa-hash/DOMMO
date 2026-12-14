@@ -11,12 +11,16 @@ import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.j
 import { conectarTactil, esTactil } from './entrada/tactil.js';
 import { conectarConfiguracion } from './configuracion.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
+import { conectarProgreso, abrirProgreso, informarPractica, textoPremio, completarTutorial, tutorialHecho } from './progreso.js';
 import { conectarCuenta, exigirCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
 import { desglose, clp, REGLA_REDONDEO } from '../../shared/apuesta.js';
 import { MINIJUEGOS } from '../../shared/minijuegos.js';
 import { ARMAS, esArma } from '../../shared/constantes.js';
 import { RETROCESO } from '../../shared/retroceso.js';
-import { CALIDADES, nivelGrafico } from './calidades.js';
+import { CALIDADES, nivelGrafico, vigilarRendimiento } from './calidades.js';
+import { GrabadorClip, clipsDisponibles, entregarClip } from './clip.js';
+import { regionDe } from '../../shared/emparejamiento.js';
+import { aviso as avisoBreve } from './progreso.js';
 import { perfilAcademia, registrarAcademia, resumenAcademia, sugerenciaAcademia, sugerenciaTrasDuelo, tendenciaAcademia } from './academia.js';
 import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
 import { conectarRepeticion } from './repeticion.js';
@@ -469,7 +473,18 @@ function montarEntrada(tactil, online) {
   if (conMic) { const off = desconectar; desconectar = () => { off(); montarInterruptorMic(false); }; }
 }
 
+let grabador = null, dejarDeVigilar = () => {};
+async function guardarClip(estado) {
+  if (!grabador) { if (estado) estado.textContent = 'Este navegador no puede grabar video.'; return; }
+  const texto = await entregarClip(await grabador.guardar());
+  if (estado) { estado.hidden = false; estado.textContent = texto; } else avisoBreve(texto);
+}
+addEventListener('keydown', (e) => { if (e.code === 'F8' && juego && !e.repeat) { e.preventDefault(); void guardarClip(null); } });
+
 function liberarJuego() {
+  grabador?.detener();
+  grabador = null;
+  dejarDeVigilar();
   desconectar?.();
   desconectar = null;
   juego?.detener();
@@ -487,6 +502,7 @@ function liberarJuego() {
 async function empezar(escenario) {
   audio.iniciar();
   liberarJuego();
+  const tutorial = escenario === 'tutorial';
   const tactil = usaTactil();
   const situacion = typeof escenario === 'string' && Object.hasOwn(ESCENARIOS_BOT, escenario) ? escenario : null;
   const mapa = MAPAS[situacion ? 'patio_ferroviario' : opciones.mapa], arma = opciones.arma, personaje = opciones.personaje;
@@ -495,7 +511,14 @@ async function empezar(escenario) {
     const modulo = await prepararModo(carga, () => import('./juego.js'), mapa, [personaje === 'vega' ? 'risco' : 'vega'], arma, tactil);
     if (!modulo) return;
     juego = new modulo.Juego(configuracionJuego(tactil));
-    juego.iniciar({ mapa, personaje, lado: opciones.lado, rival: opciones.rival, arma, situacion });
+    if (tutorial) {
+      juego.alTutorial = async () => {
+        const premio = await completarTutorial();
+        $('#jugar-tutorial').hidden = true;
+        if (premio && !premio.repetido) avisoBreve(`Primera partida guiada: +${premio.xp} XP y ${premio.fichas} fichas`);
+      };
+    }
+    juego.iniciar({ mapa, personaje, lado: opciones.lado, rival: tutorial ? 'quieto' : opciones.rival, arma, situacion, tutorial });
     montarEntrada(tactil, false);
     iniciarVistaJuego();
   } catch (e) { console.error(e); errorCarga(carga); }
@@ -508,6 +531,15 @@ function iniciarVistaJuego() {
     const tomar = (t) => { if (juego === partida && medir(t)) requestAnimationFrame(tomar); };
     requestAnimationFrame(tomar);
   }
+  if (partida) {
+    dejarDeVigilar = vigilarRendimiento(partida, { automatico: !Object.hasOwn(CALIDADES, opciones.calidad),
+      nivel: nivelGrafico(opciones.calidad, partida.movil), alAvisar: (t) => avisoBreve(t) });
+    if (clipsDisponibles() && !partida.desafio) {
+      grabador = new GrabadorClip(lienzo, partida.movil ? { fps: 24, bits: 2_000_000 } : {});
+      grabador.iniciar();
+    }
+  }
+  $('#guardar-video').hidden = !grabador;
   cerrarCarga();
   document.body.classList.add('en-partida');
   document.body.classList.toggle('controles-tactiles', !!juego?.movil);
@@ -517,7 +549,7 @@ function iniciarVistaJuego() {
   actualizarEntradaOnline();
 }
 
-function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticion, escenario, situacion, segundos }) {
+function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticion, escenario, situacion, segundos, practica }) {
   const abandono = ganador && ganador !== red.sala?.lado ? 'Abandonaste el duelo' : 'El rival abandonó';
   const titulos = { victoria: 'Victoria', derrota: 'Derrota', sin_ganador: 'Duelo sin ganador', abandono, anulado: 'Duelo anulado' };
   $('#fin-titulo').textContent = titulos[resultado] ?? 'Duelo terminado';
@@ -576,6 +608,15 @@ function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticio
     $('#fin-detalle').textContent += resultado === 'sin_ganador' ? ' Vuelve al cuadro para repetir el cruce.' : ' Vuelve al cuadro para ver quién avanza.';
   }
   pintarLiquidacion();
+  if (practica) {
+    informarPractica(practica).then((premio) => {
+      const texto = textoPremio(premio);
+      if (!texto) return;
+      const p = $('#fin-cuenta');
+      p.textContent = texto;
+      p.hidden = false;
+    });
+  }
   $('#opciones-duelo').hidden = true;
   $('#fin').hidden = false;
   actualizarEntradaOnline();
@@ -597,6 +638,8 @@ function mostrarSala() {
   $('#codigo-sala').hidden = !red.sala || Boolean(red.sala.torneo);
   $('#codigo-sala').textContent = red.sala?.codigo ?? '';
   $('#compartir-sala').hidden = !red.sala || red.sala.publica || Boolean(red.sala.torneo);
+  $('#compartir-espectador').hidden = $('#compartir-sala').hidden;
+  $('#compartir-espectador').textContent = 'Copiar enlace para espectadores';
   $('#enlace-sala').hidden = true;
   $('#compartir-sala').textContent = 'Copiar invitación';
   $('#entrenar-en-cola').hidden = !enColaCompetitiva;
@@ -620,14 +663,24 @@ function regresarCola() {
   mostrarSala();
 }
 
+$('#compartir-espectador').onclick = async () => {
+  if (!red.sala) return;
+  const url = `${location.origin}${location.pathname}?mirar=${red.sala.codigo}`;
+  try { await navigator.clipboard.writeText(url); $('#compartir-espectador').textContent = 'Enlace de espectador copiado'; }
+  catch { prompt('Copia el enlace para espectadores', url); }
+};
 $('#compartir-sala').onclick = async () => {
   const sala = red.sala;
   if (!sala || sala.publica) return;
   const url = new URL(location.pathname, location.origin);
-  url.search = new URLSearchParams({ modo: 'linea', sala: sala.codigo, arma: sala.arma, mapa: sala.mapa, calidad: opciones.calidad });
+  const retador = cuentaActual()?.cuenta?.perfil?.alias;
+  url.search = new URLSearchParams({ modo: 'linea', sala: sala.codigo, arma: sala.arma, mapa: sala.mapa, calidad: opciones.calidad, ...(retador ? { reto: retador } : {}) });
+  // Desafío con texto listo para mandar por WhatsApp o redes.
+  const texto = `¿Me ganas en ${MAPAS[sala.mapa]?.nombre ?? 'DOMO'} con ${ARMAS[sala.arma].nombre}? Duelo 1 vs. 1 en DOMO: ${url.href}`;
   try {
-    await navigator.clipboard.writeText(url.href);
-    $('#compartir-sala').textContent = 'Enlace copiado';
+    if (navigator.share && usaTactil()) { await navigator.share({ title: 'Desafío en DOMO', text: texto }); $('#compartir-sala').textContent = 'Desafío enviado'; return; }
+    await navigator.clipboard.writeText(texto);
+    $('#compartir-sala').textContent = 'Desafío copiado';
   } catch {
     const campo = $('#enlace-sala');
     campo.value = url.href;
@@ -731,6 +784,16 @@ let liquidacion = null;
 function pintarLiquidacion() {
   const p = $('#fin-cuenta');
   const l = liquidacion;
+  const reportar = $('#reportar-rival');
+  reportar.hidden = !l?.duelo;
+  if (reportar.dataset.duelo !== l?.duelo) { reportar.dataset.duelo = l?.duelo ?? ''; reportar.disabled = false; reportar.textContent = 'Reportar juego sospechoso'; }
+  reportar.onclick = async () => {
+    const motivo = prompt('¿Qué viste? (por ejemplo: apuntaba a través de paredes, giros imposibles)');
+    if (!motivo) return;
+    reportar.disabled = true;
+    try { await api('reporte', { duelo: l.duelo, motivo }); reportar.textContent = 'Reporte enviado: lo revisamos con la repetición'; }
+    catch (e) { reportar.textContent = e.message === 'ya_reportado' ? 'Ya reportaste este duelo' : textoError(e.message); }
+  };
   if (!l) { p.hidden = true; return; }
   const partes = [];
   if (l.puntaje && l.competitivo) {
@@ -744,6 +807,17 @@ function pintarLiquidacion() {
       : `Sin ganador: tu aporte de ${clp(l.apuesta.aporte)} volvió a tu billetera sin comisión`);
   }
   partes.push(`Disponible: ${clp(l.saldo.disponible)}`);
+  const premio = textoPremio(l.premio);
+  if (premio) partes.push(premio);
+  // Rivalidad: historial entre las dos cuentas (se completa cuando llega).
+  if (l.rival && !l.historial) {
+    api(`rivalidad?alias=${encodeURIComponent(l.rival)}`).then((r) => {
+      if (liquidacion !== l) return;
+      l.historial = `Historial contra ${r.rival}: ${r.victorias}–${r.derrotas}${r.empates ? ` (${r.empates} sin ganador)` : ''}`;
+      pintarLiquidacion();
+    }).catch(() => {});
+  }
+  if (l.historial) partes.push(l.historial);
   p.textContent = partes.join(' · ');
   p.hidden = false;
 }
@@ -772,7 +846,7 @@ async function buscarCompetitiva() {
   const latencia = await medirLatencia();
   if (!salaActiva) return;
   $('#estado-sala').textContent = 'Buscando rival con habilidad, conexión y controles parecidos…';
-  red.buscar({ nombre, personaje: opciones.personaje, arma: opciones.arma, control: usaTactil() ? 'tactil' : 'pc', cruzado: opciones.cruzado, latencia, sesion: tokenCuenta() });
+  red.buscar({ nombre, personaje: opciones.personaje, arma: opciones.arma, control: usaTactil() ? 'tactil' : 'pc', cruzado: opciones.cruzado, latencia, sesion: tokenCuenta(), region: regionDe(Intl.DateTimeFormat().resolvedOptions().timeZone) });
 }
 
 async function entrarDuelo() {
@@ -905,6 +979,10 @@ $('#entrenar-en-cola').onclick = () => {
 };
 $('#juego-cruzado').checked = !!opciones.cruzado;
 conectarCuenta();
+conectarProgreso();
+$('#guardar-video').onclick = () => guardarClip($('#estado-video'));
+$('#jugar-tutorial').onclick = () => empezar('tutorial');
+alCambiarCuenta(() => { $('#jugar-tutorial').hidden = tutorialHecho(); });
 alCambiarCuenta((c) => { if (c && !$('#alias').value) $('#alias').value = c.cuenta.perfil.alias; pintarRango(); });
 $('#entrada-sala').onsubmit = (e) => { e.preventDefault(); if (modo === 'competitiva') buscarCompetitiva(); else solicitarSala(true); };
 
@@ -1153,6 +1231,10 @@ function arrancar() {
     opciones.minijuego = params.get('minijuego') === 'recorrido' ? 'recorrido' : 'punteria';
     elegirModo('minijuegos');
     pedirDesafio('minijuego/desafio', { tipo: opciones.minijuego, modo: 'solo' });
+  } else if (/^[A-Z2-9]{5}$/.test(params.get('mirar')?.toUpperCase() ?? '')) {
+    import('./espectador.js').then((m) => m.abrirEspectador(params.get('mirar').toUpperCase()));
+  } else if (params.has('perfil')) {
+    abrirProgreso('perfil', params.get('perfil'));
   } else if (params.has('auto')) {
     if (['A', 'B'].includes(params.get('lado'))) opciones.lado = params.get('lado');
     if (['reactivo', 'patrulla', 'quieto'].includes(params.get('rival'))) opciones.rival = params.get('rival');
@@ -1168,6 +1250,8 @@ function arrancar() {
       salaActiva = false;
       if (tieneCodigo || params.get('modo') === 'linea') elegirModo('linea');
       if (tieneCodigo) $('#codigo').value = invitacion;
+      const reto = params.get('reto');
+      if (tieneCodigo && reto) avisoBreve(`${reto.slice(0, 16)} te desafía a un duelo 1 vs. 1. ¡Únete a la sala!`);
       const torneo = params.get('torneo')?.toUpperCase();
       if (!tieneCodigo && /^[0-9A-F]{8}$/.test(torneo ?? '')) { elegirModo('torneos'); actualizarTorneo(torneo); }
       if (!tieneCodigo && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

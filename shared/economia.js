@@ -10,6 +10,7 @@ export const ECONOMIA = {
   inicial: 20, // alcanza para el chaleco de la primera ronda
   ganarRonda: 15,
   perderRonda: 10, // también el empate
+  bonoPorDerrota: 5, bonoMaximo: 15, // cada derrota seguida paga $5 más (hasta +$15): siempre hay con qué remontar
   maximo: 60,
   tiempoCompra: 10, // segundos de ronda (después de la cuenta regresiva) en que todavía se puede comprar
 };
@@ -48,8 +49,16 @@ export function comprar(cuenta, articulo, fase, transcurrido) {
 }
 
 // Pago al cerrar la ronda. Quien muere pierde el chaleco y las granadas; quien sigue vivo los conserva.
+export function pagoDeRonda(gano, derrotasPrevias = 0) {
+  if (gano) return ECONOMIA.ganarRonda;
+  return ECONOMIA.perderRonda + Math.min(ECONOMIA.bonoMaximo, ECONOMIA.bonoPorDerrota * derrotasPrevias);
+}
+
 export function pagarRonda(cuenta, { gano, murio }) {
-  cuenta.dinero = Math.min(ECONOMIA.maximo, cuenta.dinero + (gano ? ECONOMIA.ganarRonda : ECONOMIA.perderRonda));
+  const pago = pagoDeRonda(gano, cuenta.derrotasSeguidas ?? 0);
+  cuenta.derrotasSeguidas = gano ? 0 : (cuenta.derrotasSeguidas ?? 0) + 1;
+  cuenta.ultimoPago = pago;
+  cuenta.dinero = Math.min(ECONOMIA.maximo, cuenta.dinero + pago);
   if (murio) { cuenta.chaleco = false; cuenta.granadas = sinGranadas(); }
 }
 

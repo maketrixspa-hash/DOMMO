@@ -119,4 +119,52 @@ export const entreDosCasas = arena({
   pasos: [['Jardín oeste', -13.7, 0], ['Pasaje entre casas', -3.7, 0], ['Jardín este', 13.7, 0]],
 });
 
-export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas];
+// Escalera de peldaños macizos hacia +z o −z (cada uno sube 0,42 m: menos que el paso máximo de 0,45 m).
+function escalera(id, x, zInicio, paso, peldanos, ancho = 1.4) {
+  return Array.from({ length: peldanos }, (_, i) => pieza(`${id}_${i}`, 'escalera', x, zInicio + paso * i, ancho, Math.abs(paso), .42 * (i + 1), { tipo: 'escalera' }));
+}
+
+// Mapa chico y vertical: pasarelas a 2,5 m a los costados y la torre de agua al centro tapando el eje.
+export const torreDeAgua = arena({
+  id: 'torre_de_agua', nombre: 'Torre de Agua', resumen: 'Mapa chico y vertical: pasarelas en altura y torre central', ambiente: 'torre',
+  extremos: ['Portón Sur', 'Portón Norte'], superficie: 'hormigon',
+}, {
+  ancho: 30, largo: 40, base: 16.5,
+  bordes: perimetro(15, 20, 'muro_vecinal', 3.2, .6),
+  medios: [pieza('torre_agua', 'torre_agua', 0, 0, 3.6, 3.6, 6.5, { tipo: 'pilar' })],
+  lado: [
+    // Pasarela oeste en altura (se pasa por debajo) con baranda hacia el centro y su escalera.
+    pieza('pasarela', 'entrepiso', -10.5, 3.5, 4, 6, .3, { y0: 2.22, tipo: 'entrepiso' }),
+    pieza('baranda_pasarela', 'baranda', -8.6, 3.5, .12, 6, 1.0, { y0: 2.52, tipo: 'baranda' }),
+    ...escalera('peldano', -11.8, 11.4, -.62, 6),
+    pieza('estanque', 'cajas', 9, 8.5, 2.6, 2.6, 1.3, { tipo: 'cobertura_baja' }),
+    madera('cierre', 0, 9.2, 5, .28, 2.4),
+    pieza('bidones', 'cajas', 7.5, -4, 1.6, 1.6, 1.1, { tipo: 'cobertura_baja' }),
+  ],
+  pasos: [['Bajo la pasarela', -10.5, 0], ['Patio de la torre', -3.9, 0], ['Callejón este', 11.2, 0]],
+  carteles: [['PORTÓN SUR', 0, 2.6, 19.6, 0], ['PORTÓN NORTE', 0, 2.6, -19.6, Math.PI]],
+});
+
+// Muelle con agua baja en las orillas y vitrinas de vidrio: se ve a través y las balas también pasan.
+export const muelleDeVidrio = {
+  ...arena({
+    id: 'muelle_de_vidrio', nombre: 'Muelle de Vidrio', resumen: 'Orillas con agua y vitrinas que no paran las balas', ambiente: 'muelle',
+    extremos: ['Embarcadero Sur', 'Embarcadero Norte'], superficie: 'hormigon',
+  }, {
+    ancho: 36, largo: 50, base: 21,
+    bordes: perimetro(18, 25, 'muro_vecinal', 2.6, .6),
+    medios: [pieza('caseta', 'quiosco_urbano', 0, 0, 4.6, 4.6, 3.1)],
+    lado: [
+      pieza('vitrina', 'vidrio_muelle', -6.5, 7.5, 5.5, .16, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio' }),
+      pieza('vitrina_lateral', 'vidrio_muelle', 7, -2.5, .16, 5, 2.6, { tipo: 'vidrio', opaca: false, material: 'vidrio' }),
+      pieza('contenedor_muelle', 'contenedor', 10.5, 9.5, 2.4, 6, 2.6),
+      madera('pallets', -11, -7, 3, 1.2, 1.25),
+      pieza('cajas_pesca', 'cajas', 4, 15, 2.2, 1.4, 1.2, { tipo: 'cobertura_baja' }),
+    ],
+    pasos: [['Orilla oeste', -15.5, 0], ['Paseo de vitrinas', -4.4, 0], ['Orilla este', 15.5, 0]],
+    carteles: [['EMBARCADERO SUR', 0, 2.6, 24.6, 0], ['EMBARCADERO NORTE', 0, 2.6, -24.6, Math.PI]],
+  }),
+  agua: [{ x: -15.5, z: 0, hw: 2.4, hd: 24.3 }, { x: 15.5, z: 0, hw: 2.4, hd: 24.3 }],
+};
+
+export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas, torreDeAgua, muelleDeVidrio];

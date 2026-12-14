@@ -226,3 +226,60 @@ button:disabled { opacity: .48; }
 /* Puerta de ingreso: la cuenta se carga antes del menú. */
 .cargando-cuenta { margin: 18px 0; text-align: center; color: var(--texto-suave, #cbbfa8); }
 #pantalla-cuenta.puerta #volver-cuenta { display: none; }
+
+/* Progreso: misiones, pase, tienda y perfil público */
+.menu-progreso { max-width: 760px; width: min(760px, 94vw); }
+.menu-progreso .panel-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fichas { font-weight: 700; color: #f2c66d; }
+.lista-misiones { list-style: none; padding: 0; display: grid; gap: 8px; }
+.lista-misiones li { display: grid; grid-template-columns: 1fr 140px 48px; gap: 10px; align-items: center; padding: 8px 10px; background: rgba(255,255,255,.06); border-radius: 8px; }
+.lista-misiones li.lista { opacity: .65; }
+.lista-misiones small { display: block; opacity: .75; }
+.cuenta-mision { text-align: right; font-variant-numeric: tabular-nums; }
+.barra-progreso { display: block; height: 8px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
+.barra-progreso i { display: block; height: 100%; background: linear-gradient(90deg, #8cf0cf, #f2c66d); }
+.pase { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.pase li { padding: 6px; border-radius: 6px; background: rgba(255,255,255,.06); text-align: center; font-size: 12px; }
+.pase li b { display: block; font-size: 15px; }
+.pase li.hecho { background: rgba(140,240,207,.22); }
+.pase li.especial { outline: 1px solid #f2c66d; }
+.insignia { display: inline-block; padding: 2px 8px; border-radius: 10px; background: rgba(242,198,109,.2); font-size: 12px; margin: 2px; }
+.tienda { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tienda li { display: grid; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.06); align-content: start; }
+.tienda li.puesto { outline: 2px solid #8cf0cf; }
+.tienda small { opacity: .75; }
+.muestra { display: block; height: 34px; border-radius: 6px; }
+.muestra.titulo { display: grid; place-items: center; background: rgba(255,255,255,.08); font-style: normal; }
+.tarjeta-perfil { padding: 16px; border-radius: 10px; background: rgba(255,255,255,.08); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.tarjeta-perfil h3 { margin: 0; font-size: 22px; }
+.titulo-perfil { margin: 2px 0 6px; font-style: italic; opacity: .9; }
+.datos-perfil { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.datos-perfil div { background: rgba(255,255,255,.06); border-radius: 8px; padding: 8px; }
+.datos-perfil dt { font-size: 12px; opacity: .7; }
+.datos-perfil dd { margin: 0; font-weight: 600; }
+.rivalidad { padding: 8px 10px; background: rgba(255,150,121,.14); border-radius: 8px; }
+.aviso-progreso { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 90; padding: 10px 16px; border-radius: 8px;
+  background: rgba(20,24,20,.94); color: #f4efe0; border: 1px solid #f2c66d; max-width: 92vw; transition: opacity .6s; }
+.aviso-progreso.fuera { opacity: 0; }
+@media (max-width: 600px) { .lista-misiones li { grid-template-columns: 1fr 60px; } .lista-misiones .barra-progreso { display: none; } }
+/* Cámara de la muerte */
+.hud-camara-muerte { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 6px;
+  background: rgba(150, 30, 20, .78); color: #fff; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 14px; pointer-events: none; }
+.hud-camara-muerte[hidden] { display: none; }
+
+/* Primera partida guiada */
+.hud-tutorial { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); max-width: min(560px, 90vw); padding: 10px 16px;
+  border-radius: 8px; background: rgba(16, 22, 18, .86); border: 1px solid #8cf0cf; color: #f4efe0; text-align: center; font-size: 16px; pointer-events: none; }
+.hud-tutorial[hidden] { display: none; }
+.hud-tutorial small { display: block; font-size: 12px; opacity: .75; margin-bottom: 2px; }
+.hud-tutorial kbd { background: rgba(255,255,255,.15); border-radius: 4px; padding: 0 5px; }
+#jugar-tutorial.destacado { border-color: #8cf0cf; color: #8cf0cf; }
+
+/* Modo espectador */
+.espectador { width: min(1100px, 96vw); height: min(92vh, 900px); display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; color: #f4efe0; }
+.espectador header { display: flex; justify-content: space-between; align-items: center; }
+.espectador h2 { margin: 0; font-size: 18px; }
+#info-espectador { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#lienzo-espectador { width: 100%; height: 100%; min-height: 0; background: #121812; border-radius: 8px; }
+.feed-espectador { list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; opacity: .9; }
+.feed-espectador li { background: rgba(255,255,255,.08); padding: 2px 8px; border-radius: 10px; }

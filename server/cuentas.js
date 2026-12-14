@@ -147,7 +147,7 @@ export class Cuentas {
     if (!c) return null;
     const e = c.estadisticas;
     return {
-      alias: c.alias, rango: rangoDe(c.puntaje, e.competitivas), puntaje: c.puntaje,
+      alias: c.alias, rango: rangoDe(c.puntaje, c.progreso?.competitivas ?? e.competitivas), puntaje: c.puntaje,
       competitivas: e.competitivas, victorias: e.victorias, derrotas: e.derrotas, empates: e.empates, abandonos: e.abandonos,
       privadas: e.privadas, desde: c.creada,
     };
@@ -168,12 +168,13 @@ export class Cuentas {
     const antes = { A: ca.puntaje, B: cb.puntaje };
     if (competitivo) {
       const r = resultado === 'A' ? 1 : resultado === 'B' ? 0 : 0.5;
-      const n = actualizarPuntajes({ puntaje: ca.puntaje, partidas: ca.estadisticas.competitivas }, { puntaje: cb.puntaje, partidas: cb.estadisticas.competitivas }, r);
+      const partidas = (c) => c.progreso?.competitivas ?? c.estadisticas.competitivas; // la calibración vuelve cada temporada
+      const n = actualizarPuntajes({ puntaje: ca.puntaje, partidas: partidas(ca) }, { puntaje: cb.puntaje, partidas: partidas(cb) }, r);
       ca.puntaje = n.a; cb.puntaje = n.b;
     }
     for (const [lado, c] of [['A', ca], ['B', cb]]) {
       const e = c.estadisticas;
-      if (competitivo) e.competitivas++; else e.privadas++;
+      if (competitivo) { e.competitivas++; if (c.progreso) c.progreso.competitivas++; } else e.privadas++;
       if (resultado === 'empate') e.empates++;
       else if (resultado === lado) e.victorias++;
       else e.derrotas++;

@@ -1,0 +1,38 @@
+# Servidor de DOMO en Santiago de Chile (región scl de Fly.io), cerca de los jugadores del Cono Sur.
+# Antes de publicar, confirma que la región existe en tu cuenta:  fly platform regions
+# Alternativas cercanas: gru (São Paulo) o eze (Buenos Aires).
+# Pasos (los hace la persona dueña de la cuenta de Fly.io):
+#   fly launch --no-deploy --copy-config 
+#   fly volumes create datos_domo --region scl --size 1
+#   fly deploy 
+# Luego, en Vercel: VITE_SERVIDOR=https://<nombre-de-la-app>.fly.dev y volver a publicar la página.
+app = "domo-servidor"
+primary_region = "scl"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DOMMO_ORIGENES = "*"
+
+[[mounts]]
+  source = "datos_domo"
+  destination = "/datos"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"   # un servidor de juego no debe dormirse en medio de un duelo
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/salud"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

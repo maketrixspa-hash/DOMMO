@@ -4,6 +4,151 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Veinte mejoras de retención, competencia y contenido · 13 de diciembre de 2026
+
+Todo lo de esta sección es visual o de juego: no hay ventaja pagada y el dinero real sigue apagado.
+
+**1. Primera partida guiada.**
+- Botón "Primera partida guiada" en el menú. Se oculta una vez completada.
+- Seis pasos en pantalla: comprar chaleco y humo, moverse, barrerse, asomarse, lanzar el humo y eliminar al bot quieto.
+- La ronda de compra no avanza hasta comprar. En la guiada el dinero inicial alcanza para los dos artículos.
+- Premio, una sola vez: 200 XP y 100 fichas (`POST /api/progreso/tutorial`).
+
+**2 y 5. Misiones y racha.**
+- Cada día hay tres misiones diarias y cada semana dos semanales, iguales para todos (salen de la fecha). Ejemplos: granadas lanzadas, rondas ganadas, bajas a la cabeza, rondas ganadas usando humo.
+- Recompensas: 150 XP + 20 fichas cada diaria; 500 XP + 80 fichas cada semanal.
+- La práctica contra el bot también suma, con topes y con 45 s mínimos entre informes. Las misiones marcadas "en línea" solo avanzan en línea.
+- Racha de días: entrar cada día suma XP. Saltarse un día no la corta; dos días sí.
+
+**3 y 4. Pase de temporada gratis y temporadas.**
+- La temporada dura 8 semanas. El pase tiene 30 niveles de 400 XP cada uno.
+- Cada nivel da fichas. Los niveles 5, 10, 15, 20 y 30 dan objetos exclusivos: títulos, los aspectos Glaciar y Brasa, y la tarjeta Aurora.
+- Al cambiar de temporada:
+  - quien jugó 5 o más competitivas recibe una insignia con su rango;
+  - el puntaje se acerca a la mitad hacia el inicial;
+  - se vuelve a calibrar con 5 partidas.
+
+**6. Cámara de la muerte.**
+- Al morir, en la pausa entre rondas se repiten los últimos ~3,5 s desde los ojos del rival, con el aviso "Así te vio …".
+
+**7. Sonido con más posición.**
+- Eco de sala (reverberación) al estar bajo techo.
+- La recarga del rival se oye según su distancia y su lado.
+- Pasos distintos sobre madera, nieve y agua.
+
+**8. Armas nuevas.**
+- **Subfusil:** cadencia alta, más movilidad y menos alcance.
+- **Escopeta:** 8 perdigones en cono. A quemarropa mata de un tiro y de lejos pierde mucho.
+- Cada perdigón se calcula en el servidor y el daño se suma en un solo golpe.
+- Las dos tienen modelo en primera persona, retroceso y sonido propios.
+
+**9. Bono por derrotas seguidas.** Cada ronda perdida seguida paga $5 más, hasta $15 extra. Ganar lo reinicia. La pantalla lo avisa en "Ronda perdida".
+
+**10. Dos mapas 1 vs. 1 nuevos.** Los dos tienen tres rutas parejas y simetría verificada por las pruebas.
+- **Torre de Agua:** chico y vertical.
+  - Pasarelas a 2,5 m con escalera de peldaños de 0,42 m. Comprobé en la simulación que se sube.
+  - Se puede pasar por debajo de las pasarelas.
+  - Al centro hay una torre de ladrillo que tapa el eje.
+- **Muelle de Vidrio:** orillas con agua baja, con pasos que salpican.
+  - Tiene vitrinas de vidrio: se ve a través de ellas y las balas también pasan. Lo comprobé con `resolverAtaque`: 34 de daño a través del vidrio.
+- Portadas propias, renderizadas desde el juego: `client/public/portada/torre-de-agua.webp` y `muelle-de-vidrio.webp`.
+
+**11. Clips para compartir.**
+- El juego graba en memoria los últimos ~8–16 s de la partida.
+- Se guardan con **F8** o con el botón "Guardar video" del final: en celular se abre el menú Compartir y en PC se descarga.
+
+**12. Desafíos y rivalidades.**
+- "Compartir sala" arma un texto de desafío listo para WhatsApp o redes, con mapa, arma y enlace (`?reto=Alias`).
+- Al abrir el enlace aparece "X te desafía".
+- La pantalla final muestra el historial contra ese rival (por ejemplo, 3–2), y el perfil también.
+
+**13. Copa semanal.**
+- Se crea sola cada semana para el sábado a las 18:00 (hora de Chile). Si el sábado ya pasó, muestra la del próximo.
+- Tiene 8 cupos, y arma y mapa rotan cada semana.
+- Hay una tabla pública con el ranking de campeones y las últimas finales, en Torneos → "Ver la copa de esta semana" (`GET /api/torneo/semanal`).
+
+**14. Modo espectador.**
+- Las salas privadas se pueden mirar con `?mirar=CÓDIGO` o con "Compartir para mirar", hasta 8 espectadores.
+- Se ve una vista táctica en vivo: mapa, jugadores con nombre y vida, humo, marcador, reloj y eventos.
+- Las salas competitivas no se pueden mirar, para que nadie pase información.
+
+**15. Perfil público.**
+- Muestra nivel, racha, insignias, precisión, bajas y cabezas, arma favorita y mapa más ganado.
+- Se comparte con `?perfil=Alias`, y se puede buscar por alias y ver la rivalidad.
+
+**16. Antitrampas en el servidor.**
+- El servidor marca el duelo para revisión si ve:
+  - giros bruscos (más de 1,1 rad en un tick) seguidos de impacto, 3 o más veces;
+  - más del 80 % de impactos a la cabeza con 15 o más impactos.
+- Las marcas quedan en `datos.revision` y en el registro `[antitrampas]`; no se banea a nadie automáticamente.
+- Botón "Reportar" en la pantalla final (`POST /api/reporte`).
+
+**17. Emparejamiento por región.**
+- La región sale de la zona horaria (cl, ar, br, mx, …).
+- Primero empareja con la misma región, o con el Cono Sur como cercano. Otra región lejana solo después de 20 s de espera.
+
+**18. Servidor dedicado en Santiago (configuración lista).**
+- `Dockerfile` y `fly.toml` (Fly.io, región `scl`; alternativas `gru` o `eze`), con disco para los datos, chequeo de `/salud` y una máquina siempre encendida.
+- **Falta (lo hace el dueño de la cuenta):**
+  1. crear la cuenta de Fly.io;
+  2. confirmar la región con `fly platform regions`;
+  3. ejecutar los pasos que están al comienzo de `fly.toml`;
+  4. poner `VITE_SERVIDOR` en Vercel.
+
+**19. Modo de rendimiento automático.**
+- Si el juego baja de 40 FPS, reduce la resolución, hasta 3 veces, y avisa.
+- Si aun así no alcanza, recuerda un nivel gráfico más bajo para la próxima partida (en "auto").
+
+**20. Tienda solo de cosméticos.**
+- Vende aspectos de arma (tiñen el arma en primera persona), tarjetas de perfil y títulos, todo con fichas ganadas jugando.
+- Los paquetes en pesos se muestran con su precio, pero el botón está apagado y el servidor responde `pago_real_desactivado` (403).
+
+**Archivos nuevos:**
+- `shared/progreso.js` y `server/progreso.js`;
+- `client/src/progreso.js`, `client/src/clip.js` y `client/src/espectador.js`;
+- `tests/mejoras20.test.js`;
+- `Dockerfile`, `.dockerignore` y `fly.toml`.
+
+**Archivos modificados:**
+- `shared/`: `duelo.js`, `constantes.js`, `retroceso.js`, `economia.js`, `emparejamiento.js` y `mapas/arenas.js`;
+- `server/`: `servidor.js`, `api.js`, `cuentas.js` y `torneos.js`;
+- `client/src/`: `juego.js`, `juegoEnLinea.js`, `main.js`, `red.js`, `torneos.js`, `audio.js`, `hud.js`, `calidades.js`, `render/arma.js`, `render/brazos.js`, `render/arenas.js` y `arena.css`;
+- `client/index.html`.
+
+**Pruebas.**
+- `npm test`: 130 correctas, 0 fallidas. Hay 10 pruebas nuevas, que cubren:
+  - misiones, práctica con topes, racha, cambio de temporada y tienda;
+  - escopeta y subfusil, y bono por derrotas;
+  - región en el emparejamiento, antitrampas y copa semanal (incluido el caso del domingo).
+- `npm run build`: correcto.
+
+**En el navegador**, con un servidor local temporal (puerto 8791) y una cuenta de prueba:
+- **Progreso:** cargan las cuatro pestañas. Al entrar aparece el aviso de racha.
+- **Partida guiada:** recorrí los 6 pasos. Al final da 200 XP + 100 fichas y el botón desaparece.
+  - Aquí encontré y corregí un error: el dinero inicial no alcanzaba para el humo y la guía quedaba trabada en el paso 1.
+- **Cámara de la muerte:** se activa al morir y muestra "Así te vio Rival".
+- **Escopeta:** mata de un tiro a 4 m. Corregí que la vida del rival quedaba en negativo.
+- **Subfusil:** su modelo se ve en las manos.
+- **Torre de Agua:**
+  - Corregí que la torre central bloqueaba 3,6 m sin verse: ahora tiene base de ladrillo del mismo tamaño.
+  - Al mismo tiempo saltó el modo de rendimiento, con su aviso.
+- **Muelle de Vidrio:** se ven las vitrinas, el agua y el muelle.
+- **Espectador:** con una sala real de dos jugadores, la vista táctica muestra el mapa, los dos jugadores, el marcador y el reloj. Un código inexistente responde `sala_inexistente`.
+- **Tienda:**
+  - comprar con fichas y equipar funciona;
+  - con fichas insuficientes no deja comprar;
+  - los objetos del pase no se compran;
+  - el paquete en pesos responde 403.
+  - Aquí corregí que el paquete pedido por id daba "artículo" en vez de 403.
+- **Copa semanal:** muestra "sábado 19, 18:00". Corregí que, pasado el sábado, mostraba una hora del lunes.
+
+**Pendiente.**
+- **Clips:** la grabación arranca sin errores, pero no descargué un video en esta revisión.
+- **Partida en línea con dos personas:** no la jugué con las armas y los mapas nuevos; lo de en línea lo probé por WebSocket con scripts.
+- **Servidor en Santiago:** necesita la cuenta del dueño.
+- **Antitrampas:** las marcas no tienen todavía un panel para revisarlas; se leen en los datos y en el registro.
+- **Los dos mapas nuevos** usan modelos simples: falta una pasada de arte.
+
 ### Dirección del daño, segundo disparo, asomarse y granadas · 13 de diciembre de 2026
 
 **Marcador de acierto y dirección del daño.**

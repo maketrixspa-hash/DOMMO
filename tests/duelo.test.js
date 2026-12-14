@@ -130,7 +130,7 @@ test('gana quien se lleva tres rondas; la revancha necesita a los dos', () => {
   assert.equal(d.fase, 'fin_duelo');
   const { resumen, ...resultado } = d.resultado;
   assert.deepEqual(resultado, { tipo: 'victoria', ganador: 'B', puntos: { A: 0, B: 3 }, rondas: 3 });
-  assert.deepEqual(resumen.jugadores.B, { tiros: 3, impactos: 3, dano: { cabeza: 300, torso: 0, brazos: 0, piernas: 0 } });
+  assert.deepEqual(resumen.jugadores.B, { tiros: 3, impactos: 3, dano: { cabeza: 300, torso: 0, brazos: 0, piernas: 0 }, bajas: 3, cabeza: 3, granadas: 0, rondas: 3, rondasConHumo: 0 });
   assert.ok(resumen.rondas.every((r, i) => r.numero === i + 1 && r.puntos.B === i + 1 && r.primerDanoMs >= 0));
   d.pedirRevancha('a');
   correr(d, 0.5);

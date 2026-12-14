@@ -2,7 +2,8 @@
 // Manos anatómicas con dedos articulados sobre la empuñadura y el guardamanos, antebrazos con manga y pliegues.
 // Encuadre: fusil abajo a la derecha, con la boca lejos del centro de la pantalla.
 import * as THREE from 'three';
-import { crearCuchillo, crearArma } from './arma.js';
+import { crearCuchillo, crearArma, teñirArma } from './arma.js';
+import { colorAspecto } from '../progreso.js';
 import { crearMano } from './manos.js';
 import { agarrarArma, agarrarCuchillo, apuntarPulgar, AJUSTE_AGARRE } from './agarre.js';
 import { tubo } from './anatomia.js';
@@ -122,7 +123,7 @@ export class BrazosPrimeraPersona {
     if (this.contenido) this.raiz.remove(this.contenido);
     this.id = id;
     const c = (this.contenido = new THREE.Group());
-    this.fusil = crearArma(this.armaPrincipal, { detalle: 'alto' });
+    this.fusil = teñirArma(crearArma(this.armaPrincipal, { detalle: 'alto' }), colorAspecto());
     // Al apuntar, el centro de la mira de cada arma queda a la altura del ojo.
     this.mira = MIRA.clone().setY(-(this.fusil.centroMira ?? 0.12));
     // La pistola es corta: a la cadera va más arriba y más cerca para que se vea entera.

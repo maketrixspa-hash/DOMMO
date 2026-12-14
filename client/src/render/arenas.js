@@ -26,6 +26,8 @@ function materiales() {
     autoRojo: liso(0x884239, { rugosidad: .66, metalico: .35 }), autoAzul: liso(0x466878, { rugosidad: .56, metalico: .35 }),
     perfileriaMall: mate(0x323e48), cieloMall: mate(0xa0a7af), duna: mate(0x777c4f),
     agua: liso(0x488999, { rugosidad: .4, metalico: .1 }),
+    cristal: new THREE.MeshStandardMaterial({ color: 0xbfe3ee, roughness: .08, metalness: .1, transparent: true, opacity: .22, depthWrite: false }),
+    aguaBaja: new THREE.MeshStandardMaterial({ color: 0x3f7f8f, roughness: .15, metalness: .2, transparent: true, opacity: .72 }),
     luz: new THREE.MeshStandardMaterial({ color: 0xe4edf1, emissive: 0x9ebed1, emissiveIntensity: .65 }),
     roca: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, vertexColors: true }),
   };
@@ -228,6 +230,21 @@ export function modeloArena(b, mapa) {
       for (let i = 0; i < 5; i++) colocar(g, new THREE.IcosahedronGeometry(.33, 0).scale(1, .78, 1), M.verde, (i - 2) * w * .16, h * .76, 0);
       break;
     }
+    case 'torre_agua': { // base de ladrillo de la torre: ocupa toda su caja de colisión
+      caja(g, w, h, d, M.ladrillo);
+      for (let y = 1.6; y < h; y += 1.6) caja(g, w + .06, .1, d + .06, M.estuco, 0, y);
+      caja(g, 1.1, 2.1, .08, M.chapa, 0, 1.05, d / 2 + .02);
+      caja(g, w + .3, .18, d + .3, M.estuco, 0, h - .09);
+      break;
+    }
+    case 'vidrio_muelle': { // vitrina: se ve a través y no para las balas
+      caja(g, w, h, d, M.cristal);
+      const largo = Math.max(w, d), enX = w >= d;
+      for (const s of [-1, 1]) caja(g, enX ? .08 : d + .04, h, enX ? d + .04 : .08, M.marco, enX ? s * largo / 2 : 0, h / 2, enX ? 0 : s * largo / 2);
+      caja(g, enX ? w : d + .06, .08, enX ? d + .06 : d, M.marco, 0, h - .04, 0);
+      caja(g, enX ? w : d + .06, .1, enX ? d + .06 : d, M.marco, 0, .05, 0);
+      break;
+    }
     default: return null;
   }
   return g;
@@ -302,6 +319,18 @@ export function decoracionArena(mapa, ligero) {
       for (let x = -18; x <= 18; x += 2) caja(g, .014, .004, 49, M.metal, x, .005, 0);
       break;
     }
+    case 'torre': {
+      // Estanque arriba de la torre central y patas metálicas.
+      colocar(g, new THREE.CylinderGeometry(3.1, 3.1, 3.2, ligero ? 12 : 24), M.chapa, 0, 8.1, 0);
+      colocar(g, new THREE.ConeGeometry(3.3, 1.2, ligero ? 12 : 24), M.techoRojo, 0, 10.3, 0);
+      for (const [x, z] of [[1.95, 1.95], [-1.95, 1.95], [1.95, -1.95], [-1.95, -1.95]]) caja(g, .16, 3.2, .16, M.metal, x, 8.1, z);
+      break;
+    }
+    case 'muelle': {
+      for (const a of mapa.agua ?? []) caja(g, a.hw * 2, .05, a.hd * 2, M.aguaBaja, a.x, .03, a.z);
+      for (const s of [-1, 1]) for (let z = -22; z <= 22; z += 4) caja(g, .3, .9, .3, M.madera, s * 13, .45, z);
+      break;
+    }
     case 'casas': {
       caja(g, 5.9, .03, 39.8, M.cemento, 0, .005, 0);
       for (const s of [-1, 1]) {
@@ -324,6 +353,8 @@ export function ambienteArena(mapa, ligero) {
     case 'rapanui': return { piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, niebla: [0xa4bac5, 68, 280] };
     case 'calle': return { piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, niebla: [0xaeb0b2, 46, 145] };
     case 'mall': return { piso: M.pisoMall, exterior: M.cemento, cielo: 0xa6b4c3, interior: true, extra: ligero ? .36 : .48 };
+    case 'torre': return { piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, niebla: [0xb4b8b6, 48, 160] };
+    case 'muelle': return { piso: M.madera, exterior: M.agua, cielo: 0x7fa9cf, horizonte: 0xd3e2e8, niebla: [0xa9bfc9, 52, 200] };
     case 'casas': return { piso: M.pasto, exterior: M.pasto, cielo: 0x879cbd, horizonte: 0xefe0cc, niebla: [0xb7b5ad, 53, 185] };
     default: return null;
   }

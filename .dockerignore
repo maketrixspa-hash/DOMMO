@@ -1,0 +1,9 @@
+node_modules
+dist
+datos
+docs
+client
+tests
+tools
+*.jpg
+*.png

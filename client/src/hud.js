@@ -143,6 +143,26 @@ export class Hud {
 
   dano() { this.tDano = 0.8; }
 
+  // Instrucción de la primera partida guiada (html o null para quitarla).
+  tutorial(html) {
+    if (!this.cajaTutorial) {
+      this.cajaTutorial = Object.assign(document.createElement('div'), { className: 'hud-tutorial' });
+      this.raiz.append(this.cajaTutorial);
+    }
+    this.cajaTutorial.hidden = !html;
+    if (html && this.cajaTutorial.innerHTML !== html) this.cajaTutorial.innerHTML = html;
+  }
+
+  // Rótulo de la cámara de la muerte.
+  camaraMuerte(activa, nombre = 'Rival') {
+    if (!this.rotuloMuerte) {
+      this.rotuloMuerte = Object.assign(document.createElement('div'), { className: 'hud-camara-muerte' });
+      this.raiz.append(this.rotuloMuerte);
+    }
+    this.rotuloMuerte.hidden = !activa;
+    if (activa) this.rotuloMuerte.textContent = `Así te vio ${nombre}`;
+  }
+
   danoDesde(x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     this.fuenteDano = { x, z };

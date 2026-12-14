@@ -58,6 +58,22 @@ export function conectarTorneos(opciones, entrar) {
       horario: inicio ? new Date(inicio).getTime() : null });
   };
   porId('ver-torneo').onclick = () => actualizar();
+  // Copa semanal: se carga su cuadro en el panel de abajo y se muestra la tabla de campeones.
+  porId('ver-copa-semanal').onclick = async () => {
+    const caja = porId('estado-copa-semanal');
+    caja.textContent = 'Cargando la copa…';
+    try {
+      const copa = await api('torneo/semanal');
+      caja.textContent = `${copa.nombre} · ${ARMAS[copa.arma].nombre} · ${MAPAS[copa.mapa].nombre} · ${new Date(copa.horario).toLocaleString('es-CL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${copa.inscritos}/${copa.cupos} inscritos`;
+      const filas = [
+        ...copa.campeones.ranking.map((r, i) => `${i + 1}. ${r.alias} · ${r.copas} copa${r.copas > 1 ? 's' : ''}`),
+        ...copa.campeones.ultimas.map((u) => `${u.nombre}: campeón ${u.campeon}${u.finalista ? `, finalista ${u.finalista}` : ''}`),
+      ];
+      porId('campeones-semanales').replaceChildren(...(filas.length ? filas : ['Todavía no hay campeones: ¡sé el primero!']).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+      campo.value = copa.codigo;
+      void actualizar();
+    } catch (e) { caja.textContent = MENSAJES[e.message] ?? textoError(e.message); }
+  };
   inscribir.onclick = () => actualizar('inscribir');
   return (codigo) => {
     if (codigo) campo.value = codigo;
