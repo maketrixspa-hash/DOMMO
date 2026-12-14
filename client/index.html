@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./src/estilos.css" />
   <link rel="stylesheet" href="./src/portada.css" />
   <link rel="stylesheet" href="./src/arena.css" />
+  <link rel="stylesheet" href="./src/inicio.css" />
 </head>
 <body class="juego">
   <!-- Logo de DOMO: dos paralelogramos, uno lleno y uno de contorno (el duelo 1 vs. 1). Mismo dibujo que los íconos. -->
@@ -38,37 +39,74 @@
 
   <div class="pantalla" id="menu">
     <div class="menu-imagen" aria-hidden="true"></div>
-    <header class="cabecera-domo">
-      <button type="button" id="inicio-domo" class="marca-domo" aria-label="Inicio de DOMO"><svg class="logo-domo" aria-hidden="true" focusable="false"><use href="#logo-domo"></use></svg> DOMO</button>
+    <!-- Íconos propios del riel del inicio. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="ico-jugar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M10 7.5v9l7-4.5z" fill="#1b1323"/></symbol>
+      <symbol id="ico-copa" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.8V18h3v3H8v-3h3v-3.2A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V5h3zm-1 4v1a2 2 0 0 0 1.4 1.9L7 7zm12 0-.4 2.9A2 2 0 0 0 18 8V7z"/></symbol>
+      <symbol id="ico-maletin" viewBox="0 0 24 24"><path fill="currentColor" d="M9 3h6a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v4h-8v-1h-4v1H2V8a2 2 0 0 1 2-2h3V5a2 2 0 0 1 2-2m0 3h6V5H9zM2 14h8v2h4v-2h8v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="ico-amigos" viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8m7.5 0a3.5 3.5 0 0 0 0-7 3.5 3.5 0 0 0 0 7M1 20c0-3.9 3.6-7 8-7s8 3.1 8 7v1H1zm17.2 1H23v-1c0-3.1-2.6-5.7-6-6.2a8.8 8.8 0 0 1 2.2 6.2z"/></symbol>
+      <symbol id="ico-ajustes" viewBox="0 0 24 24"><path fill="currentColor" d="m13.7 2 .5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7.5-2.6zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7"/></symbol>
+      <symbol id="ico-cuenta" viewBox="0 0 24 24"><path fill="currentColor" d="M11 2h2v10h-2z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7.2 5.6a8 8 0 1 0 9.6 0"/></symbol>
+      <symbol id="ico-descargar" viewBox="0 0 24 24"><path fill="currentColor" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v3H4z"/></symbol>
+      <symbol id="ico-vivo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2m14.2 0a10 10 0 0 0 0-14.2"/></symbol>
+    </svg>
+    <header class="cabecera-domo riel-domo">
+      <button type="button" id="inicio-domo" class="marca-domo" aria-label="Inicio de DOMO" title="Inicio"><svg class="logo-domo" aria-hidden="true" focusable="false"><use href="#logo-domo"></use></svg><span class="texto-riel">DOMO</span></button>
       <nav aria-label="Opciones de DOMO">
-        <button type="button" id="alternar-pantalla-completa" data-pantalla-completa><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa">Pantalla completa</span></button>
-        <button type="button" id="abrir-ajustes" data-abrir-config><span aria-hidden="true">⚙</span> Configuración</button>
-        <button type="button" id="abrir-progreso" hidden>Progreso</button>
-        <button type="button" id="abrir-amigos" hidden>Amigos</button>
-        <button type="button" id="instalar-app" hidden>Instalar DOMO</button>
-        <button type="button" id="abrir-cuenta" title="Invitado">Cuenta</button>
+        <button type="button" class="riel-jugar" data-abrir="competitiva" title="Jugar" aria-label="Jugar"><svg aria-hidden="true"><use href="#ico-jugar"/></svg><span class="texto-riel">Jugar</span></button>
+        <button type="button" data-abrir="torneos" title="Torneos" aria-label="Torneos"><svg aria-hidden="true"><use href="#ico-copa"/></svg><span class="texto-riel">Torneos</span></button>
+        <button type="button" id="abrir-progreso" title="Progreso, pase y tienda" aria-label="Progreso, pase y tienda" hidden><svg aria-hidden="true"><use href="#ico-maletin"/></svg><span class="texto-riel">Progreso</span></button>
+        <button type="button" id="abrir-amigos" title="Amigos" aria-label="Amigos" hidden><svg aria-hidden="true"><use href="#ico-amigos"/></svg><span class="texto-riel">Amigos</span></button>
+        <button type="button" id="instalar-app" title="Instalar DOMO" aria-label="Instalar DOMO" hidden><svg aria-hidden="true"><use href="#ico-descargar"/></svg><span class="texto-riel">Instalar</span></button>
+        <button type="button" id="alternar-pantalla-completa" data-pantalla-completa title="Pantalla completa"><span class="icono-pantalla-completa" aria-hidden="true">⛶</span><span class="texto-pantalla-completa texto-riel">Pantalla completa</span></button>
+        <button type="button" id="abrir-ajustes" data-abrir-config title="Configuración" aria-label="Configuración"><svg aria-hidden="true"><use href="#ico-ajustes"/></svg><span class="texto-riel">Configuración</span></button>
       </nav>
+      <button type="button" id="abrir-cuenta" class="riel-cuenta" title="Invitado" aria-label="Cuenta"><svg aria-hidden="true"><use href="#ico-cuenta"/></svg><span class="texto-riel">Cuenta</span></button>
       <span id="resumen-cuenta" hidden>Invitado</span>
     </header>
     <main class="portada-domo" id="portada-domo">
-      <div class="portada-texto">
+      <h1 class="solo-lectores">DOMO · Duelo táctico 1 vs. 1</h1>
+      <section class="columna-inicio" aria-label="Novedades, en vivo y tienda">
+        <section class="bloque-inicio novedades-inicio" aria-labelledby="titulo-novedades">
+          <h2 id="titulo-novedades"><svg aria-hidden="true"><use href="#logo-domo"/></svg>Novedades</h2>
+          <button type="button" id="cartel-evento" class="cartel-evento" hidden></button>
+          <ol class="lista-novedades" id="lista-novedades"></ol>
+        </section>
+        <section class="bloque-inicio vivo-inicio" aria-labelledby="titulo-vivo">
+          <h2 id="titulo-vivo"><svg aria-hidden="true"><use href="#ico-vivo"/></svg>En vivo</h2>
+          <div class="fila-vivo">
+            <p class="actividad-portada" id="actividad-portada" hidden><i aria-hidden="true"></i><span></span></p>
+            <button type="button" class="copa-vivo" id="copa-vivo" data-abrir="torneos" hidden></button>
+          </div>
+        </section>
+        <section class="bloque-inicio tienda-inicio" aria-label="Tienda">
+          <div class="pestanas-tienda-inicio" role="tablist" aria-label="Catálogo">
+            <button type="button" role="tab" data-catalogo="tienda" aria-selected="true">Tienda</button>
+            <button type="button" role="tab" data-catalogo="pase" aria-selected="false">Pase</button>
+            <button type="button" role="tab" data-catalogo="evento" aria-selected="false">Evento</button>
+          </div>
+          <div class="carrusel-inicio">
+            <button type="button" class="flecha-carrusel" data-mover="-1" aria-label="Anteriores">‹</button>
+            <ul class="vitrina-inicio" id="vitrina-inicio"></ul>
+            <button type="button" class="flecha-carrusel" data-mover="1" aria-label="Siguientes">›</button>
+          </div>
+        </section>
+      </section>
+      <section class="accion-inicio" aria-label="Jugar">
         <p class="etiqueta-domo">Duelo táctico <span>1 vs. 1</span></p>
-        <h1><svg class="logo-portada" aria-hidden="true"><use href="#logo-domo"/></svg>DOMO</h1>
         <p class="portada-descripcion">Un rival, una ronda a la vez. Gana tres y sube en el ranking.</p>
-        <button type="button" id="cartel-evento" class="cartel-evento" hidden></button>
         <button type="button" class="buscar-rapido" id="buscar-rapido">
           <span class="buscar-rapido-titulo">Buscar partida</span>
           <span class="buscar-rapido-detalle" id="buscar-rapido-detalle">Competitivo · tu equipamiento</span>
         </button>
-        <p class="actividad-portada" id="actividad-portada" hidden><i aria-hidden="true"></i><span></span></p>
         <div class="acciones-portada">
           <button type="button" data-abrir="competitiva">Cambiar arma</button>
           <button type="button" data-abrir="linea">Sala privada</button>
           <button type="button" data-abrir="practica">Entrenar</button>
           <button type="button" id="jugar-tutorial" class="destacado" hidden>Primera partida guiada · 3 min</button>
         </div>
-      </div>
-      <div class="portada-mapa"><span>Patio Ferroviario</span><strong>Patio Sur</strong></div>
+      </section>
+      <aside class="riel-amigos" id="riel-amigos" aria-label="Tu perfil y tus amigos"></aside>
     </main>
     <div class="menu panel-domo" id="panel-domo" hidden>
       <div class="panel-cabecera">

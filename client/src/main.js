@@ -35,6 +35,7 @@ import { conectarCartelEvento, eventoVigente } from './evento.js';
 import { conectarInstalable } from './instalable.js';
 import { medirRendimiento, mostrarRendimiento } from './rendimiento.js';
 import { conectarPantallaCompleta } from './pantallaCompleta.js';
+import { conectarInicio } from './inicio.js';
 
 const $ = (s) => document.querySelector(s);
 const CLAVE = 'dommo.opciones.v1';
@@ -368,6 +369,7 @@ function mostrarPortada() {
   if (!$('#panel-domo').hidden) desplazamientoPanel.set(modo, $('#menu').scrollTop);
   $('#portada-domo').hidden = false;
   void pintarActividad(); // equipamiento recién elegido y gente buscando
+  document.dispatchEvent(new Event('domo:portada')); // el inicio refresca la copa semanal
   $('#panel-domo').hidden = true;
   $('#menu').classList.remove('panel-abierto');
   $('#menu').scrollTop = 0;
@@ -1089,6 +1091,14 @@ conectarAmigos({
 });
 $('#invitar-amigo-sala').onclick = () => abrirAmigos();
 conectarRankingRegional();
+// Inicio: novedades, en vivo, vitrina de la tienda y riel de amigos.
+conectarInicio({
+  abrirModo: (m) => { if (m === 'competitiva' || m === 'linea') void prepararMicrofono(); elegirModo(m); },
+  practicarMapa: (id) => { opciones.mapa = id; guardar(); marcar(); elegirModo('practica'); },
+  abrirProgreso: (destino) => abrirProgreso(destino),
+  abrirAmigos: () => abrirAmigos(),
+  abrirCuenta: () => $('#abrir-cuenta').click(),
+});
 conectarInstalable({ aviso: avisoBreve });
 // Cartel del evento: abre sus misiones (con cuenta) o deja elegida la Calle Volcada para practicar.
 conectarCartelEvento($('#cartel-evento'), () => {

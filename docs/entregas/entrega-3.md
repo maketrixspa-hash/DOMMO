@@ -4,6 +4,50 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Inicio nuevo: riel de íconos, novedades, en vivo, tienda y amigos · 14 de diciembre de 2026
+
+El usuario pidió que el inicio tuviera la distribución de la imagen de referencia que envió. Tomé solo la distribución: los íconos, textos, colores, imágenes y contenido son propios de DOMO.
+
+**Distribución**
+- **Riel izquierdo de íconos**, de arriba abajo:
+  - el logo, que vuelve al inicio;
+  - Jugar (abre el competitivo), Torneos, Progreso (pase y tienda), Amigos e Instalar;
+  - Pantalla completa y Configuración;
+  - abajo, Cuenta.
+  - Son los mismos botones de antes (mismos `id`) con íconos SVG propios; el nombre queda para lectores de pantalla y como globo al pasar el mouse.
+- **Columna izquierda en tres bloques de vidrio:**
+  - **Novedades:** el cartel del evento y una lista con imagen, fecha, título y resumen de los cambios recientes (escopeta y subfusil, granadas, placas, Año Nuevo, Torre de Agua, Muelle de Vidrio y copa semanal). Cada una abre lo suyo: el modo, la práctica en ese mapa, o el perfil o el evento.
+  - **En vivo:** cuántos buscan y juegan ahora, y la copa semanal con día, arma, mapa e inscritos (`GET /api/torneo/semanal`). Al tocar la copa se abre Torneos.
+  - **Tienda:** pestañas Tienda, Pase y Evento, con un carrusel de los artículos del catálogo: aspectos de arma (una silueta de rifle propia con su color), tarjetas y títulos, cada uno con su precio en fichas. Un toque abre la tienda del progreso, o el ingreso si no hay cuenta.
+- **Centro:** el personaje de la portada en grande, con "Buscar partida" y los botones Cambiar arma, Sala privada y Entrenar abajo a la derecha.
+- **Riel derecho:**
+  - arriba, tu inicial, que abre el perfil, y tu rango;
+  - debajo, cuántos amigos están en línea y la inicial de cada uno con un punto de estado: verde en línea, coral jugando, amarillo buscando;
+  - al final, un "+" para agregar amigos.
+  - Usa la misma lista que ya pedía `client/src/amigos.js`, que ahora la avisa con el evento `domo:amigos`.
+
+**Tamaños**
+- Celular en horizontal (844×390): rieles más angostos y novedades de una línea. "En vivo" ocupa una fila y la tienda muestra tarjetas chicas.
+- Celular vertical: primero los amigos, después "Buscar partida" y después la columna.
+- El panel de modos y la pantalla de ingreso no cambiaron, salvo que el panel se corre para dejar ver el riel.
+
+**Archivos:** `client/index.html`, `client/src/inicio.js` (nuevo), `client/src/inicio.css` (nuevo, se carga después de `arena.css`), `client/src/main.js` y `client/src/amigos.js`.
+
+**Pruebas**
+- En un servidor de prueba (puerto 8791) con una compilación aparte, sin tocar el del túnel. Usé una cuenta de prueba con dos amigos, a 1920×1080, 1366×768, 844×390 y 390×844.
+- Revisado:
+  - los clics de las novedades (Torre de Agua deja elegida la práctica en ese mapa);
+  - las tres pestañas de la tienda (13 artículos a la venta, 5 del pase, 3 del evento);
+  - la copa, que abre Torneos;
+  - el riel derecho, que abre el perfil y los amigos;
+  - un artículo de la tienda, que abre la tienda del progreso;
+  - el ▶, que abre el competitivo;
+  - el panel, que no queda debajo del riel;
+  - la pantalla de ingreso, igual que antes.
+- `npm test`: 158 de 158.
+- Capturas en `docs/capturas/inicio-nuevo-pc.png` y `docs/capturas/inicio-nuevo-celular.png`, que no se suben a GitHub.
+- Pendiente: probarlo en un celular real.
+
 ### Prueba completa con la cuenta ClaudePrueba y arreglo del mapa de noche o al atardecer · 14 de diciembre de 2026
 
 Probé todos los cambios con la cuenta de prueba fija, en el servidor del PC (el mismo que usa Vercel por el túnel), a 844×390 con controles táctiles.

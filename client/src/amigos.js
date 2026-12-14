@@ -125,7 +125,11 @@ function mensaje(texto, bien = false) {
 function pintarInsignia() {
   const n = (datos?.recibidas.length ?? 0) + (datos?.invitaciones.length ?? 0);
   const conectados = datos?.amigos.filter((a) => a.estado !== 'desconectado').length ?? 0;
-  $('#abrir-amigos').innerHTML = `Amigos${conectados ? ` <small>${conectados} en línea</small>` : ''}${n ? ` <b class="insignia-amigos">${n}</b>` : ''}`;
+  const b = $('#abrir-amigos');
+  b.innerHTML = `<svg aria-hidden="true"><use href="#ico-amigos"/></svg><span class="texto-riel">Amigos${conectados ? ` <small>${conectados} en línea</small>` : ''}</span>${n ? ` <b class="insignia-amigos">${n}</b>` : ''}`;
+  b.setAttribute('aria-label', `Amigos${conectados ? `, ${conectados} en línea` : ''}${n ? `, ${n} pendientes` : ''}`);
+  // El riel de amigos del inicio usa la misma lista.
+  document.dispatchEvent(new CustomEvent('domo:amigos', { detail: datos }));
 }
 
 function avisarInvitaciones() {
