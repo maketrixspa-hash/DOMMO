@@ -50,7 +50,10 @@ Pedido del usuario (con capturas de un iPhone en horizontal): (1) en el inicio, 
   - todas las puertas de todos los mapas se abren y se cierran desde ambos lados.
 - Navegador (práctica en el panel, 1280×720): se vieron el vagón por fuera (pasadizo con vista al otro andén), por dentro (aviso "E Cerrar puerta") y con la puerta cerrada, además del local del mall, la casa, el paradero, el contenedor de la calle, la caseta del muelle y la nave de la central. A 844×390 con controles táctiles: muerto y con munición 0 ya no aparece "Sin munición". No hay errores de consola (salvo el aviso conocido del service worker).
 - Pendiente: probar en un iPhone real. El panel no puede simular los márgenes seguros, así que el inicio y los botones se verificaron con cálculo, no en pantalla.
-- En línea: el servidor de juego del PC sigue con el código anterior hasta reiniciarlo, y Vercel sigue sin estas versiones.
+- **Publicado (con autorización del usuario):**
+  - Servidor de juego del PC: reiniciado con esta versión (puerto 8790, `datos/tunel.json`), ahora como proceso aparte con registro en `datos/servidor-8790.log`. `/salud` responde 200 en local y por el túnel, con el mismo enlace. La cuenta ClaudePrueba sigue iniciada.
+  - Vercel: producción con el commit a3494b9 (https://dommo-three.vercel.app), en estado READY. `/` y `/plantel.html` responden 200, y el código apunta al mismo túnel.
+  - Falta un duelo en línea real entre dos personas con los mapas nuevos, y probarlo en un iPhone.
 
 ### Rondas de 2 minutos con bomba y muerte súbita; dos mapas largos solo de francotirador · 14 de diciembre de 2026
 
