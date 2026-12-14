@@ -48,6 +48,11 @@ El usuario pidió que el inicio tuviera la distribución de la imagen de referen
 - Capturas en `docs/capturas/inicio-nuevo-pc.png` y `docs/capturas/inicio-nuevo-celular.png`, que no se suben a GitHub.
 - Pendiente: probarlo en un celular real.
 
+**Publicado** (con la aprobación del usuario)
+- Vercel: despliegue `dpl_Dph9NDJuRfLpEcWqJvNAotYXYza2` (commit `16de992`), en estado READY. https://dommo-three.vercel.app ya sirve el inicio nuevo y sigue apuntando al servidor del túnel.
+- Servidor del PC: `dist/` recompilado. El puerto 8790 y el enlace del túnel ya muestran el inicio nuevo, sin reiniciar el servidor.
+- Comprobado: la copa semanal responde por el túnel desde el origen de Vercel, y las imágenes de las novedades cargan en Vercel.
+
 ### Prueba completa con la cuenta ClaudePrueba y arreglo del mapa de noche o al atardecer · 14 de diciembre de 2026
 
 Probé todos los cambios con la cuenta de prueba fija, en el servidor del PC (el mismo que usa Vercel por el túnel), a 844×390 con controles táctiles.
