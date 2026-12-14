@@ -11,7 +11,7 @@ import { conectarTeclado, bloquearPuntero, TECLA_VOZ } from './entrada/teclado.j
 import { conectarTactil, esTactil } from './entrada/tactil.js';
 import { conectarConfiguracion } from './configuracion.js';
 import { conectarAjustesEntrada } from './entrada/ajustes.js';
-import { conectarCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
+import { conectarCuenta, exigirCuenta, tokenCuenta, cuentaActual, refrescarCuenta, api, textoError, alCambiarCuenta } from './cuenta.js';
 import { desglose, clp, REGLA_REDONDEO } from '../../shared/apuesta.js';
 import { MINIJUEGOS } from '../../shared/minijuegos.js';
 import { ARMAS, esArma } from '../../shared/constantes.js';
@@ -1146,30 +1146,34 @@ $('#minijuego-unir').onclick = () => {
   pedirDesafio('minijuego/unir', { codigo });
 };
 
-// ?auto inicia directo (útil para pruebas y para abrir el prototipo desde un enlace).
-if (params.has('minijuego')) {
-  opciones.minijuego = params.get('minijuego') === 'recorrido' ? 'recorrido' : 'punteria';
-  elegirModo('minijuegos');
-  pedirDesafio('minijuego/desafio', { tipo: opciones.minijuego, modo: 'solo' });
-} else if (params.has('auto')) {
-  if (['A', 'B'].includes(params.get('lado'))) opciones.lado = params.get('lado');
-  if (['reactivo', 'patrulla', 'quieto'].includes(params.get('rival'))) opciones.rival = params.get('rival');
-  empezar();
-} else {
-  const invitacion = params.get('sala')?.toUpperCase();
-  const tieneCodigo = /^[A-Z2-9]{5}$/.test(invitacion ?? '');
-  salaActiva = true;
-  if (!tieneCodigo && red.restaurar()) {
-    elegirModo('linea');
-    mostrarSala();
+// Antes de jugar hay que ingresar con la cuenta: así el alias, el rango y la billetera ya están cargados.
+function arrancar() {
+  // ?auto inicia directo (útil para pruebas y para abrir el prototipo desde un enlace).
+  if (params.has('minijuego')) {
+    opciones.minijuego = params.get('minijuego') === 'recorrido' ? 'recorrido' : 'punteria';
+    elegirModo('minijuegos');
+    pedirDesafio('minijuego/desafio', { tipo: opciones.minijuego, modo: 'solo' });
+  } else if (params.has('auto')) {
+    if (['A', 'B'].includes(params.get('lado'))) opciones.lado = params.get('lado');
+    if (['reactivo', 'patrulla', 'quieto'].includes(params.get('rival'))) opciones.rival = params.get('rival');
+    empezar();
   } else {
-    salaActiva = false;
-    if (tieneCodigo || params.get('modo') === 'linea') elegirModo('linea');
-    if (tieneCodigo) $('#codigo').value = invitacion;
-    const torneo = params.get('torneo')?.toUpperCase();
-    if (!tieneCodigo && /^[0-9A-F]{8}$/.test(torneo ?? '')) { elegirModo('torneos'); actualizarTorneo(torneo); }
-    if (!tieneCodigo && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      try { if (!localStorage.getItem('domo.intro2030')) abrirIntro(); } catch { /* almacenamiento opcional */ }
+    const invitacion = params.get('sala')?.toUpperCase();
+    const tieneCodigo = /^[A-Z2-9]{5}$/.test(invitacion ?? '');
+    salaActiva = true;
+    if (!tieneCodigo && red.restaurar()) {
+      elegirModo('linea');
+      mostrarSala();
+    } else {
+      salaActiva = false;
+      if (tieneCodigo || params.get('modo') === 'linea') elegirModo('linea');
+      if (tieneCodigo) $('#codigo').value = invitacion;
+      const torneo = params.get('torneo')?.toUpperCase();
+      if (!tieneCodigo && /^[0-9A-F]{8}$/.test(torneo ?? '')) { elegirModo('torneos'); actualizarTorneo(torneo); }
+      if (!tieneCodigo && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        try { if (!localStorage.getItem('domo.intro2030')) abrirIntro(); } catch { /* almacenamiento opcional */ }
+      }
     }
   }
 }
+exigirCuenta(arrancar);

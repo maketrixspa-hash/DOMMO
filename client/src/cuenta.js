@@ -43,6 +43,8 @@ const NOMBRES_RES = { victoria: 'Victoria', derrota: 'Derrota', sin_ganador: 'Si
 let token = null;
 try { token = localStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ }
 let actual = null; // { cuenta, billetera }
+let ultimoError = null; // motivo del último fallo al cargar la cuenta (p. ej. sin_servidor)
+let alEntrar = null; // qué hacer cuando la puerta de ingreso deja pasar
 const oyentes = new Set();
 
 export const tokenCuenta = () => token;
@@ -75,8 +77,9 @@ export async function api(ruta, cuerpo) {
 function avisar() { for (const f of oyentes) f(actual); pintarBarra(); }
 
 export async function refrescarCuenta() {
+  ultimoError = null;
   if (!token) { actual = null; avisar(); return null; }
-  try { actual = await api('yo'); } catch { actual = null; }
+  try { actual = await api('yo'); } catch (e) { actual = null; ultimoError = e.message; }
   avisar();
   return actual;
 }
@@ -167,7 +170,46 @@ async function pintarDentro() {
 function pintarCuenta() {
   $('#cuenta-fuera').hidden = !!actual;
   $('#cuenta-dentro').hidden = !actual;
+  // Sin sesión no se puede volver al menú: primero hay que ingresar (o crear la cuenta).
+  const puerta = !actual;
+  $('#pantalla-cuenta').classList.toggle('puerta', puerta);
+  $('#puerta-cuenta').hidden = !puerta;
+  $('#volver-cuenta').hidden = puerta;
+  $('#titulo-cuenta').textContent = puerta ? 'Ingresa para jugar' : 'Cuenta';
   if (actual) pintarDentro();
+}
+
+// Puerta de ingreso: al abrir el juego se carga la cuenta (perfil, rango y billetera) antes de mostrar el menú.
+// Sin sesión válida se queda en esta pantalla hasta ingresar o crear la cuenta; luego sigue con continuar().
+export async function exigirCuenta(continuar) {
+  alEntrar = continuar ?? alEntrar;
+  $('#menu').hidden = true;
+  $('#pantalla-cuenta').hidden = false;
+  for (const id of ['#cuenta-fuera', '#cuenta-dentro', '#puerta-cuenta', '#volver-cuenta', '#reintentar-cuenta']) $(id).hidden = true;
+  $('#titulo-cuenta').textContent = 'DOMO';
+  $('#cargando-cuenta').hidden = false;
+  mostrarAviso('');
+  await refrescarCuenta();
+  $('#cargando-cuenta').hidden = true;
+  if (actual) { entrarAlJuego(); return; }
+  if (ultimoError === 'sin_servidor') {
+    $('#titulo-cuenta').textContent = 'Sin conexión';
+    mostrarAviso(`${textoError('sin_servidor')} Tu cuenta se carga desde el servidor: revisa la conexión y reintenta.`);
+    $('#reintentar-cuenta').hidden = false;
+    return;
+  }
+  pintarCuenta();
+  if (ultimoError === 'sin_sesion') mostrarAviso(textoError('sin_sesion'));
+  $('#form-ingresar [name=usuario]')?.focus({ preventScroll: true });
+}
+
+function entrarAlJuego() {
+  $('#pantalla-cuenta').classList.remove('puerta');
+  $('#pantalla-cuenta').hidden = true;
+  $('#menu').hidden = false;
+  const seguir = alEntrar;
+  alEntrar = null;
+  seguir?.();
 }
 
 export function abrirCuenta() {
@@ -181,7 +223,8 @@ function datos(form) { return Object.fromEntries(new FormData(form).entries()); 
 
 export function conectarCuenta() {
   $('#abrir-cuenta').onclick = abrirCuenta;
-  $('#volver-cuenta').onclick = () => { $('#pantalla-cuenta').hidden = true; $('#menu').hidden = false; };
+  $('#volver-cuenta').onclick = () => { if (!actual) return; $('#pantalla-cuenta').hidden = true; $('#menu').hidden = false; };
+  $('#reintentar-cuenta').onclick = () => exigirCuenta();
   $('#monto-apuesta').oninput = actualizarDesglose;
   document.querySelectorAll('[data-form]').forEach((b) => {
     b.onclick = () => {
@@ -195,7 +238,9 @@ export function conectarCuenta() {
       const r = await api(ruta, datos(form));
       fijarToken(r.token);
       form.reset();
+      const puerta = $('#pantalla-cuenta').classList.contains('puerta');
       await refrescarCuenta();
+      if (puerta && actual) { entrarAlJuego(); return; }
       pintarCuenta();
       mostrarAviso(ruta === 'registro' ? 'Cuenta creada. Tus primeras 5 partidas competitivas calibran tu rango.' : 'Sesión iniciada.', true);
     } catch (e) { mostrarAviso(textoError(e.message)); }
@@ -248,5 +293,4 @@ export function conectarCuenta() {
     pintarCuenta();
     mostrarAviso('Sesión cerrada.');
   };
-  refrescarCuenta();
 }

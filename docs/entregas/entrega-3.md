@@ -4,6 +4,29 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Ingresar con la cuenta antes de jugar · 13 de diciembre de 2026
+
+**Pedido.** Hay que ingresar a la cuenta antes de comenzar el juego, para que cargue toda su información antes.
+
+**Qué cambió.**
+- Al abrir el juego aparece primero la pantalla de cuenta ("Ingresa para jugar"): Ingresar, Crear cuenta o Recuperar acceso.
+- No se puede volver al menú sin sesión: el botón Volver queda oculto.
+- Con una sesión guardada en el navegador, muestra "Cargando tu cuenta…", carga el perfil (alias, rango, puntaje y billetera de prueba) desde el servidor y recién entonces abre el menú, con el alias ya puesto.
+- Si la sesión venció, lo avisa y pide ingresar de nuevo.
+- Si no hay conexión con el servidor, lo dice y ofrece **Reintentar**.
+- Lo que antes se hacía al abrir la página espera a que la cuenta esté cargada: unirse por invitación (`?sala=`), volver a una sala en curso, abrir un torneo por enlace, la intro y los enlaces de prueba `?auto` y `?minijuego`.
+- Cerrar sesión vuelve a esta pantalla de ingreso.
+- Archivos: `client/src/cuenta.js` (`exigirCuenta`), `client/src/main.js` (el arranque pasa a `arrancar()`), `client/index.html` y `client/src/arena.css`.
+- **Límite:** el servidor todavía acepta jugadores sin cuenta. La exigencia está en la página. Si hace falta que el servidor también la exija, es un cambio aparte.
+
+**Prueba (navegador de la app, servidor de prueba aparte con datos temporales).**
+- Sin sesión, con un enlace de invitación: aparece la pantalla de ingreso, sin menú ni Volver.
+- Al crear una cuenta de prueba: entra al menú con el alias cargado, el resumen "Calibrando (0/5) · Disponible $0" y el código de la invitación ya puesto.
+- Al recargar la página: entra directo al menú.
+- Al cerrar sesión: vuelve a "Ingresa para jugar".
+- `npm test`: 112 de 112.
+- Captura: `docs/capturas/puerta-cuenta.jpg`.
+
 ### Botones táctiles corridos, interruptor de micrófono y barrida · 13 de diciembre de 2026
 
 **Botones que se activaban corridos (celular).**

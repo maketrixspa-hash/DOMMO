@@ -421,7 +421,9 @@
 
   <div class="pantalla" id="pantalla-cuenta" hidden>
     <div class="menu menu-cuenta">
-      <h2>Cuenta</h2>
+      <h2 id="titulo-cuenta">Cuenta</h2>
+      <p class="ayuda" id="puerta-cuenta" hidden>Ingresa con tu cuenta para jugar. Así se cargan tu alias, tu rango, tu billetera de prueba y tu historial antes de empezar.</p>
+      <p class="cargando-cuenta" id="cargando-cuenta" role="status" hidden>Cargando tu cuenta…</p>
       <div id="cuenta-fuera">
         <div class="fila" role="tablist">
           <button class="tarjeta activo" data-form="ingresar" type="button"><b>Ingresar</b></button>
@@ -481,7 +483,7 @@
         <div class="acciones"><button type="button" id="cerrar-sesion">Cerrar sesión</button></div>
       </div>
       <p id="aviso-cuenta" role="status" class="aviso-sala"></p>
-      <div class="acciones"><button type="button" id="volver-cuenta">Volver</button></div>
+      <div class="acciones"><button type="button" id="reintentar-cuenta" hidden>Reintentar</button><button type="button" id="volver-cuenta">Volver</button></div>
     </div>
   </div>
 

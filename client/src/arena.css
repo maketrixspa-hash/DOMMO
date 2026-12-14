@@ -222,3 +222,7 @@ button:disabled { opacity: .48; }
 @media (max-width: 650px), (max-height: 500px) { #configuracion .config { margin-top: 0; } }
 .muestra-mira .hud-mira i:nth-child(1) { top: -12px; } .muestra-mira .hud-mira i:nth-child(2) { top: 4px; }
 .muestra-mira .hud-mira i:nth-child(3) { left: -12px; } .muestra-mira .hud-mira i:nth-child(4) { left: 4px; }
+
+/* Puerta de ingreso: la cuenta se carga antes del menú. */
+.cargando-cuenta { margin: 18px 0; text-align: center; color: var(--texto-suave, #cbbfa8); }
+#pantalla-cuenta.puerta #volver-cuenta { display: none; }
