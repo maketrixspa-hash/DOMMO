@@ -1,8 +1,20 @@
 # DOMMO · Entrega 3 (y etapa 5): cuentas, rangos, billetera de prueba, Central Invernal y minijuegos
 
+
 ## Actualización jugable 2030 · 12 de diciembre de 2026
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
+
+### Publicados en Vercel los cambios del usuario: equipos, cámara de muerte y arte urbano · 15 de diciembre de 2026
+
+Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `ed9c1bc`):
+- **Nuevos:** `shared/equipos.js` (qué mapas admiten equipos), `client/src/camaraMuerte.js` (repetición de la muerte), `client/src/render/arteUrbano.js` y sus pruebas.
+- **Ajustados:** pantalla de inicio (Duelo táctico, Competitivo, Sala privada, Entrenar, Tutorial), juego en línea, HUD, locomoción y personajes, granadas, duelo y servidor.
+
+**Comprobado:**
+- `npm test`: 198 de 198. La compilación funciona.
+- Vercel: despliegue `dpl_2vnUTSG9Nz8tJ4W1Uxmr7FGoVpfS` en estado READY en dommo-three.vercel.app. La página nueva carga y sigue apuntando al túnel `supplemental-instrumental-collector-polls`, que responde `/salud`.
+- Servidor del PC: lo reinició otro proceso (PID 28860) a las 15:43, después del último cambio en el servidor y en `shared` (15:33). Por eso ya corre este código y no se tocó.
 
 ### Publicados los mapas prototipo del usuario: Cerro Portuario y cuatro barrios · 15 de diciembre de 2026
 
