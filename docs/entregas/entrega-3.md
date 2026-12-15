@@ -22,7 +22,12 @@ Código y archivos:
 
 **Publicado.** Vercel: despliegue `dpl_H37XecLDoGnjrca1VhAbMot7NS9r` en https://dommo-three.vercel.app.
 
-**Pendiente.** El servidor del PC (túnel) no se reinició, porque el pedido fue solo Vercel. Sigue con la versión anterior, que no conoce estos cinco mapas: una sala en línea en uno de ellos no va a funcionar hasta reiniciarlo. La práctica no depende del servidor.
+**Servidor del PC y túnel.** El usuario pidió reiniciar el servidor después de publicar.
+- En el puerto 8790 ya corría otro proceso (PID 27728). Este asistente no lo inició: partió a las 10:51, después del último cambio en los mapas (10:49), así que ya los carga. No se tocó. El proceso que había dejado este asistente (14784) ya no existía.
+- El túnel rápido anterior (`webmasters-encounter-palace-moreover`) murió por parte de Cloudflare («Tunnel not found»), así que Vercel no llegaba al PC.
+- Primer túnel nuevo: Cloudflare nunca activó su dirección (error 1016) y se cerró.
+- Segundo túnel: `https://supplemental-instrumental-collector-polls.trycloudflare.com` (protocolo http2) responde `/salud`. Ojo: el DNS del PC demora unos minutos en ver una dirección nueva.
+- Se actualizó `VITE_SERVIDOR` en Vercel y se volvió a publicar: despliegue `dpl_E2Hq6noxzBtCEWmNTMXnKVhFNGKV`.
 
 ### Sin bordes invisibles, roca central fuera de Costa Larga y todas las teclas del PC editables · 14 de diciembre de 2026
 
