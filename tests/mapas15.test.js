@@ -86,7 +86,7 @@ test('zonas ruidosas reflejadas y piezas nuevas sin romper la simetría', () => 
 });
 
 test('rotación competitiva: cada semana descansa un mapa distinto y vuelven todos', () => {
-  const total = Object.values(MAPAS).filter((m) => m.habilitado && !m.soloArma).length;
+  const total = Object.values(MAPAS).filter((m) => m.habilitado && !m.prototipo && !m.soloArma).length;
   const vistos = new Set();
   for (let s = 0; s < total; s++) {
     const { descansa, activos } = rotacionCompetitiva(s);

@@ -461,7 +461,10 @@ async function prepararModo(carga, importar, mapa, personajes, arma, tactil) {
   $('#carga-progreso').hidden = false;
   const [modulo, { cargarModelos }] = await Promise.all([importar(), import('./render/modelos.js')]);
   if (carga !== cargaActual) return null;
-  await cargarModelos({ mapa: mapa.id, personajes: personajes.length ? [...personajes, opciones.personaje] : [], armas: [arma], estricto: true, avance: (hechos, total) => {
+  const barrio = mapa.estiloBarrio
+    ? import('./render/materialesBarrios.js').then(m => m.prepararBarrio(mapa.estiloBarrio))
+    : null;
+  const modelos = cargarModelos({ mapa: mapa.id, personajes: personajes.length ? [...personajes, opciones.personaje] : [], armas: [arma], estricto: true, avance: (hechos, total) => {
     if (carga !== cargaActual) return;
     const barra = $('#carga-progreso');
     barra.max = total + 1; // la última unidad se completa al abrir la escena
@@ -469,6 +472,7 @@ async function prepararModo(carga, importar, mapa, personajes, arma, tactil) {
     $('#carga-estado').textContent = hechos < total ? `Recursos preparados ${hechos} de ${total}` : 'Construyendo la arena…';
     if (carga.rival && hechos === total) red.informarCarga(carga.rival, 'preparando');
   } });
+  await Promise.all([modelos, barrio]);
   await siguienteCuadro();
   await siguienteCuadro();
   return carga === cargaActual ? modulo : null;

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { barriosInternacionales } from '../shared/mapas/barriosInternacionales.js';
 import { crearServidor } from '../server/servidor.js';
 import { arenasNuevas } from '../shared/mapas/arenas.js';
 
@@ -154,7 +155,7 @@ test('dos clientes juegan en una sala privada: código, inicio, movimiento y mar
 test('las arenas (incluidas las de francotirador) abren un duelo privado y sincronizan arrastre y cuchillo', async () => {
   const { srv, puerto } = await montar();
   try {
-    await Promise.all(arenasNuevas.map(async (mapa) => {
+    await Promise.all([...arenasNuevas, ...barriosInternacionales].map(async (mapa) => {
       const pc = new Cliente(puerto), cel = new Cliente(puerto);
       try {
         await Promise.all([pc.abierto, cel.abierto]);
@@ -169,9 +170,12 @@ test('las arenas (incluidas las de francotirador) abren un duelo privado y sincr
         assert.equal(enJuego.ronda, 1);
         assert.equal(enJuego.jugadores.find((j) => j.id === sala.id).estado.z, mapa.apariciones.A.z);
         // El cliente no calcula el resultado del cambio para el rival: lo recibe del servidor.
-        pc.enviar({ t: 'ent', e: [{ n: 1, ronda: 1, arrastrarse: true, cambiarArma: true, adelante: 1 }] });
+        pc.enviar({ t: 'ent', e: [{ n: 1, ronda: 1, yaw: mapa.apariciones.A.yaw, arrastrarse: true, cambiarArma: true, adelante: 1 }] });
         const cambio = await cel.esperar((m) => m.t === 'estado' && m.jugadores.some((j) => j.id === sala.id && j.estado.tendido && j.arma === 'cuchillo'));
-        assert.ok(cambio.jugadores.find((j) => j.id === sala.id).estado.z < mapa.apariciones.A.z);
+        const movido = cambio.jugadores.find((j) => j.id === sala.id).estado;
+        const inicio = mapa.apariciones.A;
+        const avance = (inicio.x - movido.x) * Math.sin(inicio.yaw) + (inicio.z - movido.z) * Math.cos(inicio.yaw);
+        assert.ok(avance > 0, mapa.nombre);
       } finally {
         await Promise.all([pc.cerrar(), cel.cerrar()]);
       }

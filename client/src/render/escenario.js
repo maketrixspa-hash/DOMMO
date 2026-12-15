@@ -1,3 +1,6 @@
+import { decoracionBarrio, modeloBarrio } from './barrios.js';
+import { ambienteBarrio, iluminarBarrio } from './materialesBarrios.js';
+import { ambientePortuario, decoracionPortuaria, fondoPortuario, iluminarPortuario, modeloPortuario } from './portuario.js';
 // Construye la escena 3D a partir de los datos compartidos del mapa.
 // Modo "estilo": modelos detallados (props.js) con materiales físicos, luz de tarde y sombras de contacto.
 // Modo "bloqueo": colores por categoría + cuadrícula de 1 m, para medir.
@@ -74,7 +77,8 @@ function carasBodega(cxSur, w) {
 // Modelo visible de una caja del mapa (o null si otra pieza ya lo dibuja).
 function modeloDe(b, mapa) {
   const w = b.hw * 2, d = b.hd * 2, h = b.y1 - b.y0;
-  let extraRot = 0, g = modeloArena(b, mapa);
+  let extraRot = 0, g = mapa.id === 'cerro_portuario' && b.visual !== 'bloque'
+    ? modeloPortuario(b) : mapa.estiloBarrio ? modeloBarrio(b, mapa.estiloBarrio) : modeloArena(b, mapa);
   const sur = b.cz >= 0, oeste = b.cx < 0;
   if (!g) switch (b.visual ?? b.tipo) {
     case 'ninguno': case 'riel': return null;
@@ -162,7 +166,7 @@ function hornear(raiz, { sombras, tipo }) {
   const salida = [];
   for (const [mat, geos] of porMat) {
     const malla = new THREE.Mesh(mergeGeometries(geos, false), mat);
-    const esSombra = mat === materialesMapa().sombra;
+    const esSombra = mat === materialesMapa().sombra || mat.userData.sombraContacto;
     malla.castShadow = sombras && !esSombra && mat !== materialesMapa().lampara;
     malla.receiveShadow = sombras && !esSombra;
     malla.userData.tipo = tipo;
@@ -179,7 +183,9 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   for (const k of ['chapa', 'chapaVerde']) { M[k].side = THREE.DoubleSide; M[k].shadowSide = THREE.DoubleSide; }
   const grupo = new THREE.Group();
   const nieve = mapa.ambiente === 'nieve';
-  const ambiente = ambienteArena(mapa, ligero);
+  const portuario = mapa.id === 'cerro_portuario';
+  const barrio = mapa.estiloBarrio;
+  const ambiente = portuario ? ambientePortuario() : barrio ? ambienteBarrio(barrio) : ambienteArena(mapa, ligero);
 
   // ---------------------------------------------------------------- estilo
   const crudo = new THREE.Group(), crudoTechos = new THREE.Group();
@@ -231,7 +237,9 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   }
   // Vía central con balasto, durmientes y rieles con perfil.
   if (mapa.id === 'patio_ferroviario') crudo.add(via(70));
-  if (ambiente) crudo.add(decoracionArena(mapa, ligero));
+  if (portuario) crudo.add(decoracionPortuaria(), fondoPortuario());
+  else if (barrio) crudo.add(decoracionBarrio(mapa, ligero));
+  else if (ambiente) crudo.add(decoracionArena(mapa, ligero));
   else if (!ligero) crudo.add(construirDecoracion(mapa));
   const estilo = hornear(crudo, { sombras, tipo: 'estilo' });
   const techos = hornear(crudoTechos, { sombras, tipo: 'techo' });
@@ -263,11 +271,27 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
       grupo.add(p);
     }
   }
-  const exterior = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 1, 1), pisoExterior);
+  // En los barrios recortamos el exterior para que nunca cubra la calzada
+  // al mirar de frente a ras de suelo con poca precisión de profundidad.
+  let geoExterior;
+  if (barrio) {
+    const contorno = new THREE.Shape([
+      new THREE.Vector2(-450, -450), new THREE.Vector2(-450, 450),
+      new THREE.Vector2(450, 450), new THREE.Vector2(450, -450),
+    ]);
+    contorno.holes.push(sueloForma);
+    geoExterior = new THREE.ShapeGeometry(contorno);
+  } else {
+    geoExterior = new THREE.PlaneGeometry(900, 900);
+  }
+  const exterior = new THREE.Mesh(geoExterior, pisoExterior);
   exterior.rotation.x = -Math.PI / 2;
   exterior.position.y = -0.02;
   const uvE = exterior.geometry.attributes.uv;
-  for (let i = 0; i < uvE.count; i++) uvE.setXY(i, uvE.getX(i) * 900 / 3.2, uvE.getY(i) * 900 / 3.2);
+  const escalaExterior = (barrio ? 1 : 900) / 3.2;
+  for (let i = 0; i < uvE.count; i++) {
+    uvE.setXY(i, uvE.getX(i) * escalaExterior, uvE.getY(i) * (barrio ? -1 : 1) * escalaExterior);
+  }
   exterior.receiveShadow = sombras;
   grupo.add(exterior);
 
@@ -287,6 +311,8 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
 
   // ---------------------------------------------------------------- luz
   const luz = crearLuzTarde({ sombras, nieve, ligero, ambiente });
+  if (portuario) iluminarPortuario(luz);
+  if (barrio) iluminarBarrio(luz, barrio);
   grupo.add(luz.grupo);
   if (mapa.id === 'patio_ferroviario' && !ligero) {
     for (const lado of [-1, 1]) {
