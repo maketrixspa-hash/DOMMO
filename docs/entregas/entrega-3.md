@@ -4,6 +4,26 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Publicados los mapas prototipo del usuario: Cerro Portuario y cuatro barrios · 15 de diciembre de 2026
+
+Pedido del usuario: «publica en vercel los cambios que realice».
+
+**Qué había sin subir.** Cinco mapas nuevos marcados como prototipo (`prototipo: true`, fuera de la rotación competitiva):
+- `cerro_portuario` («Valpo»).
+- Cuatro barrios internacionales: `napoles`, `dubai`, `el_cairo` y `sidney`.
+
+Código y archivos:
+- Mapas: `shared/mapas/cerroPortuario.js` y `shared/mapas/barriosInternacionales.js`.
+- Dibujo: `client/src/render/barrios.js`, `callesBarrios.js`, `materialesBarrios.js`, `portuario.js`, `refugiosBarrios.js` y `vegetacionBarrios.js`.
+- Texturas WebP (3,2 MB) en `client/public/barrios/`. Son de Poly Haven, licencia CC0; las fuentes están en `FUENTES.txt`.
+- Cambios en `escenario.js`, `main.js` y `shared/mapas/index.js`, y pruebas nuevas.
+
+**Revisión antes de publicar.** `npm test`: 188 de 188. Build OK; las texturas quedan en `dist/barrios`. Se subió tal como estaba (commit f4bf651).
+
+**Publicado.** Vercel: despliegue `dpl_H37XecLDoGnjrca1VhAbMot7NS9r` en https://dommo-three.vercel.app.
+
+**Pendiente.** El servidor del PC (túnel) no se reinició, porque el pedido fue solo Vercel. Sigue con la versión anterior, que no conoce estos cinco mapas: una sala en línea en uno de ellos no va a funcionar hasta reiniciarlo. La práctica no depende del servidor.
+
 ### Sin bordes invisibles, roca central fuera de Costa Larga y todas las teclas del PC editables · 14 de diciembre de 2026
 
 Pedido del usuario: (1) sacar la roca grande del centro (captura con moáis atrás); (2) «estos botones tienen que ser editables y que no se repitan con otro», sobre la lista de teclas de la ayuda; (3) «casi todos los mapas tienen un borde invisible, tienen que tener el contorno lo más cercano al diseño posible», con una captura de balas pegadas en el aire junto a una roca.
