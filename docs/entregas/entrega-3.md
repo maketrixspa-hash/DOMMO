@@ -5,6 +5,14 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Publicadas en Vercel las animaciones de locomoción del usuario · 15 de diciembre de 2026
+
+Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `998f7fa`):
+- **Animaciones:** curvas de movimiento sacadas de Blender (`client/src/render/movimientos.json`, unos 27 kB) y su generador (`tools/blender/locomocion.py` y `locomocion.md`). Vienen de tomas de Mixamo; en el repositorio solo quedan las curvas muestreadas, no los archivos FBX.
+- **Ajustados:** `locomocion.js`, `personaje.js`, `brazos.js`, las fichas (`fichas.html`, `fichas.js`) y estilos.
+
+**Comprobado:** `npm test` da 200 de 200 y la compilación funciona. Vercel: despliegue `dpl_GhKYUvMRi77vAyyvamJLnDvsQ2eU` en estado READY en dommo-three.vercel.app. Las curvas nuevas están en el código publicado (`personaje-*.js`) y la página sigue apuntando al túnel del PC. El servidor del PC no cambia, porque estos archivos son solo del cliente.
+
 ### Publicados en Vercel los cambios del usuario: equipos, cámara de muerte y arte urbano · 15 de diciembre de 2026
 
 Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `ed9c1bc`):
