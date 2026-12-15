@@ -14,10 +14,10 @@ export const CONTROLES_PC = [
   { accion: 'comprar', nombre: 'Comprar chaleco', tipo: 'pulso', teclas: ['KeyB'] },
   { accion: 'saltar', nombre: 'Saltar', tipo: 'pulso', teclas: ['Space'] },
   { accion: 'agachar', nombre: 'Agacharse', tipo: 'hold', teclas: ['ControlLeft', 'KeyC'] },
-  { accion: 'arrastrarse', nombre: 'Arrastrarse (corriendo: barrida)', tipo: 'alternar', teclas: ['KeyP'] },
+  { accion: 'arrastrarse', nombre: 'Barrida al correr / arrastrarse', tipo: 'alternar', teclas: ['KeyX'] },
   { accion: 'caminar', nombre: 'Caminar en silencio', tipo: 'hold', teclas: ['ShiftLeft', 'ShiftRight'] },
   { accion: 'asomarIzq', nombre: 'Asomarse a la izquierda', tipo: 'hold', teclas: ['KeyZ'] },
-  { accion: 'asomarDer', nombre: 'Asomarse a la derecha', tipo: 'hold', teclas: ['KeyX'] },
+  { accion: 'asomarDer', nombre: 'Asomarse a la derecha', tipo: 'hold', teclas: ['KeyP'] },
   { accion: 'humo', nombre: 'Granada de humo', tipo: 'pulso', teclas: ['KeyG'] },
   { accion: 'cegadora', nombre: 'Cegadora', tipo: 'pulso', teclas: ['KeyH'] },
   { accion: 'usar', nombre: 'Abrir y cerrar puertas', tipo: 'pulso', teclas: ['KeyE'] },
@@ -33,6 +33,19 @@ export const TECLA_VOZ = 'KeyK';
 export const TECLAS_RESERVADAS = ['Escape', TECLA_VOZ, 'F8', 'F5', 'F11', 'F12', 'Tab', 'MetaLeft', 'MetaRight', 'Backspace', 'ContextMenu'];
 const VALIDA = /^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|F\d{1,2}|Space|Enter|(Shift|Control|Alt)(Left|Right)|Mouse[0-4]|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlBackslash|CapsLock|Insert|Delete|Home|End|Page(Up|Down))$/;
 export const teclaValida = (c) => typeof c === 'string' && VALIDA.test(c) && !TECLAS_RESERVADAS.includes(c);
+
+// El editor guarda el teclado completo aunque solo se cambie una tecla.
+// Actualizar una vez el par antiguo sin tocar atajos personalizados.
+export function migrarTeclasPC(opciones) {
+  if (opciones.versionTeclasPC >= 2) return;
+  const t = opciones.teclasPC;
+  if (Array.isArray(t?.arrastrarse) && Array.isArray(t.asomarDer) &&
+      t.arrastrarse[0] === 'KeyP' && t.asomarDer[0] === 'KeyX') {
+    t.arrastrarse[0] = 'KeyX';
+    t.asomarDer[0] = 'KeyP';
+  }
+  opciones.versionTeclasPC = 2;
+}
 
 // Teclas de cada acción con lo elegido por el jugador; lo suyo manda y lo que choca se descarta (nunca se repite).
 // Formato guardado: opciones.teclasPC = { accion: [tecla | null, tecla | null] }. Lee también el formato viejo

@@ -19,6 +19,7 @@ import { Torneos } from './torneos.js';
 import { Progreso } from './progreso.js';
 import { Social } from './social.js';
 import { Duelo, RED, limitarDatosRival } from '../shared/duelo.js';
+import { admiteEquipos } from '../shared/equipos.js';
 import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
 import { semanaDe } from '../shared/progreso.js';
 import { ARMA, esArma } from '../shared/constantes.js';
@@ -75,9 +76,9 @@ export function crearServidor({
   // Una sala privada se puede compartir con un amigo si espera rival y quien invita está adentro.
   function salaInvitable(codigo, id) {
     const s = salas.get(codigo);
-    if (!s || s.publica || s.torneo || s.duelo.fase !== 'espera' || s.duelo.jugadores.length >= 2) return null;
+    if (!s || s.publica || s.torneo || s.duelo.fase !== 'espera' || s.duelo.completa) return null;
     if (![...s.cuentas.values()].includes(id)) return null;
-    return { codigo: s.codigo, arma: s.arma, mapa: s.mapa, apuesta: s.apuesta?.aporte ?? null };
+    return { codigo: s.codigo, arma: s.arma, mapa: s.mapa, apuesta: s.apuesta?.aporte ?? null, equipos: s.duelo.equipos };
   }
 
   // ---------------------------------------------------------------- http (juego compilado y API)
@@ -108,7 +109,7 @@ export function crearServidor({
       res.setHeader('content-type', 'application/json');
       res.setHeader('cache-control', 'no-store');
       let jugando = 0;
-      for (const s of salas.values()) if (s.duelo.jugadores.length === 2) jugando += 2;
+      for (const s of salas.values()) if (s.duelo.completa) jugando += s.duelo.cupo;
       return res.end(JSON.stringify({ buscando: [...colas.values()].reduce((t, c) => t + c.size, 0), jugando }));
     }
     if (req.url.startsWith('/api/')) return api(req, res);
@@ -147,16 +148,16 @@ export function crearServidor({
     }
   }
 
-  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false } = {}) {
+  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false, equipos = false } = {}) {
     const codigo = nuevoCodigo();
     arma = MAPAS[mapa]?.soloArma ?? arma; // mapas de francotirador: el arma la fija el mapa
     const sala = {
-      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31),
+      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31), equipos,
         aparicionesCercanas: aparicionesCercanas && !aporte && !publica }),
       conexiones: new Map(), tokens: new Map(), cuentas: new Map(), vaciaDesde: null, creada: Date.now(),
       apuesta: aporte ? { aporte, ...desglose(aporte), confirmados: new Set(), estado: 'pendiente' } : null,
       dueloId: null, dueloTerminado: false,
-      espectadores: new Set(), // solo salas privadas: ven a los dos, sin datos privados (munición, dinero, granadas)
+      espectadores: new Set(), // solo salas privadas, sin datos privados de los jugadores
     };
     if (sala.apuesta) sala.duelo.bloqueado = true; // no empieza hasta reservar los dos aportes
     salas.set(codigo, sala);
@@ -191,6 +192,7 @@ export function crearServidor({
     const j = sala.duelo.jugador(id);
     con.enviar({
       t: 'sala', codigo: sala.codigo, token, id, lado: j.lado, arma: sala.arma, publica: sala.publica, mapa: sala.mapa,
+      equipos: sala.duelo.equipos, cupo: sala.duelo.cupo, puesto: j.puesto, equipo: j.lado,
       competitivo: sala.publica, torneo: sala.torneo ?? null, apuesta: apuestaPublica(sala), red: { hz: RED.hz, envioHz: RED.envioHz, plazo: RED.plazoReconexion },
     });
     con.enviar({ t: 'estado', ...limitarDatosRival(sala.duelo.instantanea(), con.id) });
@@ -252,11 +254,15 @@ export function crearServidor({
     metricas.inicios++;
     if (sala.dueloTerminado) metricas.revanchas++;
     if (!sala.dueloId || sala.dueloTerminado) { sala.dueloId = al.nuevoId('d'); sala.dueloTerminado = false; }
-    const lados = {};
-    for (const j of sala.duelo.jugadores) lados[j.lado] = sala.cuentas.get(j.id) ?? null;
+    // En equipos las claves son los puestos persistentes de la sala (j1, j2, ...).
+    // Nunca se registra el resultado de la pareja como si fuese el de una sola cuenta.
+    const { jugadores, equipos } = sala.duelo;
+    const clave = j => equipos ? j.id : j.lado;
+    const lados = Object.fromEntries(jugadores.map(j => [clave(j), sala.cuentas.get(j.id) ?? null]));
     al.datos.duelos[sala.dueloId] = {
       id: sala.dueloId, sala: sala.codigo, mapa: sala.mapa, arma: sala.arma, competitivo: sala.publica, inicio: Date.now(),
-      controles: Object.fromEntries(sala.duelo.jugadores.map((j) => [j.lado, j.control])),
+      controles: Object.fromEntries(jugadores.map(j => [clave(j), j.control])),
+      ...(equipos ? { equipos: Object.fromEntries(jugadores.map(j => [j.id, j.lado])) } : {}),
       aparicionesCercanas: sala.duelo.aparicionesCercanas,
       lados, cuentas: Object.values(lados).filter(Boolean),
       apuesta: al.datos.reservas[sala.dueloId] ? sala.apuesta.aporte : null,
@@ -272,7 +278,7 @@ export function crearServidor({
     const { lados } = registroDuelo;
     const ganadorLado = resultado.tipo === 'victoria' || resultado.tipo === 'abandono' ? resultado.ganador : null;
     registroDuelo.fin = Date.now();
-    registroDuelo.resultado = { tipo: resultado.tipo, ganadorLado, ganadorCuenta: ganadorLado ? lados[ganadorLado] : null, puntos: resultado.puntos };
+    registroDuelo.resultado = { tipo: resultado.tipo, ganadorLado, ganadorCuenta: ganadorLado ? lados[ganadorLado] ?? null : null, puntos: resultado.puntos };
     registroDuelo.resumen = resultado.resumen;
     if (resultado.marcas) {
       // Antitrampas: el duelo queda en la cola de revisión con sus marcas (no se sanciona en automático).
@@ -280,6 +286,8 @@ export function crearServidor({
       (al.datos.revision ??= []).push({ duelo: registroDuelo.id, marcas: registroDuelo.marcas, fecha: Date.now() });
       registro(`[antitrampas] duelo ${registroDuelo.id} marcado para revisión: ${Object.values(resultado.marcas).flatMap((m) => m.motivos).join('; ')}`);
     }
+    // Los 2 vs 2 quedan en el historial, fuera del ranking, premios y apuestas de 1 vs 1.
+    if (sala.duelo.equipos) { al.guardar(true); return; }
     if (sala.torneo) torneos.avanzar(sala.torneo, registroDuelo.resultado.ganadorCuenta);
     // Puntaje y estadísticas (solo si los dos tienen cuenta y son personas distintas).
     if (lados.A && lados.B && lados.A !== lados.B) {
@@ -330,11 +338,17 @@ export function crearServidor({
   function despachar(sala) {
     const eventos = sala.duelo.tomarEventos();
     if (!eventos.length) return;
+    const publicos = [];
     for (const e of eventos) {
       if (e.tipo === 'inicio_duelo') alIniciarDuelo(sala);
       else if (e.tipo === 'fin_duelo') alTerminarDuelo(sala, e.resultado);
+      // La compra incluye dinero e inventario. Ni el compañero ni el observador
+      // deben recibir esos datos que ya se omiten en las instantáneas.
+      if (e.tipo === 'compra' || e.tipo === 'compra_rechazada') {
+        sala.conexiones.get(e.id)?.enviar({ t: 'eventos', e: [e] });
+      } else publicos.push(e);
     }
-    difundir(sala, { t: 'eventos', e: eventos });
+    difundir(sala, { t: 'eventos', e: publicos });
   }
 
   function salirDeSala(sala, con) {
@@ -458,6 +472,9 @@ export function crearServidor({
       case 'ping': con.enviar({ t: 'pong', c: m.c, tick: sala?.duelo.tick ?? 0 }); break;
       case 'crear': {
         if (sala) break;
+        const equipos = m.equipos === true;
+        if (equipos && (typeof m.mapa !== 'string' || !admiteEquipos(MAPAS[m.mapa]))) return con.enviar({ t: 'error', motivo: 'mapa_equipos' });
+        if (equipos && m.apuesta != null) return con.enviar({ t: 'error', motivo: 'apuesta_equipos' });
         const mapa = mapasHabilitados().includes(m.mapa) ? m.mapa : 'patio_ferroviario';
         let aporte = null;
         if (m.apuesta !== undefined && m.apuesta !== null) {
@@ -466,7 +483,7 @@ export function crearServidor({
           if (!aporteValido(aporte)) return con.enviar({ t: 'error', motivo: 'apuesta_monto' });
           if (billeteras.saldo(con.cuenta).disponible < aporte) return con.enviar({ t: 'error', motivo: 'saldo_insuficiente' });
         }
-        const s = crearSala(arma, { mapa, aporte, aparicionesCercanas: m.aparicionesCercanas === true });
+        const s = crearSala(arma, { mapa, aporte, equipos, aparicionesCercanas: m.aparicionesCercanas === true });
         if (s.apuesta) s.apuesta.confirmados.add(con.cuenta); // quien crea confirmó el desglose al crear
         entrarSala(s, con, m);
         break;
@@ -491,7 +508,7 @@ export function crearServidor({
         if (sala) break;
         const s = salas.get(String(m.codigo || '').toUpperCase().trim());
         if (!s || s.publica || s.torneo) return con.enviar({ t: 'error', motivo: 'sala_inexistente' });
-        if (s.duelo.jugadores.length >= 2) return con.enviar({ t: 'error', motivo: 'sala_llena' });
+        if (s.duelo.completa) return con.enviar({ t: 'error', motivo: 'sala_llena' });
         // En un mapa de solo francotirador se entra con el arma del mapa, sin pedir cambiarla.
         if (s.arma !== arma && !MAPAS[s.mapa]?.soloArma) return con.enviar({ t: 'error', motivo: 'arma_distinta', arma: s.arma });
         if (s.apuesta && !con.cuenta) return con.enviar({ t: 'error', motivo: 'apuesta_sin_cuenta' });
@@ -529,14 +546,17 @@ export function crearServidor({
         break;
       case 'comprar': sala?.duelo.comprar(con.id, m.articulo); break;
       case 'voz': {
-        // Señales de voz (WebRTC: oferta, respuesta y candidatos) hacia el rival de la sala. El audio va directo
-        // entre los jugadores; el servidor solo pasa estos mensajes cortos, con tope de tamaño y de frecuencia.
+        // WebRTC enlaza a la pareja de la sala en 1 vs 1 y a los compañeros en 2 vs 2.
         if (!sala || !m.d || typeof m.d !== 'object' || texto.length > 12000) break;
         const ahora = Date.now();
         if (ahora - (con.vozDesde ?? 0) > 1000) { con.vozDesde = ahora; con.vozCuenta = 0; }
         if (++con.vozCuenta > 40) break;
         const reenvio = JSON.stringify({ t: 'voz', d: m.d });
-        for (const c of sala.conexiones.values()) if (c !== con) c.enviar(reenvio);
+        for (const c of sala.conexiones.values()) {
+          if (c === con) continue;
+          if (sala.duelo.equipos && sala.duelo.jugador(c.id).lado !== sala.duelo.jugador(con.id).lado) continue;
+          c.enviar(reenvio);
+        }
         break;
       }
       case 'mirar': {
@@ -547,7 +567,8 @@ export function crearServidor({
         if (s.espectadores.size >= ESPECTADORES_MAX) return con.enviar({ t: 'error', motivo: 'espectadores_llena' });
         s.espectadores.add(con);
         con.mirando = s;
-        con.enviar({ t: 'espectador', codigo: s.codigo, mapa: s.mapa, arma: s.arma, torneo: s.torneo ?? null, red: { hz: RED.hz, envioHz: RED.envioHz } });
+        con.enviar({ t: 'espectador', codigo: s.codigo, mapa: s.mapa, arma: s.arma, equipos: s.duelo.equipos, cupo: s.duelo.cupo,
+          torneo: s.torneo ?? null, red: { hz: RED.hz, envioHz: RED.envioHz } });
         con.enviar(limitarDatosRival({ t: 'estado', ...s.duelo.instantanea() }, null));
         registro(`[sala ${s.codigo}] entra un espectador (${s.espectadores.size})`);
         break;

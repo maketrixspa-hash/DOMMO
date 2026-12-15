@@ -13,6 +13,7 @@ const ABAJO = new THREE.Vector3(0, -1, 0);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 // Cinemática inversa de dos huesos en el espacio del padre del hombro.
 const _dirBrazo = new THREE.Vector3();
+const poloIzq = new THREE.Vector3(), poloDer = new THREE.Vector3();
 
 const _m = new THREE.Matrix4(), _escala = new THREE.Vector3(), _ejeY = new THREE.Vector3(0, 1, 0);
 
@@ -126,9 +127,17 @@ export class Personaje {
 
   morir() { if (!this.muerto) { this.muerto = true; this.tMuerte = 0; this.recarga = -1; } }
 
-  revivir() { this.muerto = false; this.tMuerte = 0; this.tendidoSuave = 0; this.pivote.rotation.set(0, 0, 0); this.pivote.position.set(0, 0, 0); }
+  revivir() {
+    this.muerto = false;
+    this.tMuerte = 0;
+    this.agachadoSuave = this.tendidoSuave = this.aireSuave = this.inclinacionSuave = 0;
+    this.pasoFrontal = this.pasoLateral = 0;
+    iniciarMarcha(this);
+    this.pivote.rotation.set(0, 0, 0);
+    this.pivote.position.set(0, 0, 0);
+  }
 
-  // e: { adelante, derecha (velocidad local en m/s), agachado, tendido, enSuelo, pitch, inclinacion (-1..1) }
+  // e: { adelante, derecha (velocidad local en m/s), agachado, tendido, barrida (s restantes), enSuelo, pitch, inclinacion (-1..1) }
   actualizar(dt, e) {
     dt = Math.min(0.1, Math.max(0, dt || 0));
     this.t += dt;
@@ -138,16 +147,19 @@ export class Personaje {
     const v = Math.hypot(this.pasoFrontal, this.pasoLateral);
     this.agachadoSuave = lerp(this.agachadoSuave, e.agachado ? 1 : (e.flexion ?? 0), k);
     this.aireSuave = lerp(this.aireSuave, e.enSuelo === false ? 1 : 0, k);
-    if (!this.muerto) this.tendidoSuave = lerp(this.tendidoSuave, e.tendido ? 1 : 0, 1 - Math.exp(-dt * 9));
+    const marcha = this.marcha;
+    if (!this.muerto) {
+      marcha.fraccionTendido = THREE.MathUtils.clamp(marcha.fraccionTendido + (e.tendido ? dt / .32 : -dt / .39), 0, 1);
+      this.tendidoSuave = suave(marcha.fraccionTendido);
+    }
     const pr = this.tendidoSuave, ag = this.agachadoSuave * (1 - pr), aire = this.aireSuave;
-    const gateo = pr * Math.min(1, v / 1.06);
-    this.pivote.rotation.x = -1.48 * pr;
-    this.pivote.position.set(0, (.24 + Math.sin(this.fase * 2) * gateo * .021) * pr, .86 * pr);
-
     moverPiernas(this, dt, e);
-    const carrera = this.marcha.ritmo, sF = Math.sin(this.fase);
-    const amp = Math.min(1, v / 5.2) * (0.75 - 0.35 * ag) * (1 - aire);
-    const balanceo = .039 * this.marcha.actividad * this.marcha.frontal * Math.cos(this.fase - .21) * (1 - pr);
+    const { ritmo: carrera, gateo, barrida } = marcha;
+    const erguido = (1 - pr) * (1 - barrida);
+    const amp = Math.min(1, v / 5.2) * (0.75 - 0.35 * ag) * (1 - aire) * erguido;
+    const zancada = Math.sin(this.fase - .34) * carrera * marcha.gesto;
+    const balanceo = .061 * marcha.actividad * marcha.frontal * Math.cos(this.fase - .21) * (1 - pr)
+      + .085 * gateo * Math.cos(this.fase - .36);
     if (this.enPresentacion) {
       this.cabeza.rotation.set(0,0,0);
       this.cuello.rotation.set(0,0,0);
@@ -159,25 +171,39 @@ export class Personaje {
     this.retroceso = Math.max(0, this.retroceso - dt * 10);
     this.sacudida = Math.max(0, this.sacudida - dt * 6);
     const pitch = e.pitch || 0;
-    this.columna.rotation.x = Math.sin(this.t * this.marcha.respiracion + this.marcha.desfase) * .012 - .07 * this.marcha.impacto - 0.12 * carrera - 0.12 * ag + pitch * 0.6 + this.retroceso * 0.06 + this.sacudida * 0.15;
+    // Ceder al arrancar, recibir el peso al frenar y recostarse sobre la
+    // cadera en la barrida. El cuello compensa la inclinación de los hombros.
+    const respirar = Math.sin(this.t * marcha.respiracion + marcha.desfase);
+    const inclinacion = (.12 * carrera + .16 * ag + marcha.impulso + .07 * marcha.impacto) * erguido
+      - (.24 - .145 * marcha.recorrido) * barrida - .043 * pr + .11 * Math.sin(pr * Math.PI);
+    this.columna.rotation.x = respirar * .014 - inclinacion + pitch * .6 + this.retroceso * .06 + this.sacudida * .15;
     // Postura de tiro: el torso gira con el arma en las manos (menos tendido) y la cabeza sigue mirando al frente.
     const pistola = !!this.fusil.agarre?.pistola;
     const P = pistola ? POSTURA.pistola : POSTURA.fusil;
     const giroObjetivo = this.arma === 'cuchillo' || this.muerto ? 0 : P.giro * (1 - pr);
     this.giroTorso += (giroObjetivo - this.giroTorso) * (1 - Math.exp(-dt * 10));
     this.columna.rotation.y = -this.cadera.rotation.y + this.giroTorso + balanceo;
-    this.cuello.rotation.y = -this.giroTorso - balanceo;
+    this.cuello.rotation.y = -this.giroTorso - balanceo + .055 * marcha.giro * erguido;
     // Asomarse: el torso se ladea hacia el lado (x local = derecha); tendido no se inclina.
-    this.inclinacionSuave = lerp(this.inclinacionSuave ?? 0, (e.inclinacion || 0) * (1 - pr), k);
+    this.inclinacionSuave = lerp(this.inclinacionSuave ?? 0, (e.inclinacion || 0) * erguido, k);
     // Asomarse: el torso se corre y se inclina para que la cabeza quede donde el servidor pone su zona de impacto
     // (0,36 m al costado en shared/impactos.js); las piernas no se mueven, igual que sus zonas.
     this.columnaX0 ??= this.columna.position.x;
     this.columna.position.x = this.columnaX0 + this.inclinacionSuave * 0.1;
-    this.columna.rotation.z = -.024 * this.marcha.actividad * this.marcha.apoyo * (1 - pr) + this.sacudida * 0.1 * Math.sin(this.t * 40) - this.inclinacionSuave * 0.5;
-    this.cabeza.rotation.x = pitch * .4 + .12 * carrera + .83 * pr;
-    this.fusil.grupo.rotation.x = pitch * .4 + 1.32 * pr;
+    const ladeo = (-.031 * marcha.actividad * marcha.apoyo - marcha.cambioLateral
+      - .067 * marcha.lateral * marcha.actividad) * erguido - .061 * barrida * marcha.lider;
+    this.columna.rotation.z = ladeo + this.sacudida * .1 * Math.sin(this.t * 40) - this.inclinacionSuave * .5;
+    this.cabeza.rotation.z = -.58 * ladeo;
+    this.cabeza.rotation.x = pitch * .4 + .83 * inclinacion + .89 * pr;
+    this.fusil.grupo.rotation.x = pitch * .4 + inclinacion + 1.36 * pr - .058 * carrera + .024 * zancada;
     // El arma queda fija respecto del cuerpo sin girar: su posición se lleva al marco girado del torso.
     const enCuerpo = pistola ? new THREE.Vector3(...P.arma) : new THREE.Vector3(P.culata[0], P.culata[1], P.culata[2] - this.culataZ);
+    // Con el pecho horizontal, los brazos se extienden por delante de la
+    // cabeza. Girar la referencia con la postura evita atravesar el suelo.
+    enCuerpo.y -= enCuerpo.z * Math.sin(1.36 * pr);
+    enCuerpo.z = lerp(enCuerpo.z, -.034, pr);
+    enCuerpo.x += .022 * zancada;
+    enCuerpo.y -= .03 * carrera;
     enCuerpo.z += this.retroceso * 0.03;
     enCuerpo.y += Math.cos(2 * this.fase) * amp * 0.017;
     this.fusil.grupo.position.copy(enCuerpo.applyAxisAngle(_ejeY, -this.giroTorso));
@@ -214,9 +240,9 @@ export class Personaje {
     if (this.muerto) {
       this.tMuerte += dt;
       const f = suave(Math.min(1, this.tMuerte / 0.6));
-      this.pivote.rotation.x = lerp(f * 1.48, -1.54, pr);
-      this.pivote.position.y = lerp(f * .12, .21, pr);
-      this.pivote.position.z = lerp(f * .15, .86, pr);
+      this.pivote.rotation.x = f * 1.48 * (1 - pr);
+      this.pivote.position.y = f * lerp(.12, -.055, pr);
+      this.pivote.position.z = f * .15 * (1 - pr);
       for (const [lado, s] of [['izq', -1], ['der', 1]]) {
         const b = this.brazos[lado];
         b.hombro.quaternion.setFromEuler(new THREE.Euler(lerp(0.9, 2.6, f), 0, s * lerp(0.2, 0.9, f)));
@@ -254,11 +280,20 @@ export class Personaje {
       (l === 'der' ? this.objetivoDer : this.objetivoIzq).setFromMatrixPosition(a.matriz).applyMatrix4(a.marco.matrix).applyMatrix4(this.fusil.grupo.matrix);
     }
     if (gateo > .01 && this.recarga < 0) {
-      this.objetivoDer.y += sF * gateo * .09;
-      this.objetivoIzq.y -= sF * gateo * .11;
+      // La mano libre busca apoyo al avanzar la rodilla opuesta. En esta
+      // postura el eje vertical del torso apunta hacia delante.
+      const alcance = Math.cos(this.fase - .38) * gateo;
+      this.objetivoDer.y -= alcance * .046;
+      this.objetivoIzq.x = lerp(this.objetivoIzq.x, -.244, gateo);
+      this.objetivoIzq.y = lerp(this.objetivoIzq.y, .592 + alcance * .108, gateo);
+      this.objetivoIzq.z = lerp(this.objetivoIzq.z, -.242 + .058 * Math.sin(this.fase), gateo);
     }
-    ik(this.brazos.der.hombro, this.brazos.der.codo, this.objetivoDer, new THREE.Vector3(0.7, -1, 0.4), this.largoBrazo, this.largoAntebrazo + (sujetar.der ? 0 : 0.045));
-    ik(this.brazos.izq.hombro, this.brazos.izq.codo, this.objetivoIzq, new THREE.Vector3(-0.5, -1, 0.1), this.largoBrazo, this.largoAntebrazo + (sujetar.izq ? 0 : 0.045));
+    // Al bajar el pecho los codos siguen apuntando al piso del mundo.
+    const abajo = Math.sin(pr * Math.PI / 2), atras = Math.cos(pr * Math.PI / 2);
+    poloDer.set(.7 - pr * .35, -atras + .08 * zancada, .4 * atras - abajo);
+    poloIzq.set(-.5 + pr * .22, -atras - .08 * zancada, .1 * atras - abajo);
+    ik(this.brazos.der.hombro, this.brazos.der.codo, this.objetivoDer, poloDer, this.largoBrazo, this.largoAntebrazo + (sujetar.der ? 0 : 0.045));
+    ik(this.brazos.izq.hombro, this.brazos.izq.codo, this.objetivoIzq, poloIzq, this.largoBrazo, this.largoAntebrazo + (sujetar.izq ? 0 : 0.045));
     for (const l of ['der', 'izq']) {
       const a = this.agarreMano[l], g = this.manos[l].grupo;
       if (!a) continue;

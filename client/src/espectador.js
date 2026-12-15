@@ -51,7 +51,7 @@ export function abrirEspectador(codigo) {
       setTimeout(conectar, Math.min(8000, 1000 * 2 ** intentos++));
     };
   }
-  const nombreLado = (lado) => estado?.jugadores.find((j) => j.lado === lado)?.nombre ?? `Lado ${lado}`;
+  const nombreLado = (lado) => estado?.jugadores.filter(j => j.lado === lado).map(j => j.nombre).join(' + ') || `Lado ${lado}`;
   function agregar(texto) {
     const li = document.createElement('li');
     li.textContent = texto;
@@ -99,9 +99,9 @@ export function abrirEspectador(codigo) {
       g.fillText(`${j.nombre} · ${j.salud}${j.chaleco ? ' 🛡' : ''}`, x + 10 * devicePixelRatio, z - 10 * devicePixelRatio);
     }
     g.restore();
-    const [a, b] = ['A', 'B'].map((l) => estado.jugadores.find((j) => j.lado === l));
+    const [a, b] = ['A', 'B'].map(nombreLado);
     const tiempo = Math.max(0, Math.ceil(estado.tiempo ?? 0));
-    info.textContent = `${a?.nombre ?? '—'} ${estado.puntos.A} – ${estado.puntos.B} ${b?.nombre ?? '—'} · Ronda ${estado.ronda} · ${estado.fase === 'jugando' ? `${Math.floor(tiempo / 60)}:${String(tiempo % 60).padStart(2, '0')}` : ({ espera: 'Esperando jugadores', previa: 'Cuenta regresiva', fin_ronda: 'Fin de ronda', fin_duelo: 'Duelo terminado' })[estado.fase] ?? ''}`;
+    info.textContent = `${a} ${estado.puntos.A} – ${estado.puntos.B} ${b} · Ronda ${estado.ronda} · ${estado.fase === 'jugando' ? `${Math.floor(tiempo / 60)}:${String(tiempo % 60).padStart(2, '0')}` : ({ espera: 'Esperando jugadores', previa: 'Cuenta regresiva', fin_ronda: 'Fin de ronda', fin_duelo: 'Duelo terminado' })[estado.fase] ?? ''}`;
   }
 
   $('#salir-espectador').onclick = () => {

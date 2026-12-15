@@ -1,18 +1,15 @@
-/* Inicio: riel de íconos a la izquierda, columna de novedades / en vivo / tienda, personaje al centro (imagen de
-   fondo) con "Buscar partida" y, a la derecha, el riel con tu perfil y tus amigos. Va después de arena.css. */
+/* Acciones principales de juego y accesos laterales. */
 #menu {
   --riel: 60px;
-  --riel-der: 64px; /* la columna suma además el margen seguro derecho (muesca del iPhone en horizontal) */
-  --vidrio: linear-gradient(180deg, #2b1a31d6, #1b1121e6);
   --borde-vidrio: #ffffff1f;
   display: grid; grid-template-rows: auto; grid-template-columns: minmax(0, 1fr);
   padding-left: calc(var(--riel) + env(safe-area-inset-left, 0px));
 }
 .solo-lectores { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .menu-imagen {
-  background: linear-gradient(90deg, #1d0f22d9 0%, #1d0f2266 34%, #1d0f2200 58%, #1d0f2240 92%),
-    linear-gradient(0deg, #170c1ccc, transparent 30%),
-    url('/portada/domo-2030.webp') 66% 18% / cover;
+  background: linear-gradient(90deg, #160d1bce, #21112161 40%, transparent 74%),
+    linear-gradient(0deg, #140d17a3, transparent 35%),
+    url('/portada/domo-2030.webp') 80% 14% / cover;
 }
 
 /* ---------- riel izquierdo ---------- */
@@ -44,166 +41,112 @@
   background: var(--arena-coral); color: #1b1323; font-size: 11px; line-height: 16px;
 }
 
-/* ---------- distribución ---------- */
+/* Portada. La zona izquierda libre de la ilustración acomoda las acciones. */
 #menu .portada-domo {
-  display: grid; grid-template-columns: minmax(290px, 460px) minmax(0, 1fr) calc(var(--riel-der) + env(safe-area-inset-right, 0px));
-  grid-template-rows: minmax(0, 1fr); gap: clamp(10px, 2vw, 26px); align-items: stretch;
-  height: 100dvh; box-sizing: border-box;
-  padding: max(12px, env(safe-area-inset-top, 0px)) 0 max(12px, env(safe-area-inset-bottom, 0px)) clamp(10px, 1.4vw, 18px);
+  --margen: clamp(24px, 6vw, 116px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 20px;
+  min-height: 100dvh;
+  padding: max(22px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+    max(22px, env(safe-area-inset-bottom, 0px)) var(--margen);
 }
-.columna-inicio { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.bloque-inicio {
-  background: var(--vidrio); border: 1px solid var(--borde-vidrio); border-radius: 6px;
-  padding: 10px 12px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 14px 40px #0005;
-}
-.bloque-inicio h2 {
-  display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 700 12px/1 var(--fuente);
-  letter-spacing: .08em; text-transform: none; color: #f6e7f0;
-}
-.bloque-inicio h2 svg { width: 16px; height: 14px; color: var(--arena-coral); }
+#menu .portada-domo[hidden], #menu .riel-domo button[hidden],
+#menu .portada-domo [hidden], #menu .estado-inicio .cartel-evento:disabled { display: none; }
+.riel-domo::-webkit-scrollbar { display: none; }
 
-/* Novedades */
-.novedades-inicio { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.novedades-inicio .cartel-evento { margin: 0 0 8px; width: 100%; font-size: 12px; text-align: left; }
-.lista-novedades { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
-.lista-novedades li + li { margin-top: 6px; }
-#menu .lista-novedades button {
-  width: 100%; display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left;
-  padding: 6px; background: transparent; border: 1px solid transparent; border-radius: 4px; color: inherit; min-height: 0;
+.perfil-inicio, .estado-inicio { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; }
+#menu .perfil-inicio button, #menu .atajos-inicio button {
+  min-height: 44px; max-width: 100%; padding: 0; text-align: left;
+  border: 0; background: transparent; font: 600 14px/1.2 var(--fuente); color: #f3e7e6;
+  text-transform: none; letter-spacing: 0;
 }
-#menu .lista-novedades button:hover, #menu .lista-novedades button:focus-visible { background: #ffffff10; border-color: var(--borde-vidrio); }
-.lista-novedades img { width: 128px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 3px; display: block; background: #0004; }
-.lista-novedades span { display: grid; gap: 3px; min-width: 0; }
-.lista-novedades time { font-size: 10.5px; color: #c9b3c4; font-variant-numeric: tabular-nums; }
-.lista-novedades b { font-size: 14px; color: #fff; line-height: 1.2; }
-.lista-novedades em {
-  font-style: normal; font-size: 12px; line-height: 1.35; color: #ddcbda;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+#menu .perfil-inicio button:hover, #menu .atajos-inicio button:hover { color: #ffba99; }
+#perfil-inicio {
+  display: grid; grid-template-columns: 44px minmax(0, auto); gap: 1px 12px;
+  align-items: center;
 }
-
-/* En vivo */
-.vivo-inicio { flex: none; }
-.fila-vivo { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
-.vivo-inicio .actividad-portada { margin: 0; padding: 8px 10px; background: #0003; border-radius: 4px; font-size: 12px; }
-#menu .copa-vivo {
-  flex: 1 1 210px; display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; text-align: left; min-height: 0;
-  padding: 7px 10px; background: #0003; border: 1px solid var(--borde-vidrio); border-left: 3px solid var(--arena-coral); border-radius: 4px; color: inherit;
+.avatar-inicio {
+  grid-row: span 2; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  color: #ffccbd; background: #382533; border: 1px solid #ffad94ab;
+  font: 900 15px/1 var(--arena-titulos);
 }
-.copa-vivo b { font-size: 13px; }
-.copa-vivo span { grid-column: 1; font-size: 11.5px; color: #ddcbda; }
-.copa-vivo em { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-style: normal; font-size: 12px; color: #ffd0a0; }
-
-/* Tienda */
-.tienda-inicio { flex: none; padding-bottom: 8px; }
-.pestanas-tienda-inicio { display: flex; gap: 14px; margin-bottom: 8px; }
-#menu .pestanas-tienda-inicio button {
-  background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 0 4px; min-height: 0;
-  color: #cdb8c8; font-size: 12px; font-weight: 700; border-radius: 0;
-}
-#menu .pestanas-tienda-inicio button[aria-selected="true"] { color: #fff; border-bottom-color: var(--arena-coral); }
-.carrusel-inicio { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px; align-items: center; gap: 4px; }
-#menu .flecha-carrusel { width: 22px; height: 44px; min-height: 0; padding: 0; background: none; border: 0; color: #f6e7f0; font-size: 28px; line-height: 1; }
-.vitrina-inicio { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.vitrina-inicio::-webkit-scrollbar, .riel-domo::-webkit-scrollbar { display: none; }
-.vitrina-inicio li { flex: 0 0 118px; scroll-snap-align: start; }
-#menu .vitrina-inicio button {
-  position: relative; width: 100%; display: grid; gap: 3px; padding: 6px; text-align: left; min-height: 0;
-  background: #00000038; border: 1px solid var(--borde-vidrio); border-radius: 4px; color: inherit;
-}
-#menu .vitrina-inicio button:hover, #menu .vitrina-inicio button:focus-visible { border-color: var(--arena-coral); background: #ffffff10; }
-.muestra { height: 62px; display: grid; place-items: center; border-radius: 3px; background: radial-gradient(circle at 50% 40%, #ffffff1c, transparent 70%); overflow: hidden; }
-.muestra-arma svg { width: 96%; height: auto; }
-.muestra-tarjeta { box-shadow: inset 0 0 0 1px #ffffff30; }
-.muestra-titulo { font: 800 12px/1.2 var(--arena-titulos); text-transform: uppercase; letter-spacing: -.02em; color: #ffd9a8; text-align: center; padding: 0 4px; }
-.nombre-articulo { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vitrina-inicio small { font-size: 10.5px; color: #c9b3c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sello-nuevo { position: absolute; z-index: 1; top: 4px; left: 4px; padding: 1px 5px; border-radius: 2px; background: #f4c25e; color: #251a06; font-size: 10px; }
-
-/* Centro: jugar */
-.accion-inicio { align-self: end; justify-self: end; display: flex; flex-direction: column; align-items: flex-end; text-align: right; width: min(440px, 100%); }
-.accion-inicio .etiqueta-domo { text-shadow: 0 2px 8px #000; }
-.accion-inicio .portada-descripcion { margin: 6px 0 0; font-size: clamp(13px, 1.5vw, 17px); text-shadow: 0 2px 10px #000; }
-.accion-inicio .buscar-rapido { width: 100%; }
-.accion-inicio .acciones-portada { justify-content: flex-end; }
-
-/* ---------- riel derecho ---------- */
-.riel-amigos {
-  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0;
-  background: linear-gradient(180deg, #160c1be6, #231229d9); border-left: 1px solid var(--borde-vidrio);
-  margin-block: calc(-1 * max(12px, env(safe-area-inset-top, 0px))) calc(-1 * max(12px, env(safe-area-inset-bottom, 0px)));
-  padding-right: env(safe-area-inset-right, 0px); overflow-y: auto; scrollbar-width: none;
-}
-.riel-amigos hr { width: 60%; border: 0; border-top: 1px solid var(--borde-vidrio); margin: 2px 0; }
-#menu .avatar-riel {
-  position: relative; width: 42px; height: 42px; min-height: 0; padding: 0; flex: none; border-radius: 4px;
-  display: grid; place-items: center; font: 800 14px/1 var(--fuente); color: #fff;
-  background: linear-gradient(135deg, hsl(var(--tono, 330) 45% 46%), hsl(var(--tono, 330) 50% 26%)); border: 1px solid #ffffff30;
-}
-#menu .avatar-riel.yo { width: 48px; height: 48px; font-size: 16px; border: 2px solid var(--arena-coral); }
-#menu .avatar-riel.invitado { background: #ffffff14; color: #ffd0c8; }
-#menu .avatar-riel.agregar { background: transparent; border: 1px dashed #ffffff55; font-size: 22px; font-weight: 400; }
-.avatar-riel i { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #1d1022; background: #7d6a78; }
-.avatar-riel.estado-conectado i { background: #7ee07a; }
-.avatar-riel.estado-jugando i, .avatar-riel.estado-en_sala i { background: var(--arena-coral); }
-.avatar-riel.estado-buscando i { background: #f4c25e; }
-.avatar-riel.estado-desconectado { opacity: .55; }
-.rango-riel { width: 30px; height: 24px; display: grid; place-items: center; color: #b48a6a; }
-.rango-riel svg { width: 26px; height: 20px; }
-.rango-plata { color: #cfd6de; } .rango-oro { color: #f4c25e; } .rango-calibrando { color: #9d8a99; }
-[class*="rango-"]:not(.rango-bronce, .rango-plata, .rango-oro, .rango-calibrando, .rango-riel) { color: #8fd3ff; }
-#menu .contador-amigos {
-  display: flex; align-items: center; gap: 4px; min-height: 0; padding: 2px 4px; background: none; border: 0; color: #eadbe6; font-size: 13px;
-}
-.contador-amigos svg { width: 18px; height: 18px; }
-
-/* ---------- celular en horizontal ---------- */
-@media (max-height: 490px) and (orientation: landscape) {
-  #menu { --riel: 50px; --riel-der: 54px; }
-  #menu .riel-domo button { width: 40px; height: 38px; }
-  .riel-domo svg { width: 22px; height: 22px; }
-  #menu .riel-domo .riel-jugar svg { width: 30px; height: 30px; }
-  .riel-domo nav { gap: 2px; margin-top: 4px; }
-  #menu .portada-domo { grid-template-columns: minmax(250px, 320px) minmax(0, 1fr) calc(var(--riel-der) + env(safe-area-inset-right, 0px)); gap: 10px; padding-block: 8px; }
-  .columna-inicio { gap: 6px; }
-  .bloque-inicio { padding: 7px 9px; }
-  .bloque-inicio h2 { margin-bottom: 5px; font-size: 11px; }
-  #menu .lista-novedades button { grid-template-columns: 70px minmax(0, 1fr); gap: 8px; padding: 3px; }
-  .lista-novedades img { width: 70px; }
-  .lista-novedades b { font-size: 12px; }
-  .lista-novedades em { -webkit-line-clamp: 1; font-size: 11px; }
-  .lista-novedades li + li { margin-top: 2px; }
-  .novedades-inicio .cartel-evento { display: none; }
-  .vivo-inicio .actividad-portada { padding: 4px 8px; font-size: 11px; flex: 1 1 100%; min-width: 0; }
-  .vivo-inicio .actividad-portada span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fila-vivo { gap: 4px; }
-  .vivo-inicio h2 { display: none; }
-  #menu .copa-vivo { padding: 4px 8px; }
-  .copa-vivo span { display: none; }
-  .pestanas-tienda-inicio { margin-bottom: 4px; }
-  .vitrina-inicio li { flex-basis: 84px; }
-  .muestra { height: 34px; }
-  .vitrina-inicio small { display: none; }
-  .tienda-inicio { padding-bottom: 6px; }
-  .accion-inicio .portada-descripcion, .accion-inicio .etiqueta-domo { display: none; }
-  .accion-inicio .buscar-rapido { margin-top: 0; }
-  #menu .accion-inicio .acciones-portada button { min-height: 38px; padding: 0 10px; font-size: 11px; }
-  #menu .avatar-riel { width: 36px; height: 36px; font-size: 12px; }
-  #menu .avatar-riel.yo { width: 40px; height: 40px; }
+.nombre-inicio { font-size: 17px; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rango-inicio { color: #d5c5c7; font-size: 12px; font-weight: 400; }
+#menu #amigos-inicio { font-size: 13px; }
+#amigos-inicio::before {
+  display: inline-block; content: ''; margin-right: 8px; width: 7px; height: 7px;
+  border-radius: 50%; background: #93dd91; vertical-align: 1px;
 }
 
-/* ---------- pantallas angostas (celular vertical) ---------- */
-@media (max-width: 720px) and (orientation: portrait), (max-width: 560px) {
-  #menu { --riel: 50px; }
-  #menu .portada-domo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; height: auto; min-height: 100dvh; padding-right: 10px; }
-  .accion-inicio { order: -1; justify-self: stretch; align-items: stretch; text-align: left; width: auto; min-height: 46vh; justify-content: flex-end; }
-  .accion-inicio .acciones-portada { justify-content: flex-start; }
-  .riel-amigos { order: -2; flex-direction: row; margin: 0; padding: 6px 8px; border: 1px solid var(--borde-vidrio); border-radius: 6px; overflow-x: auto; }
-  .riel-amigos hr { width: 1px; height: 30px; border-top: 0; border-left: 1px solid var(--borde-vidrio); }
-  .novedades-inicio { flex: none; }
-  .lista-novedades { max-height: 52vh; }
-  #menu .lista-novedades button { grid-template-columns: 96px minmax(0, 1fr); }
-  .lista-novedades img { width: 96px; }
+.accion-inicio { width: min(394px, 52vw, 100%); }
+.accion-inicio .etiqueta-domo {
+  display: flex; align-items: center; gap: 12px;
+  color: #ffb17c; font-size: 12px; letter-spacing: .24em; font-weight: 800;
+}
+.accion-inicio .etiqueta-domo::before { content: ''; width: 38px; height: 2px; background: currentColor; }
+#menu .accion-inicio h1 {
+  font-size: min(13.6vw, 115px); letter-spacing: -.055em; font-weight: 1000; color: #fff7ea;
+  margin: 11px 0 clamp(22px, 5vh, 56px) -.035em; line-height: .9; text-shadow: 0 4px 26px #10071247;
+}
+#menu .accion-inicio .buscar-rapido {
+  width: 100%; margin: 0; padding: 15px 50px 15px 21px; border-radius: 5px;
+  animation: none; box-shadow: 0 10px 34px #10071c50; text-align: left;
+}
+.accion-inicio .buscar-rapido::before { content: none; }
+.accion-inicio .buscar-rapido-titulo { font-size: clamp(17px, 2.5vw, 22px); font-family: var(--arena-titulos); }
+.accion-inicio .buscar-rapido-detalle { font-size: 13px; text-transform: none; letter-spacing: 0; }
+.accion-inicio .acciones-portada { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+#menu .accion-inicio .acciones-portada button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 8px; color: #fff7ed;
+  background: #211a24d6; border: 1px solid #f8ece950; border-radius: 5px;
+  text-transform: none; font-size: 15px; letter-spacing: .005em;
+}
+.acciones-portada svg { width: 19px; height: 19px; flex: none; }
+#menu .accion-inicio .acciones-portada button:hover { border-color: #f6bd7d; background: #3c2931; }
+.atajos-inicio { display: flex; gap: 23px; margin-top: 7px; }
+#menu .atajos-inicio button { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+#menu .atajos-inicio button::after { content: '›'; color: #f6bd7d; font-size: 22px; font-weight: 400; }
+.estado-inicio { min-height: 28px; }
+.estado-inicio .actividad-portada { margin: 0; color: #e5dcde; }
+#menu .estado-inicio .cartel-evento {
+  margin: 0; max-width: 460px; min-height: 40px; padding: 6px 10px; color: #ffe4c1;
+  background: #1d131ccd; line-height: 1.4; text-align: left; font-size: 12px;
 }
 #menu .panel-domo.menu { width: min(1240px, calc(100% - 24px)); }
-/* El atributo hidden debe ganarle a display:grid: si no, la portada tapa el panel de Jugar/Entrenar. */
-#menu .portada-domo[hidden] { display: none; }
+
+@media (max-height: 535px) {
+  #menu { --riel: 50px; }
+  #menu .portada-domo { gap: 8px; padding-block: max(10px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px)); }
+  #menu .accion-inicio h1 { font-size: min(16vh, 11vw); margin-block: 4px 12px; }
+  #menu .accion-inicio .buscar-rapido { min-height: 50px; padding-block: 8px; }
+  #menu .accion-inicio .acciones-portada button { min-height: 44px; }
+  .atajos-inicio { margin-top: 0; }
+  .estado-inicio { min-height: 0; }
+  #menu .riel-domo button { width: 42px; height: 42px; }
+  .riel-domo nav { gap: 2px; margin-top: 0; }
+}
+
+@media (max-width: 680px) and (orientation: portrait), (max-width: 540px) {
+  #menu { --riel: 48px; }
+  #menu .riel-domo button { width: 42px; height: 44px; }
+  #menu .portada-domo { --margen: 14px; gap: 12px; padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+  .menu-imagen {
+    background: linear-gradient(0deg, #110c19f2 0%, #190c1ba8 42%, transparent 72%),
+      linear-gradient(115deg, #0e0918a8, transparent 40%),
+      url('/portada/domo-2030.webp') 85% 10% / cover;
+  }
+  .perfil-inicio { flex-direction: column; align-items: flex-start; gap: 0; }
+  .accion-inicio { align-self: end; width: min(100%, 384px); }
+  #menu .accion-inicio h1 { font-size: min(17.5vw, 90px); margin-bottom: 22px; }
+  #menu .accion-inicio .acciones-portada button { font-size: 14px; }
+  .estado-inicio { min-height: 0; }
+}
+@media (max-width: 390px) {
+  .acciones-portada svg { display: none; }
+  #menu .accion-inicio .buscar-rapido { padding-inline: 14px 31px; }
+  .buscar-rapido::after { right: 10px; }
+  .accion-inicio .buscar-rapido-detalle { font-size: 12px; }
+}

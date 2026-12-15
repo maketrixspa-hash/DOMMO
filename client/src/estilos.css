@@ -120,10 +120,6 @@ body.puerta-cerca .boton-tactil.usar { display: flex; }
 @media (max-width: 760px) { .editor-cuerpo { grid-template-columns: 1fr; grid-template-rows: 55vh auto; } }
 #lienzo-calor { width: 100%; max-width: 420px; aspect-ratio: 4 / 3; height: auto; display: block; margin: 6px auto; border-radius: 6px; }
 .calor-x { color: #ff4d40; } .calor-o { color: #6fe08a; }
-.aviso-zona { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font: 600 15px system-ui; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--ocre-claro); text-shadow: 0 1px 4px #000c; pointer-events: none; opacity: 0; transition: opacity .35s; z-index: 6; }
-.aviso-zona.visible { opacity: .95; }
-.hud-lugar { left: 16px; top: 12px; font-size: 13px; color: var(--ocre-claro); }
 .hud-zona { left: 50%; top: 82px; transform: translateX(-50%); color: var(--ocre-claro); font-size: 12px; }
 .hud-mira { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .hud-mira i { position: absolute; background: rgba(240, 230, 210, 0.9); box-shadow: 0 0 1px #000; }

@@ -50,11 +50,17 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
       .slice(0, 50)
       .map((d) => {
         const r = almacen.datos.reservas[d.id];
-        const rival = d.cuentas.find((c) => c !== id);
+        const alias = c => c ? almacen.datos.cuentas[c]?.alias ?? '—' : 'Invitado';
+        const equipo = d.equipos?.[Object.keys(d.lados ?? {}).find(j => d.lados[j] === id)];
+        const rival = equipo
+          ? Object.keys(d.equipos).filter(j => d.equipos[j] !== equipo).map(j => alias(d.lados[j])).join(' + ')
+          : alias(d.cuentas.find(c => c !== id));
+        const gane = equipo ? d.resultado?.ganadorLado === equipo : d.resultado?.ganadorCuenta === id;
+        const ganador = equipo ? d.resultado?.ganadorLado : d.resultado?.ganadorCuenta;
         return {
           id: d.id, inicio: d.inicio, fin: d.fin ?? null, mapa: d.mapa, competitivo: d.competitivo,
-          rival: rival ? almacen.datos.cuentas[rival]?.alias ?? '—' : 'Invitado',
-          resultado: !d.resultado ? 'en_curso' : d.resultado.ganadorCuenta === id ? 'victoria' : d.resultado.ganadorCuenta ? 'derrota' : d.resultado.tipo,
+          rival, ...(equipo ? { equipos: true, equipo } : {}),
+          resultado: !d.resultado ? 'en_curso' : gane ? 'victoria' : ganador ? 'derrota' : d.resultado.tipo,
           puntaje: d.puntajes?.[id] ?? null,
           apuesta: r ? { aporte: r.aporte, pozo: r.pozo, comision: r.comision, pago: r.pago, estado: r.estado, gane: r.ganador === id } : null,
           disputa: almacen.datos.disputas.find((x) => x.duelo === d.id && x.cuenta === id)?.estado ?? null,
@@ -204,7 +210,7 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
       if (!otro) throw new ErrorCuenta('perfil_inexistente', 404);
       const r = { victorias: 0, derrotas: 0, empates: 0, ultimos: [] };
       const duelos = Object.values(almacen.datos.duelos ?? {})
-        .filter((d) => d.resultado && d.cuentas.includes(yo) && d.cuentas.includes(otro) && d.resultado.tipo !== 'anulado')
+        .filter((d) => !d.equipos && d.resultado && d.cuentas.includes(yo) && d.cuentas.includes(otro) && d.resultado.tipo !== 'anulado')
         .sort((a, b2) => b2.inicio - a.inicio);
       for (const d of duelos) {
         const g = d.resultado.ganadorCuenta;

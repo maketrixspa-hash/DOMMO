@@ -18,6 +18,8 @@ export function restriccionesMicrofono({ dispositivo = '', reduccionRuido = true
   return r;
 }
 
+const iniciaVoz = sala => sala?.equipos ? sala.puesto === 0 : sala?.lado === 'A';
+
 export class Voz extends EventTarget {
   #red;
   #pc = null;
@@ -116,7 +118,7 @@ export class Voz extends EventTarget {
   actualizar(sala, rival) {
     if (this.modo === 'apagado' || !Voz.disponible() || !sala || !rival || rival === this.#rival) return;
     // La oferta del lado A pudo llegar antes que el primer estado: se conserva esa conexión.
-    if (!this.#rival && sala.lado === 'B' && this.#pc?.remoteDescription) {
+    if (!this.#rival && !iniciaVoz(sala) && this.#pc?.remoteDescription) {
       this.#rival = rival;
       if (this.modo === 'abierto') this.#pedirMicrofono();
       this.#avisar();
@@ -126,7 +128,7 @@ export class Voz extends EventTarget {
     this.#rival = rival;
     this.#listos = 0;
     if (this.modo === 'abierto') this.#pedirMicrofono();
-    if (sala.lado === 'A') this.#ofertar().catch(() => {});
+    if (iniciaVoz(sala)) this.#ofertar().catch(() => {});
     else this.#anunciar();
     this.#avisar();
   }
@@ -171,7 +173,7 @@ export class Voz extends EventTarget {
 
   async #recibir(d) {
     if (this.modo === 'apagado' || !Voz.disponible()) return;
-    const ofertante = this.#red.sala?.lado === 'A';
+    const ofertante = iniciaVoz(this.#red.sala);
     switch (d.tipo) {
       case 'listo':
         if (ofertante && this.#rival) await this.#ofertar();
@@ -240,7 +242,7 @@ export class Voz extends EventTarget {
     pc.onconnectionstatechange = () => {
       if (pc !== this.#pc) return;
       // Sin conexión directa: el lado A vuelve a ofrecer (nueva ronda de candidatos).
-      if (pc.connectionState === 'failed' && this.#red.sala?.lado === 'A' && this.#rival) {
+      if (pc.connectionState === 'failed' && iniciaVoz(this.#red.sala) && this.#rival) {
         clearTimeout(this.#reintento);
         this.#reintento = setTimeout(() => { if (this.#rival) this.#ofertar().catch(() => {}); }, 3000);
       }

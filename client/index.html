@@ -65,48 +65,34 @@
       <span id="resumen-cuenta" hidden>Invitado</span>
     </header>
     <main class="portada-domo" id="portada-domo">
-      <h1 class="solo-lectores">DOMO · Duelo táctico 1 vs. 1</h1>
-      <section class="columna-inicio" aria-label="Novedades, en vivo y tienda">
-        <section class="bloque-inicio novedades-inicio" aria-labelledby="titulo-novedades">
-          <h2 id="titulo-novedades"><svg aria-hidden="true"><use href="#logo-domo"/></svg>Novedades</h2>
-          <button type="button" id="cartel-evento" class="cartel-evento" hidden></button>
-          <ol class="lista-novedades" id="lista-novedades"></ol>
-        </section>
-        <section class="bloque-inicio vivo-inicio" aria-labelledby="titulo-vivo">
-          <h2 id="titulo-vivo"><svg aria-hidden="true"><use href="#ico-vivo"/></svg>En vivo</h2>
-          <div class="fila-vivo">
-            <p class="actividad-portada" id="actividad-portada" hidden><i aria-hidden="true"></i><span></span></p>
-            <button type="button" class="copa-vivo" id="copa-vivo" data-abrir="torneos" hidden></button>
-          </div>
-        </section>
-        <section class="bloque-inicio tienda-inicio" aria-label="Tienda">
-          <div class="pestanas-tienda-inicio" role="tablist" aria-label="Catálogo">
-            <button type="button" role="tab" data-catalogo="tienda" aria-selected="true">Tienda</button>
-            <button type="button" role="tab" data-catalogo="pase" aria-selected="false">Pase</button>
-            <button type="button" role="tab" data-catalogo="evento" aria-selected="false">Evento</button>
-          </div>
-          <div class="carrusel-inicio">
-            <button type="button" class="flecha-carrusel" data-mover="-1" aria-label="Anteriores">‹</button>
-            <ul class="vitrina-inicio" id="vitrina-inicio"></ul>
-            <button type="button" class="flecha-carrusel" data-mover="1" aria-label="Siguientes">›</button>
-          </div>
-        </section>
-      </section>
+      <aside class="perfil-inicio" id="riel-amigos" aria-label="Perfil y amigos">
+        <button type="button" id="perfil-inicio">
+          <span class="avatar-inicio" aria-hidden="true"></span>
+          <span class="nombre-inicio"></span>
+          <span class="rango-inicio"></span>
+        </button>
+        <button type="button" id="amigos-inicio" hidden></button>
+      </aside>
       <section class="accion-inicio" aria-label="Jugar">
-        <p class="etiqueta-domo">Duelo táctico <span>1 vs. 1</span></p>
-        <p class="portada-descripcion">Un rival, una ronda a la vez. Gana tres y sube en el ranking.</p>
+        <p class="etiqueta-domo">Duelo táctico</p>
+        <h1>DOMO</h1>
         <button type="button" class="buscar-rapido" id="buscar-rapido">
           <span class="buscar-rapido-titulo">Buscar partida</span>
-          <span class="buscar-rapido-detalle" id="buscar-rapido-detalle">Competitivo · tu equipamiento</span>
+          <span class="buscar-rapido-detalle" id="buscar-rapido-detalle">Competitivo</span>
         </button>
         <div class="acciones-portada">
+          <button type="button" data-abrir="linea"><svg aria-hidden="true"><use href="#ico-amigos"/></svg>Sala privada</button>
+          <button type="button" data-abrir="practica"><svg aria-hidden="true"><use href="#ico-jugar"/></svg>Entrenar</button>
+        </div>
+        <div class="atajos-inicio">
           <button type="button" id="cambiar-arma-portada" data-abrir="competitiva">Cambiar arma</button>
-          <button type="button" data-abrir="linea">Sala privada</button>
-          <button type="button" data-abrir="practica">Entrenar</button>
-          <button type="button" id="jugar-tutorial" class="destacado" hidden>Primera partida guiada · 3 min</button>
+          <button type="button" id="jugar-tutorial" hidden>Tutorial</button>
         </div>
       </section>
-      <aside class="riel-amigos" id="riel-amigos" aria-label="Tu perfil y tus amigos"></aside>
+      <footer class="estado-inicio">
+        <p class="actividad-portada" id="actividad-portada" hidden><i aria-hidden="true"></i><span></span></p>
+        <button type="button" id="cartel-evento" class="cartel-evento" hidden></button>
+      </footer>
     </main>
     <div class="menu panel-domo" id="panel-domo" hidden>
       <div class="panel-cabecera">
@@ -163,7 +149,7 @@
         <button class="tarjeta" data-rival="reactivo"><b>Rival reactivo</b><small>Patrulla, dispara y retrocede a cobertura</small></button>
         <button class="tarjeta" data-rival="patrulla"><b>Rival patrullando</b><small>Recorre las rutas del mapa</small></button>
         <button class="tarjeta" data-rival="quieto"><b>Rival quieto</b><small>Espera en su aparición</small></button>
-        <button class="tarjeta" data-rival="libre"><b>Recorrido libre</b><small>Sin rival ni reloj: rutas marcadas, humo infinito y su caída</small></button>
+        <button class="tarjeta" data-rival="libre"><b>Recorrido libre</b><small>Sin rival ni reloj · Ayudas opcionales al medir</small></button>
       </div>
       <label class="opcion">Nivel del rival reactivo
         <select id="nivel-bot"><option value="inicial">Inicial</option><option value="intermedio">Intermedio</option><option value="avanzado">Avanzado</option></select>
@@ -176,8 +162,13 @@
           <label id="campo-codigo">Código de sala <input id="codigo" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" /></label>
         </div>
         <div id="entrada-privada">
+        <div class="formato-sala" role="group" aria-label="Formato de la sala">
+          <button type="button" id="sala-individual" aria-pressed="true">1 vs 1</button>
+          <button type="button" id="sala-equipos" aria-pressed="false">2 vs 2</button>
+        </div>
+        <p class="ayuda" id="ayuda-equipos" hidden>Mapas grandes · Cuatro jugadores sin apuesta. El primero y el tercero forman equipo.</p>
         <label class="opcion"><input type="checkbox" id="apariciones-cercanas" /> Probar apariciones 2 m más cerca en salas gratuitas</label>
-        <details>
+        <details id="opcion-apuesta">
           <summary>Apuesta de prueba</summary>
         <label class="opcion">Apuesta opcional por jugador (CLP de prueba, $100 a $20.000)
           <input id="monto-apuesta" type="number" min="100" max="20000" step="100" inputmode="numeric" placeholder="Sin apuesta" />
@@ -392,8 +383,8 @@
         </fieldset>
         <p class="ayuda" id="ayuda">
         <kbd>W A S D</kbd> moverse · <kbd>Mouse</kbd> mirar · <kbd>Clic izq.</kbd> disparar · <kbd>Clic der.</kbd> apuntar ·
-        <kbd>Q</kbd> alternar arma y cuchillo · <kbd>R</kbd> recargar · <kbd>B</kbd> comprar chaleco ($20, al inicio de la ronda) · <kbd>Espacio</kbd> saltar · <kbd>Ctrl</kbd>/<kbd>C</kbd> agacharse · <kbd>P</kbd> arrastrarse y levantarse (corriendo: barrida) · <kbd>Shift</kbd> caminar en silencio ·
-        <kbd>Z</kbd>/<kbd>X</kbd> asomarse a la izquierda/derecha (mantener) · <kbd>G</kbd> granada de humo · <kbd>H</kbd> cegadora (al inicio de la ronda las compran, $10; después las lanzan) ·
+        <kbd>Q</kbd> alternar arma y cuchillo · <kbd>R</kbd> recargar · <kbd>B</kbd> comprar chaleco ($20, al inicio de la ronda) · <kbd>Espacio</kbd> saltar · <kbd>Ctrl</kbd>/<kbd>C</kbd> agacharse · <kbd>X</kbd> barrida al correr · en reposo, arrastrarse o levantarse · <kbd>Shift</kbd> caminar en silencio ·
+        <kbd>Z</kbd>/<kbd>P</kbd> asomarse a la izquierda/derecha (mantener) · <kbd>G</kbd> granada de humo · <kbd>H</kbd> cegadora (comprar o elegir) · Mantén disparar para activar y suelta antes de 3 s ·
         <kbd>M</kbd> medición · <kbd>V</kbd> vista de plano · <kbd>T</kbd> bloqueo/estilo · <kbd>N</kbd> reiniciar duelo · <kbd>Esc</kbd> pausa
       </p>
       </section>

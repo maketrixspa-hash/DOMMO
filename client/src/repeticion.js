@@ -31,7 +31,7 @@ export function conectarRepeticion() {
     }
     cuadro.jugadores.forEach((j, i) => {
       const x = j.x * escala, z = j.z * escala;
-      dibujo.fillStyle = dibujo.strokeStyle = i ? '#ff9679' : '#8cf0cf';
+      dibujo.fillStyle = dibujo.strokeStyle = j.lado !== cuadro.jugadores[0].lado ? '#ff9679' : '#8cf0cf';
       dibujo.lineWidth = 2.5;
       dibujo.beginPath();
       dibujo.arc(x, z, 5, 0, Math.PI * 2);
@@ -43,8 +43,8 @@ export function conectarRepeticion() {
     });
     dibujo.restore();
     cuadro.jugadores.forEach((j, i) => {
-      dibujo.fillStyle = i ? '#ff9679' : '#8cf0cf';
-      dibujo.fillText(`${i ? 'Rival' : 'Tú'} · ${j.salud}`, ancho - 105, 24 + i * 21);
+      dibujo.fillStyle = j.lado !== cuadro.jugadores[0].lado ? '#ff9679' : '#8cf0cf';
+      dibujo.fillText(`${i ? (j.lado === cuadro.jugadores[0].lado ? 'Aliado' : 'Rival') : 'Tú'} · ${j.salud}`, ancho - 105, 24 + i * 21);
     });
   }
 

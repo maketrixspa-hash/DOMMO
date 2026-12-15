@@ -84,7 +84,7 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   const nombres = Object.fromEntries(Object.entries(BOTONES_POR_DEFECTO).map(([a, d]) => [a, d.texto]));
   const notas = { comprar: ' (al inicio de la ronda)', medir: ' (solo práctica)', vista: ' (solo práctica)', arrastrarse: ' (corriendo: barrida)',
     disparar2: ' (izquierda)', asomarIzq: ' (asomarse a la izquierda)', asomarDer: ' (asomarse a la derecha)',
-    humo: ' (granada de humo: compra y lanza)', cegadora: ' (cegadora: compra y lanza)' };
+    humo: ' (granada de humo: comprar o seleccionar)', cegadora: ' (cegadora: comprar o seleccionar)' };
   for (const [accion, texto] of Object.entries(nombres)) selector.add(new Option(texto + (notas[accion] ?? ''), accion));
   let elegido = 'disparar';
   const elementos = {};

@@ -24,7 +24,8 @@ class Cliente {
     const ya = this.mensajes.find(f);
     if (ya) return Promise.resolve(ya);
     return new Promise((ok, mal) => {
-      const t = setTimeout(() => mal(new Error('tiempo agotado esperando mensaje')), ms);
+      const timeout = new Error('tiempo agotado esperando mensaje');
+      const t = setTimeout(() => mal(timeout), ms);
       this.esperas.push({ f, ok: (m) => { clearTimeout(t); ok(m); } });
     });
   }
@@ -44,6 +45,120 @@ async function montar(opciones = {}) {
   };
   return { srv, puerto, api };
 }
+
+test('sala privada 2 vs 2: cuatro conexiones, bajas por equipo e historial sin premios ni apuestas', async () => {
+  const { srv, puerto, api } = await montar();
+  const clientes = [];
+  try {
+    const fichas = [], cuentas = [];
+    for (let i = 0; i < 4; i++) {
+      const cuenta = await api('registro', { alias: 'Equipo' + i, correo: 'grupo' + i + '@prueba.cl', clave: 'clave-prueba-123' });
+      assert.equal(cuenta.estado, 200);
+      cuentas.push(cuenta.token);
+      const cliente = new Cliente(puerto);
+      clientes.push(cliente);
+      await cliente.abierto;
+      const datos = { mapa: 'napoles', sesion: cuenta.token, carga: true, personaje: ['vega', 'risco', 'condor', 'andes'][i] };
+      if (i === 0) {
+        cliente.enviar({ ...datos, t: 'crear', mapa: 'torre_de_agua', equipos: true });
+        await cliente.esperar(m => m.t === 'error' && m.motivo === 'mapa_equipos');
+        cliente.enviar({ ...datos, t: 'crear', equipos: true, apuesta: 100 });
+        await cliente.esperar(m => m.t === 'error' && m.motivo === 'apuesta_equipos');
+        cliente.enviar({ ...datos, t: 'crear', equipos: true });
+      } else {
+        if (i === 3) {
+          await api('amigos/pedir', { alias: 'Equipo3' }, cuentas[0]);
+          await api('amigos/aceptar', { alias: 'Equipo0' }, cuentas[3]);
+          const inv = await api('amigos/invitar', { alias: 'Equipo3', codigo: fichas[0].codigo }, cuentas[0]);
+          assert.equal(inv.ok, true);
+          const { invitaciones } = await api('amigos', undefined, cuentas[3]);
+          assert.equal(invitaciones[0].codigo, fichas[0].codigo);
+          assert.equal(invitaciones[0].equipos, true);
+        }
+        cliente.enviar({ ...datos, t: 'unir', codigo: fichas[0].codigo });
+      }
+      const ficha = await cliente.esperar(m => m.t === 'sala');
+      assert.equal(ficha.cupo, 4);
+      assert.equal(ficha.equipos, true);
+      assert.equal(ficha.competitivo, false);
+      assert.equal(ficha.apuesta, null);
+      fichas.push(ficha);
+    }
+    const { codigo } = fichas[0];
+    assert.deepEqual(fichas.map(f => f.lado + f.puesto), ['A0', 'B0', 'A1', 'B1']);
+    const extra = new Cliente(puerto);
+    clientes.push(extra);
+    await extra.abierto;
+    extra.enviar({ t: 'unir', codigo });
+    await extra.esperar(m => m.t === 'error' && m.motivo === 'sala_llena');
+    assert.deepEqual((await api('amigos', undefined, cuentas[3])).invitaciones, []);
+    extra.enviar({ t: 'mirar', codigo });
+    const mira = await extra.esperar(m => m.t === 'espectador');
+    assert.equal(mira.equipos, true);
+    assert.equal(mira.cupo, 4);
+    const publico = await extra.esperar(m => m.t === 'estado');
+    assert.equal(publico.jugadores.length, 4);
+    assert.ok(publico.jugadores.every(j => j.dinero === undefined && j.granadas === undefined));
+    for (let i = 0; i < 3; i++) clientes[i].enviar({ t: 'listo', rival: fichas[i ^ 1].id });
+    const espera = await clientes[0].esperar(m => m.t === 'estado' && m.jugadores.filter(j => j.listo).length === 3);
+    assert.equal(espera.fase, 'espera');
+    assert.deepEqual(espera.jugadores.map(j => j.personaje), ['vega', 'risco', 'condor', 'andes']);
+    clientes[3].enviar({ t: 'listo', rival: fichas[2].id });
+    clientes[0].enviar({ t: 'voz', d: { mensaje: 'equipo' } });
+    await clientes[2].esperar(m => m.t === 'voz');
+    const ronda = await Promise.all(clientes.slice(0, 4).map(c => c.esperar(m => m.t === 'estado' && m.fase === 'jugando', 6000)));
+    for (const [i, m] of ronda.entries()) {
+      assert.deepEqual(m.jugadores.map(j => j.equipo), ['A', 'B', 'A', 'B']);
+      assert.deepEqual(m.jugadores.filter(j => j.dinero !== undefined).map(j => j.id), [fichas[i].id]);
+    }
+    assert.ok(!clientes[1].mensajes.some(m => m.t === 'voz'));
+    assert.ok(!clientes[3].mensajes.some(m => m.t === 'voz'));
+    assert.ok(!extra.mensajes.some(m => m.t === 'voz'));
+    const cuarto = clientes[3], id = fichas[3].id;
+    cuarto.enviar({ t: 'comprar', articulo: 'humo' });
+    cuarto.enviar({ t: 'ent', e: [{ n: 1, ronda: 1, preparar: 'humo' }] });
+    const enMano = await cuarto.esperar(m => m.t === 'estado' && m.jugadores.some(j => j.id === id && j.preparacion?.tipo === 'humo'));
+    assert.ok(enMano.jugadores.find(j => j.id === id).preparacion.t > 0);
+    cuarto.enviar({ t: 'ent', e: [{ n: 2, ronda: 1, lanzar: 'humo' }] });
+    await extra.esperar(m => m.t === 'eventos' && m.e.some(e => e.tipo === 'granada' && e.id === id));
+    assert.ok(extra.mensajes.filter(m => m.t === 'estado').every(m => m.jugadores.every(j => j.preparacion === undefined)));
+    assert.ok(!extra.mensajes.some(m => m.t === 'eventos' && m.e.some(e => e.tipo === 'compra')));
+    cuarto.enviar({ t: 'ent', e: Array.from({ length: 20 }, (_, i) =>
+      ({ n: i + 3, ronda: 1, adelante: 1, arrastrarse: i === 19 })) });
+    await extra.esperar(m => m.t === 'estado' && m.jugadores.some(j => j.id === id && j.estado.barrida > 0));
+    // Situamos a los cuatro al final de una partida para probar las dos bajas
+    // por separado y la difusión del resultado, sin esperar otras dos rondas.
+    const duelo = srv.salas.get(codigo).duelo;
+    duelo.puntos.A = 2;
+    for (const j of duelo.jugadores) {
+      duelo.colocar(j);
+      Object.assign(j.sim.estado, { x: j.puesto ? 1 : -1, z: j.lado === 'A' ? 1.5 : -1.5 });
+    }
+    const enviar = c => c.enviar({ t: 'ent', e: [{ ronda: 1, n: 1, yaw: 0, pitch: 0, disparar: true }] });
+    enviar(clientes[0]);
+    await clientes[1].esperar(m => m.t === 'estado' && m.fase === 'jugando' && m.jugadores.filter(j => j.vivo).length === 3);
+    enviar(clientes[2]);
+    await clientes[3].esperar(m => m.t === 'estado' && m.fase === 'fin_ronda' && m.puntos.A === 3);
+    duelo.tFase = 0;
+    for (const c of clientes) {
+      const fin = await c.esperar(m => m.t === 'estado' && m.fase === 'fin_duelo');
+      assert.equal(fin.resultado.ganador, 'A');
+      assert.ok(!c.mensajes.some(m => m.t === 'liquidacion'));
+    }
+    for (const [i, cuenta] of cuentas.entries()) {
+      const { duelos } = await api('duelos', undefined, cuenta);
+      assert.equal(duelos.length, 1);
+      assert.equal(duelos[0].resultado, i % 2 ? 'derrota' : 'victoria');
+      assert.equal(duelos[0].rival, i % 2 ? 'Equipo0 + Equipo2' : 'Equipo1 + Equipo3');
+      assert.equal(duelos[0].puntaje, null);
+      assert.equal(duelos[0].apuesta, null);
+    }
+    assert.deepEqual((await api('rivalidad?alias=Equipo2', undefined, cuentas[0])).ultimos, []);
+  } finally {
+    await Promise.all(clientes.map(c => c.cerrar()));
+    await srv.cerrar();
+  }
+});
 
 test('API: registro, sesión, recuperación, perfil público y billetera de prueba', async () => {
   const { srv, api } = await montar();

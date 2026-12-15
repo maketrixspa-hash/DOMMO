@@ -10,7 +10,9 @@ const MAX_BYTES_EN_COLA = 64 * 1024;
 
 const TEXTOS = {
   sala_inexistente: 'La sala indicada no existe.',
-  sala_llena: 'La sala ya tiene dos jugadores.',
+  sala_llena: 'La sala está completa.',
+  mapa_equipos: 'Selecciona un mapa grande para jugar 2 vs 2.',
+  apuesta_equipos: 'Las salas 2 vs 2 son sin apuesta.',
   arma_invalida: 'El servidor de partidas todavía no tiene esta arma. Elige otra.',
   arma_distinta: 'La sala usa otra arma.',
   sin_conexion: 'No se pudo conectar al servidor.',
@@ -70,8 +72,8 @@ export class Red extends EventTarget {
   get variacion() { return this.#rttAnterior === null ? null : this.#variacion; }
 
   // sesion: token de la cuenta (opcional; sin él se juega como invitado).
-  crear({ nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, sesion }) {
-    return this.#iniciar({ t: 'crear', nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, sesion, carga: true });
+  crear({ nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, equipos, sesion }) {
+    return this.#iniciar({ t: 'crear', nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, equipos, sesion, carga: true });
   }
 
   unir(codigo, { nombre, personaje, control, arma, sesion }) {
@@ -235,7 +237,7 @@ export class Red extends EventTarget {
     }
   }
 
-  #vincular({ codigo, token, id, lado, arma, publica, red, mapa, competitivo, apuesta, torneo }) {
+  #vincular({ codigo, token, id, lado, arma, publica, red, mapa, competitivo, apuesta, torneo, equipos, cupo, puesto, equipo }) {
     clearTimeout(this.#limiteApertura);
     this.#limiteApertura = null;
     this.#venceReconectar = null;
@@ -243,7 +245,7 @@ export class Red extends EventTarget {
     this.#enCola = false;
     this.#sesion = { codigo, token };
     this.#solicitud = { t: 'volver', ...this.#sesion };
-    this.#sala = { codigo, id, lado, arma, publica, red, mapa, competitivo, apuesta, torneo };
+    this.#sala = { codigo, id, lado, arma, publica, red, mapa, competitivo, apuesta, torneo, equipos, cupo, puesto, equipo };
     guardarSesion(this.#sesion);
     this.#enviarPing();
     this.#emitir('sala', this.#sala);

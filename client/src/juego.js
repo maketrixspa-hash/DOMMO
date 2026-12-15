@@ -1,3 +1,4 @@
+import { prepararRepeticion, cuadroRepeticion } from './camaraMuerte.js';
 import { rivalPractica } from './perfiles.js';
 import { teclaDe } from './entrada/teclado.js';
 // Prototipo jugable (entrega 1): recorrido del Patio Ferroviario con rival de práctica, rondas locales y medición.
@@ -10,7 +11,7 @@ import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../share
 import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
 import { zonaEn, zonaRuidosa } from '../../shared/mapas/construir.js';
 import { ECONOMIA, CHALECO, ARTICULOS, comprar, motivoRechazo, pagarRonda, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
-import { GRANADAS, TIPOS_GRANADA, sinGranadas, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, ocultaHumo } from '../../shared/granadas.js';
+import { CUENTA_OBJETO, GRANADAS, TIPOS_GRANADA, sinGranadas, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, ocultaHumo } from '../../shared/granadas.js';
 import { EfectosGranadas } from './render/granadas.js';
 import { construirRejilla, buscarRuta, puntoEnRuta } from '../../shared/nav.js';
 import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, puertaCerca } from '../../shared/dinamicos.js';
@@ -112,7 +113,7 @@ export class Juego {
     this.armaRival = armaPorId(armaRival ?? arma).id;
     this.lado = lado;
     this.modoRival = rival;
-    // Recorrido libre: sin rival ni reloj, humo infinito y marcas de rutas y de caída del humo.
+    // La ayuda de trayectoria solo se muestra en el modo de medición.
     this.libre = rival === 'libre';
     this.marcasLibre?.quitar();
     this.marcasLibre = null;
@@ -199,6 +200,8 @@ export class Juego {
     this.reiniciarEconomia();
     this.medir = false;
     this.vistaPlano = false;
+    this.modeloYo = null;
+    this.brazosRepeticion = new Map();
     this.nuevaRonda();
 
     this.acumulado = 0;
@@ -250,6 +253,7 @@ export class Juego {
 
   // ------------------------------------------------------------------ rondas
   nuevaRonda() {
+    this.reiniciarCamaraMuerte();
     this.ronda++;
     reiniciarDinamicos(this.mapa);
     this.escenario?.reiniciarDinamicos?.();
@@ -310,68 +314,77 @@ export class Juego {
   }
 
   // ------------------------------------------------------------------ granadas en la mano
-  // El botón de cambiar arma recorre: principal → cuchillo → humo → cegadora (las que se tengan) → principal.
-  // La granada no es un arma de la simulación (el jugador sigue con el cuchillo): en la mano, el gatillo la lanza
-  // y viaja como el lanzamiento de siempre. Devuelve si la simulación cambia de arma (principal ↔ cuchillo).
+  // G/H (o los botones táctiles) compran y seleccionan. Repetir la selección
+  // nunca activa el objeto. Solo una pulsación nueva de Disparar inicia la cuenta.
   cicloArma(pedido) {
-    const tengo = this.cuenta ? TIPOS_GRANADA.filter((t) => this.cuenta.granadas?.[t] > 0) : [];
-    // Se lanzó la última, empezó otra ronda o murió: la mano vuelve al arma principal.
-    if (this.granadaEnMano && (!tengo.includes(this.granadaEnMano) || this.yo.arma !== 'cuchillo' || !this.yo.vivo)) {
-      const volver = this.yo.arma === 'cuchillo' && this.yo.vivo;
+    const tengo = TIPOS_GRANADA.filter(t => this.cuenta?.granadas?.[t] > 0);
+    let seleccion = null;
+    for (const tipo of TIPOS_GRANADA) {
+      if (!this.entrada.consumir(tipo) || !this.cuenta || this.preparacion || !this.yo.vivo || this.entradaBloqueada) continue;
+      if (tengo.includes(tipo)) seleccion = tipo;
+      else if (enTiempoDeCompra(this.fase, DUELO.duracionRonda - this.tiempo)) this.intentarCompra(tipo);
+      else this.hud.aviso(tipo === 'humo' ? 'Sin humo' : 'Sin cegadora', 1);
+    }
+    if (this.preparacion) return false;
+    if (seleccion && this.granadaEnMano !== seleccion) {
+      this.granadaEnMano = seleccion;
+      this.avisoGranadaEnMano();
+      return this.yo.arma !== 'cuchillo';
+    }
+    if (this.volverAlPrincipal || (this.granadaEnMano && !tengo.includes(this.granadaEnMano))) {
+      this.volverAlPrincipal = false;
       this.granadaEnMano = null;
-      return volver;
+      return this.yo.arma === 'cuchillo' && this.yo.vivo;
     }
     if (!pedido) return false;
-    if (this.granadaEnMano) {
-      const siguiente = tengo[tengo.indexOf(this.granadaEnMano) + 1];
-      this.granadaEnMano = siguiente ?? null;
-      if (siguiente) { this.avisoGranadaEnMano(); return false; }
-      return true; // del cuchillo a la principal
-    }
-    if (this.yo.arma === 'cuchillo' && tengo.length) {
-      this.granadaEnMano = tengo[0];
-      this.avisoGranadaEnMano();
-      return false;
+    if (this.granadaEnMano || (this.yo.arma === 'cuchillo' && tengo.length)) {
+      this.granadaEnMano = tengo[tengo.indexOf(this.granadaEnMano) + 1] ?? null;
+      if (this.granadaEnMano) { this.avisoGranadaEnMano(); return false; }
     }
     return true;
   }
 
   avisoGranadaEnMano() {
     this.brazos.sacar();
-    const nombre = this.granadaEnMano === 'humo' ? 'Humo' : 'Cegadora';
-    this.hud.aviso(`${nombre} en la mano · ${this.movil ? 'Disparar' : 'clic'} la lanza`, 2);
+    this.gatilloAntes = !!this.entrada.mantener.disparar;
+    this.hud.aviso('Mantén para activar · Suelta para lanzar · 3 s', 1.7);
   }
 
-  // Gatillo del arma: no dispara con una granada en la mano ni justo después de lanzarla (hay que soltarlo).
   gatilloArma() {
-    const e = this.entrada;
-    if (!e.mantener.disparar) this.gatilloBloqueado = false;
-    return !!e.mantener.disparar && !this.granadaEnMano && !this.gatilloBloqueado;
+    if (!this.entrada.mantener.disparar) this.gatilloBloqueado = false;
+    return !!this.entrada.mantener.disparar && !this.granadaEnMano && !this.gatilloBloqueado;
   }
 
-  // Tecla o botón de una granada: si se tiene y la ronda está en juego, se lanza (devuelve el tipo);
-  // si no se tiene y es tiempo de compra, se compra. Con una granada en la mano, el gatillo la lanza.
-  granadaPedida() {
-    const gatillo = !!this.entrada.mantener.disparar;
-    const pulso = gatillo && !this.gatilloAntes;
-    this.gatilloAntes = gatillo;
-    if (this.granadaEnMano && pulso) {
-      if (this.fase === 'jugando' && this.yo.vivo) {
-        this.gatilloBloqueado = true;
-        this.brazos.lanzar();
-        return this.granadaEnMano;
-      }
-      if (this.yo.vivo) this.hud.aviso('La granada se lanza cuando empiece la ronda', 1.5);
+  cuentaObjeto(dt) {
+    const presionado = !!this.entrada.mantener.disparar;
+    const inicio = presionado && !this.gatilloAntes && !this.gatilloBloqueado;
+    this.gatilloAntes = presionado;
+    if (!this.yo.vivo || this.fase !== 'jugando') { this.preparacion = null; return; }
+    const tipo = this.granadaEnMano;
+    if (!tipo) return;
+    const orden = {};
+    if (!this.preparacion && inicio && !this.entradaBloqueada && this.cuenta.granadas[tipo] > 0) {
+      this.preparacion = { tipo, t: 0 };
+      if (!this.libre) this.cuenta.granadas[tipo]--;
+      orden.preparar = tipo;
     }
-    for (const tipo of TIPOS_GRANADA) {
-      if (!this.entrada.consumir(tipo) || !this.cuenta) continue; // los minijuegos no tienen compra
-      if (this.cuenta.granadas?.[tipo] > 0) {
-        if (this.fase === 'jugando' && this.yo.vivo) return tipo;
-        if (this.yo.vivo) this.hud.aviso('La granada se lanza cuando empiece la ronda', 1.5);
-      } else if (enTiempoDeCompra(this.fase, DUELO.duracionRonda - this.tiempo)) this.intentarCompra(tipo);
-      else this.hud.aviso(`No tienes ${tipo === 'humo' ? 'granada de humo' : 'cegadora'}`, 1.5);
+    if (!this.preparacion) return;
+    const t = this.preparacion.t;
+    const soltar = !presionado && !this.entradaBloqueada;
+    if (!soltar && t + dt < CUENTA_OBJETO - 1e-8) {
+      this.preparacion.t += dt;
+      return orden;
     }
-    return null;
+    if (soltar) {
+      orden.lanzar = tipo;
+      this.brazos.lanzar();
+    }
+    if (!this.enLinea) this.lanzarGranadaLocal(tipo, t, !soltar);
+    this.preparacion = null;
+    this.granadaEnMano = null;
+    this.volverAlPrincipal = true;
+    this.gatilloBloqueado = true;
+    return orden;
   }
 
   // Distancia y paneo (izquierda/derecha) de un sonido respecto de la cámara.
@@ -400,6 +413,8 @@ export class Juego {
   }
 
   limpiarGranadas() {
+    this.granadaEnMano = this.preparacion = null;
+    this.gatilloAntes = this.gatilloBloqueado = this.volverAlPrincipal = false;
     this.granadasSim = [];
     this.nubesSim = [];
     this.granadasVista?.limpiar();
@@ -407,12 +422,14 @@ export class Juego {
   }
 
   // Práctica: la granada propia se simula aquí (en línea la simula el servidor).
-  lanzarGranadaLocal(tipo) {
-    if (!this.libre) this.cuenta.granadas[tipo]--;
+  lanzarGranadaLocal(tipo, t, enMano) {
     this.practica.granadas++;
     if (tipo === 'humo') this.humoEnRonda = true;
     const g = crearGranada(tipo, this.yo.estado, ++this.idGranada, this.mapa);
+    g.t = t;
+    g.quieta = enMano;
     this.granadasSim.push(g);
+    if (enMano) return;
     this.granadasVista?.lanzada(g);
     this.audio.lanzar?.();
   }
@@ -445,7 +462,7 @@ export class Juego {
   compraHecha(articulo = 'chaleco') {
     const precio = ARTICULOS[articulo]?.precio ?? CHALECO.precio;
     const texto = articulo === 'humo' ? 'Granada de humo comprada' : articulo === 'cegadora' ? 'Cegadora comprada' : 'Chaleco puesto';
-    this.hud.aviso(`${texto} (−${precio})${articulo === 'chaleco' ? '' : this.movil ? '' : ` · ${articulo === 'humo' ? 'G' : 'H'} para lanzar`}`, 3);
+    this.hud.aviso(`${texto} (−${precio})${articulo === 'chaleco' ? '' : this.movil ? '' : ` · ${articulo === 'humo' ? 'G' : 'H'} para seleccionar`}`, 3);
     this.audio.aviso('compra');
   }
 
@@ -557,7 +574,7 @@ export class Juego {
     const recorrido = Math.hypot(s.x - antes[0], s.z - antes[1]);
 
     // Pasos audibles al correr (caminar o ir agachado es silencioso, como en los tácticos clásicos).
-    if (s.enSuelo && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
+    if (s.enSuelo && !s.barrida && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
       this.distPaso += recorrido;
       if (this.distPaso > 1.7) { this.distPaso = 0; this.sonidoPaso(s); }
     }
@@ -585,8 +602,7 @@ export class Juego {
     if (ataque.vacio) this.audio.vacio();
     if (ataque.inicioGolpe) this.efectoAtaquePropio('cuchillo', ataque.inicioGolpe);
     if (ataque.disparo) this.disparar(ataque.disparo);
-    const granada = this.granadaPedida();
-    if (granada) this.lanzarGranadaLocal(granada);
+    this.cuentaObjeto(dt);
   }
 
   efectoRecarga() {
@@ -685,19 +701,14 @@ export class Juego {
       this.rival.salud = Math.max(0, this.rival.salud - dano);
       frenarPorImpacto(this.rival);
       this.rival.recibioDano = true;
-      this.hud.golpe(imp.zona, this.rival.salud <= 0);
-      this.audio.impacto(fusil && imp.zona === 'cabeza');
       this.modeloRival.recibirImpacto();
-      this.hud.aviso(`Impacto: ${imp.zona}${imp.atravesadas?.length ? ' a través de madera' : ''}${dano !== imp.dano ? ' con chaleco' : ''} (−${dano})`, 2.5);
-      this.polvo(imp.punto, 0x8a2a1a);
+
       if (this.rival.salud <= 0 && this.rival.vivo) {
         this.rival.vivo = false;
         this.modeloRival.morir();
         const enCabeza = fusil && imp.zona === 'cabeza';
         this.practica.bajas++;
         if (enCabeza) this.practica.cabeza++;
-        if (enCabeza) this.audio.aviso('headshot');
-        this.hud.aviso(enCabeza ? 'Rival eliminado de un tiro a la cabeza' : 'Rival eliminado');
         this.terminarRonda('victoria');
       }
     } else if (fusil) {
@@ -832,6 +843,7 @@ export class Juego {
     if (ataque.disparo) {
       const d = direccionDisparo(s.yaw,s.pitch,ataque.disparo.dispersion);
       const golpe = resolverAtaque(this.mapa,[{ id:'jugador', vivo:this.yo.vivo, estado:objetivo }],'bot',origen,d,r.arma);
+      this.anotarDisparo('bot', r.arma);
       this.modeloRival.disparar();
       this.destelloBoca(new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...d), 0.7));
       this.trazadora(new THREE.Vector3(...sumar(origen, d, 0.7)), golpe?.punto ?? sumar(origen, d, armaPorId(r.arma).alcance));
@@ -843,7 +855,11 @@ export class Juego {
         this.yo.salud = Math.max(0,this.yo.salud - dano);
         frenarPorImpacto(this.yo);
         this.audio.dolor(); this.hud.dano(); this.hud.danoDesde(s.x, s.z);
-        if (!this.yo.salud) { this.yo.vivo = false; this.terminarRonda('derrota'); }
+        if (!this.yo.salud) {
+          this.datosMuerte = { de: 'bot', arma: r.arma, autor: { ...s }, victima: { ...objetivo } };
+          this.yo.vivo = false;
+          this.terminarRonda('derrota');
+        }
       }
     }
     return apuntando;
@@ -1050,7 +1066,7 @@ export class Juego {
     this.granadasVista?.bomba(x, z);
     this.audio.bomba?.(d, pan);
     this.temblorBomba = Math.max(.5, 1.5 - d / 80);
-    this.hud.centro('¡BOMBA!<small>Muerte súbita: la primera baja gana la ronda</small>', 3);
+    this.hud.centro('¡BOMBA!<small>Muerte súbita</small>', 3);
   }
 
   // ------------------------------------------------------------------ primera partida guiada
@@ -1065,7 +1081,7 @@ export class Juego {
         listo: () => s.barrida > 0 },
       { texto: tactil ? 'Asómate con los botones ◀ ▶' : `Asómate con <kbd>${teclaDe('asomarIzq')}</kbd> o <kbd>${teclaDe('asomarDer')}</kbd> (mantén)`,
         listo: () => Math.abs(s.inclinacion || 0) > 0.5 },
-      { texto: tactil ? 'Lanza el humo con su botón' : `Lanza el humo con <kbd>${teclaDe('humo')}</kbd>`, listo: () => this.practica.granadas > 0 },
+      { texto: tactil ? 'Elige Humo. Mantén Disparar y suelta antes de 3 s' : `Selecciona el humo con <kbd>${teclaDe('humo')}</kbd>, mantén el clic y suelta antes de 3 s`, listo: () => this.practica.granadas > 0 },
       { texto: 'Busca al rival y elimínalo (está quieto)', listo: () => this.practica.bajas > 0 },
     ];
     if (t.ultimo) t.recorrido += Math.hypot(s.x - t.ultimo[0], s.z - t.ultimo[1]);
@@ -1094,94 +1110,123 @@ export class Juego {
     if (!c || this.fase !== 'jugando') { this.vivosCalor = null; return; }
     const yo = this.yo.estado, rival = this.rival.estado, ahora = performance.now();
     if (this.yo.vivo && ahora - this.tCalor > 500 && c.ruta.length < 4000) { this.tCalor = ahora; c.ruta.push([+yo.x.toFixed(1), +yo.z.toFixed(1)]); }
+    if (this.enLinea) return; // En red se conocen el autor y la víctima por el evento de muerte.
     const antes = this.vivosCalor;
     if (antes?.yo && !this.yo.vivo) c.muertes.push({ x: yo.x, z: yo.z, desde: this.rival.vivo !== false ? { x: rival.x, z: rival.z } : null });
     if (antes?.rival && this.rival.vivo === false) c.bajas.push({ x: yo.x, z: yo.z });
     this.vivosCalor = { yo: this.yo.vivo, rival: this.rival.vivo !== false };
   }
 
-  grabarMuerte() {
-    this.registrarCalor();
-    const copia = (e) => ({ x: e.x, y: e.y, z: e.z, yaw: e.yaw, pitch: e.pitch, agachado: e.agachado, tendido: e.tendido,
-      enSuelo: e.enSuelo, inclinacion: e.inclinacion || 0, vx: e.vx, vz: e.vz });
-    const ahora = performance.now() / 1000;
-    if (this.yo.vivo && this.fase === 'jugando') {
-      const buf = (this.bufferMuerte ??= []);
-      buf.push({ t: ahora, yo: copia(this.yo.estado), rival: copia(this.rival.estado), armaRival: this.rival.arma ?? this.armaRival });
-      while (buf.length && ahora - buf[0].t > 3.5) buf.shift();
-      this.vivoAntes = true;
-      return;
-    }
-    if (this.vivoAntes && !this.yo.vivo && this.bufferMuerte?.length > 10 && this.rival.vivo !== false) {
-      const cuadros = this.bufferMuerte;
-      this.camaraMuerte = { cuadros, desde: ahora + 0.7, dur: (cuadros.at(-1).t - cuadros[0].t) * 1.15 };
-    }
-    this.vivoAntes = false;
+  reiniciarCamaraMuerte() {
     this.bufferMuerte = [];
-  }
-
-  // Pose de la cámara de la muerte en este instante, o null si no corresponde.
-  poseMuerte() {
-    const c = this.camaraMuerte;
-    if (!c) return null;
-    if (this.fase === 'jugando' || this.fase === 'previa') { this.terminarCamaraMuerte(); return null; }
-    const ahora = performance.now() / 1000;
-    if (ahora < c.desde) return null;
-    const u = (ahora - c.desde) / c.dur;
-    if (u > 1.25) { this.terminarCamaraMuerte(); return null; }
-    const t = c.cuadros[0].t + Math.min(1, u) * (c.cuadros.at(-1).t - c.cuadros[0].t);
-    let i = 0;
-    while (i + 1 < c.cuadros.length && c.cuadros[i + 1].t < t) i++;
-    const a = c.cuadros[i], b = c.cuadros[Math.min(i + 1, c.cuadros.length - 1)];
-    const k = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
-    const mezcla = (p, q) => {
-      const r = { ...p };
-      for (const n of ['x', 'y', 'z', 'pitch', 'inclinacion']) r[n] = p[n] + (q[n] - p[n]) * k;
-      r.yaw = p.yaw + Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw)) * k;
-      return r;
-    };
-    return { yo: mezcla(a.yo, b.yo), rival: mezcla(a.rival, b.rival), arma: a.armaRival, final: u >= 1 };
-  }
-
-  terminarCamaraMuerte() {
-    this.camaraMuerte = null;
+    this.disparosMuerte = [];
+    this.datosMuerte = this.camaraMuerte = null;
     if (this.modeloYo) this.modeloYo.grupo.visible = false;
     if (this.modeloRival) this.modeloRival.grupo.visible = true;
+    if (this.remotos) for (const { modelo } of this.remotos.values()) modelo.grupo.visible = true;
     this.hud.camaraMuerte?.(false);
   }
 
-  // Dibuja el cuadro de la cámara de la muerte. Devuelve true si lo hizo.
+  anotarDisparo(id, arma, golpe) {
+    if (this.yo.vivo) this.disparosMuerte.push({ id, arma, golpe, t: performance.now() / 1000 });
+  }
+
+  grabarMuerte() {
+    this.registrarCalor();
+    if (this.camaraMuerte || this.libre || (!this.datosMuerte && (!this.yo.vivo || this.fase !== 'jugando'))) return;
+    const t = performance.now() / 1000;
+    const copia = sim => ({ ...sim.estado, arma: sim.arma, vivo: sim.vivo, apuntando: sim.apuntando });
+    const otros = {};
+    if (this.remotos) {
+      for (const [id, { sim }] of this.remotos) otros[id] = copia(sim);
+    } else otros.bot = copia(this.rival);
+    const cuadro = { t, yo: copia(this.yo), otros };
+    if (this.datosMuerte) {
+      this.camaraMuerte = prepararRepeticion(this.bufferMuerte, this.disparosMuerte, cuadro, this.datosMuerte);
+      this.datosMuerte = null;
+      return;
+    }
+    this.bufferMuerte.push(cuadro);
+    for (const lista of [this.bufferMuerte, this.disparosMuerte]) {
+      while (lista.length && t - lista[0].t > 2.5) lista.shift();
+    }
+  }
+
+  posarRepeticion(m, s, dt, muerto) {
+    m.grupo.visible = true;
+    m.grupo.position.set(s.x, s.y, s.z);
+    m.grupo.rotation.y = s.yaw;
+    m.equiparArma(s.arma);
+    if (muerto) m.morir(); else if (m.muerto) m.revivir();
+    const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+    m.actualizar(dt, { ...s, adelante: -sin * s.vx - cos * s.vz, derecha: cos * s.vx - sin * s.vz });
+  }
+
   dibujarMuerte(dt, aspecto) {
-    const pose = this.poseMuerte();
+    // En equipos se espera el cierre de la ronda para no mostrar al rival en vivo.
+    const c = this.camaraMuerte;
+    if (!c || !['fin', 'fin_ronda'].includes(this.fase)) return false;
+    // El evento de fin puede llegar antes que la primera instantánea de la pausa.
+    const restante = this.enLinea
+      ? (this.instantanea?.fase === 'fin_ronda' ? this.instantanea.tFase : DUELO.pausaEntreRondas)
+      : this.tFase;
+    const pose = cuadroRepeticion(c, performance.now() / 1000, restante);
     if (!pose) return false;
+    const autor = this.remotos?.get(c.id);
+    const principal = autor?.sim.armaPrincipal ?? this.armaRival;
     if (!this.modeloYo) {
       this.modeloYo = new Personaje(this.idPersonaje, { sombras: this.sombras, arma: this.armaPrincipal });
       this.escena.add(this.modeloYo.grupo);
     }
-    const m = this.modeloYo, y = pose.yo;
-    m.grupo.visible = true;
-    m.grupo.position.set(y.x, y.y, y.z);
-    m.grupo.rotation.y = y.yaw;
-    if (pose.final) m.morir(); else if (m.muerto) m.revivir();
-    m.actualizar(dt, { adelante: 0, derecha: 0, agachado: y.agachado, tendido: y.tendido, enSuelo: y.enSuelo, pitch: y.pitch, inclinacion: y.inclinacion });
-    if (this.modeloRival) this.modeloRival.grupo.visible = false; // estamos en sus ojos
-    const r = pose.rival;
-    const [ox, oy, oz] = puntoOjos(r);
-    this.camara.position.set(ox, oy, oz);
-    this.camara.rotation.set(r.pitch, r.yaw, -(r.inclinacion || 0) * 0.14);
-    this.camara.fov = this.opciones.fov;
+    if (!c.brazos) {
+      const personaje = autor?.personaje ?? this.idRival;
+      const clave = personaje + '/' + principal;
+      if (!this.brazosRepeticion.has(clave)) {
+        const b = new BrazosPrimeraPersona(personaje, principal);
+        b.escena.environment = this.escena.environment;
+        b.escena.environmentIntensity = this.brazos.escena.environmentIntensity;
+        this.brazosRepeticion.set(clave, b);
+      }
+      c.brazos = this.brazosRepeticion.get(clave);
+      c.brazos.subida = 1;
+      this.hud.centro('', 0);
+    }
+    this.posarRepeticion(this.modeloYo, pose.yo, dt, pose.final);
+    if (autor) {
+      for (const [id, { modelo }] of this.remotos) {
+        const s = pose.otros[id];
+        if (id === c.id || !s) modelo.grupo.visible = false;
+        else this.posarRepeticion(modelo, s, dt, !s.vivo);
+      }
+    } else this.modeloRival.grupo.visible = false;
+    const r = pose.rival, b = c.brazos;
+    this.camara.position.set(...puntoOjos(r));
+    this.camara.rotation.set(r.pitch, r.yaw, -(r.inclinacion || 0) * .14);
+    this.camara.fov = this.opciones.fov * (r.apuntando ? armaPorId(principal).zoom : 1);
     this.camara.aspect = aspecto;
     this.camara.updateProjectionMatrix();
+    if (pose.accion) {
+      if (pose.accion.arma === 'cuchillo') {
+        b.cortar(pose.accion.golpe);
+        this.audio.cuchillo?.(0, 0);
+      } else {
+        b.disparar();
+        this.audio.disparo(0, 0, pose.accion.arma);
+      }
+    }
+    b.actualizar(pose.accion ? Math.min(dt, .016) : dt, { ...r, velocidad: Math.hypot(r.vx, r.vz), aspecto });
     this.renderer.clear();
     this.renderer.render(this.escena, this.camara);
-    this.hud.camaraMuerte?.(true, this.nombreRival ?? 'Rival');
+    this.renderer.clearDepth();
+    this.renderer.render(b.escena, b.camara);
+    this.hud.camaraMuerte?.(true, autor?.nombre ?? this.nombreRival ?? 'Rival');
     return true;
   }
 
   // ------------------------------------------------------------------ dibujo
   dibujar(dt) {
     this.grabarMuerte();
-    if (this.marcasLibre && this.yo.vivo) this.marcasLibre.actualizar(this.yo.estado);
+    if (this.marcasLibre) this.marcasLibre.actualizar(this.yo.estado, this.yo.vivo && this.medir);
     this.clima?.actualizar(dt, this.camara);
     this.fuegos?.actualizar(dt);
     const s = this.yo.estado;
@@ -1202,7 +1247,7 @@ export class Juego {
       mr.equiparArma(this.rival.arma ?? this.armaRival);
       mr.actualizar(dt, {
         adelante: this.rival.velocidad, derecha: this.rival.velocidadLateral ?? 0,
-        agachado: r.agachado, tendido: r.tendido, enSuelo: r.enSuelo, pitch: r.pitch, inclinacion: r.inclinacion || 0,
+        agachado: r.agachado, tendido: r.tendido, barrida: r.barrida, enSuelo: r.enSuelo, pitch: r.pitch, inclinacion: r.inclinacion || 0,
       });
     }
 
@@ -1213,7 +1258,8 @@ export class Juego {
     this.camara.position.set(ojoX, this.ojoSuave, ojoZ);
     const [yaw, pitch] = this.orientacionCamara(s);
     // Asomado, la cámara se ladea un poco hacia el lado.
-    this.camara.rotation.set(pitch, yaw, this.yo.vivo ? -(s.inclinacion || 0) * 0.14 : 0);
+    const deslizando = s.barrida > 0 ? Math.sin(Math.PI * Math.min(1, s.barrida / JUGADOR.duracionBarrida)) : 0;
+    this.camara.rotation.set(pitch, yaw, this.yo.vivo ? -(s.inclinacion || 0) * .14 - deslizando * .045 : 0);
     const fovObjetivo = this.apuntando ? this.opciones.fov * armaPorId(this.yo.armaPrincipal).zoom : this.opciones.fov;
     this.camara.fov += (fovObjetivo - this.camara.fov) * Math.min(1, dt * 14);
     this.camara.aspect = aspecto;
@@ -1221,8 +1267,8 @@ export class Juego {
 
     if (!this.vistaPlano && this.dibujarMuerte(dt, aspecto)) {
       this.hud.actualizar(dt, { salud: 0, cargador: 0, reserva: 0, tiempo: this.tiempo, bomba: this.bomba, puntos: this.puntos,
-        nombres: ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], lugar: zonaEn(this.mapa, s.x, s.z), arma: this.yo.arma,
-        armaPrincipal: this.yo.armaPrincipal, ocultarMira: true, dinero: this.cuenta?.dinero ?? 0, tactil: this.movil,
+        nombres: this.etiquetasEquipo ?? ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], arma: this.yo.arma,
+        armaPrincipal: this.yo.armaPrincipal, ocultarMira: true, dispersion: 0, dinero: this.cuenta?.dinero ?? 0, tactil: this.movil,
         vista: { x: s.x, z: s.z, yaw }, humo: 0 });
       return;
     }
@@ -1253,7 +1299,7 @@ export class Juego {
       if (this.composer && this.escenario.modo === 'estilo') this.composer.render(dt);
       else this.renderer.render(this.escena, this.camara);
       if (this.yo.vivo) {
-        this.brazos.actualizar(dt, { arma: this.yo.arma, granada: this.granadaEnMano, inclinacion: this.yo.vivo ? s.inclinacion : 0, velocidad: Math.hypot(s.vx, s.vz), apuntando: this.apuntando, agachado: s.agachado, enSuelo: s.enSuelo, aspecto });
+        this.brazos.actualizar(dt, { arma: this.yo.arma, granada: this.granadaEnMano, inclinacion: this.yo.vivo ? s.inclinacion : 0, velocidad: Math.hypot(s.vx, s.vz), apuntando: this.apuntando, agachado: s.agachado, barrida: s.barrida, tendido: s.tendido, enSuelo: s.enSuelo, aspecto });
         // Con el ojo en la mira telescópica no se ven las manos ni el arma.
         if (!telescopica) {
           this.renderer.clearDepth();
@@ -1264,12 +1310,13 @@ export class Juego {
 
     this.hud.actualizar(dt, {
       salud: this.yo.salud, cargador: this.yo.cargador, reserva: this.yo.reserva, tiempo: this.tiempo, bomba: this.bomba,
-      puntos: this.puntos, nombres: ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()], lugar: zonaEn(this.mapa, s.x, s.z),
+      puntos: this.puntos, nombres: this.etiquetasEquipo ?? ['TÚ', this.nombreRival ?? this.idRival.toUpperCase()],
       arma: this.yo.arma, armaPrincipal: this.yo.armaPrincipal, apuntando: this.apuntando, granadaEnMano: this.granadaEnMano,
       recargando: this.yo.vivo && this.yo.recarga > 0, progresoRecarga: 1 - this.yo.recarga / armaPorId(this.yo.armaPrincipal).tiempoRecarga,
       dispersion: this.dispersionActual(), ocultarMira: !this.yo.vivo || this.vistaPlano,
       telescopica, dinero: this.cuenta?.dinero ?? 0, chaleco: !!this.cuenta?.chaleco, granadas: this.cuenta?.granadas,
-      compra: this.cuenta ? this.opcionesCompra() : null, tactil: this.movil, puerta: this.puertaHud(s),
+      cuentaObjeto: this.preparacion ? CUENTA_OBJETO - this.preparacion.t : null,
+      compra: this.cuenta && !this.libre && (this.fase === 'previa' || this.movil || this.tutorial) ? this.opcionesCompra() : null, tactil: this.movil, puerta: this.puertaHud(s),
       vista: { x: s.x, z: s.z, yaw }, humo: this.granadasVista?.densidadEn(...this.camara.position.toArray()) ?? 0,
     });
     if (this.medir) this.hud.medicion(this.textoMedicion());

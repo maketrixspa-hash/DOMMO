@@ -4,14 +4,15 @@ import { huellaToca, hayLineaDeVision } from './geometria.js';
 import { puntoOjos } from './fisica.js';
 import { direccionDisparo } from './impactos.js';
 
+export const CUENTA_OBJETO = 3;
 export const GRANADAS = {
   // La nube aparece al terminar la mecha, crece en ~1,2 s y tapa la vista (no las balas) hasta disiparse.
-  humo: { nombre: 'Humo', precio: 10, mecha: 1.6, radio: 3.6, duracion: 13, crecer: 1.2, disipar: 1.5 },
+  humo: { nombre: 'Humo', precio: 10, mecha: CUENTA_OBJETO, radio: 3.6, duracion: 13, crecer: 1.2, disipar: 1.5 },
   // Ciega a quien la ve estallar: más cerca y de frente, más fuerte (hasta `ceguera` segundos).
-  cegadora: { nombre: 'Cegadora', precio: 10, mecha: 1.3, alcance: 28, ceguera: 3.2 },
+  cegadora: { nombre: 'Cegadora', precio: 10, mecha: CUENTA_OBJETO, alcance: 28, ceguera: 3.2 },
 };
 export const TIPOS_GRANADA = Object.keys(GRANADAS);
-export const LANZAMIENTO = { velocidad: 13, subida: 2.5, gravedad: 16, rebote: .38, roce: .6, radio: .07 };
+export const LANZAMIENTO = { velocidad: 17, subida: 2.5, gravedad: 16, rebote: .38, roce: .6, radio: .07 };
 
 export const sinGranadas = () => ({ humo: 0, cegadora: 0 });
 
@@ -37,7 +38,9 @@ export function crearGranada(tipo, s, id, mundo) {
 
 // Avanza la granada (rebota en cajas y suelo). Devuelve true cuando se cumple la mecha.
 export function pasoGranada(g, dt, mundo) {
+  dt = Math.min(dt, Math.max(0, CUENTA_OBJETO - g.t));
   g.t += dt;
+  if (g.t >= CUENTA_OBJETO - 1e-8) g.t = CUENTA_OBJETO;
   if (!g.quieta) {
     const cajas = mundo.cajas;
     const n = Math.max(1, Math.ceil(Math.hypot(g.vx, g.vy, g.vz) * dt / .08));

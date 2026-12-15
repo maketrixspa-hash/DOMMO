@@ -84,7 +84,7 @@ test('compra de granadas: una de cada tipo, se pierden al morir y se conservan a
 });
 
 test('en el duelo autoritativo se compra en la previa, se lanza en juego y el servidor avisa el humo y la ceguera', () => {
-  const CAMPO = { apariciones: { A: { x: 0, z: 10, yaw: 0 }, B: { x: 0, z: -10, yaw: Math.PI } }, cajas: [] };
+  const CAMPO = { apariciones: { A: { x: 0, z: 10, yaw: 0 }, B: { x: 0, z: -20, yaw: Math.PI } }, cajas: [] };
   const d = new Duelo({ mapa: CAMPO, semilla: 3 });
   d.agregar({ id: 'a' });
   d.agregar({ id: 'b' });
@@ -103,12 +103,12 @@ test('en el duelo autoritativo se compra en la previa, se lanza en juego y el se
   d.jugador('a').dinero = 40;
   assert.equal(d.comprar('a', 'humo'), null);
   assert.equal(d.comprar('a', 'cegadora'), null);
-  correr(0.2, { a: { lanzar: 'humo' } });
+  correr(0.2, { a: { preparar: 'humo', lanzar: 'humo' } });
   assert.equal(d.jugador('a').granadas.humo, 1, 'en la cuenta regresiva no se lanza');
   correr(RED.cuentaRegresiva);
   assert.equal(d.fase, 'jugando');
   d.tomarEventos();
-  correr(GRANADAS.humo.mecha + 0.2, { a: { lanzar: 'humo' } });
+  correr(GRANADAS.humo.mecha + 0.2, { a: { preparar: 'humo', lanzar: 'humo' } });
   let ev = d.tomarEventos();
   assert.ok(ev.some((e) => e.tipo === 'granada' && e.id === 'a'));
   assert.ok(ev.some((e) => e.tipo === 'humo'));
@@ -116,9 +116,34 @@ test('en el duelo autoritativo se compra en la previa, se lanza en juego y el se
   assert.equal(d.jugador('a').granadas.humo, 0);
   assert.equal(d.instantanea().nubes.length, 1);
   // La cegadora lanzada hacia B estalla frente a B, que la mira de frente.
-  correr(GRANADAS.cegadora.mecha + 0.2, { a: { lanzar: 'cegadora', pitch: 0.15 } });
+  correr(GRANADAS.cegadora.mecha + 0.2, { a: { preparar: 'cegadora', lanzar: 'cegadora', pitch: 0.15 } });
   ev = d.tomarEventos();
   const ceg = ev.find((e) => e.tipo === 'cegadora');
   assert.ok(ceg, 'estalla la cegadora');
   assert.ok((ceg.cegados.b ?? 0) > 0.4, `B queda cegado (${ceg.cegados.b})`);
+});
+
+test('el contador compartido dura tres segundos, sin reiniciarse por pulsos, vuelo o falta de entradas', () => {
+  const mapa = { apariciones: { A: { x: 0, z: 10, yaw: 0 }, B: { x: 0, z: -10, yaw: Math.PI } }, cajas: [] };
+  for (const tipo of ['humo','cegadora']) for (const soltar of [null, 1, 66, 178]) {
+    const d = new Duelo({ mapa });
+    d.agregar({ id: 'a' }); d.agregar({ id: 'b' });
+    for (let i = 0; i < 5 * RED.hz && d.fase !== 'jugando'; i++) d.paso();
+    assert.equal(d.fase, 'jugando');
+    d.jugador('a').granadas[tipo] = 1;
+    d.entrada('a', { n: 1, lanzar: tipo });
+    d.paso();
+    assert.equal(d.granadas.length, 0, 'no se puede lanzar sin haber activado');
+    d.tomarEventos();
+    for (let i = 0; i < RED.hz * 3; i++) {
+      if (i < 6 || i === soltar) d.entrada('a', { n: i + 2, preparar: tipo, lanzar: i === soltar ? tipo : undefined });
+      d.paso();
+      const eventos = d.tomarEventos();
+      assert.equal(eventos.filter(e => e.tipo === 'granada').length, Number(i === soltar));
+      assert.equal(eventos.some(e => e.tipo === tipo), i === RED.hz * 3 - 1, tipo + ' en paso ' + i);
+      if (i === RED.hz && soltar === null) assert.ok(d.instantanea().jugadores[0].preparacion.t > 1);
+    }
+    assert.equal(d.jugador('a').granadas[tipo], 0);
+    assert.equal(d.granadas.length, 0);
+  }
 });

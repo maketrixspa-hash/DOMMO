@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Personaje } from './render/personaje.js';
 import { Juego } from './juego.js';
 import { armaPorId, DUELO } from '../../shared/constantes.js';
 import { PASO, RED } from '../../shared/duelo.js';
@@ -30,7 +31,8 @@ export class JuegoEnLinea extends Juego {
     this.instantanea = null;
     this.pendientes = [];
     this.lote = [];
-    this.historialRival = [];
+    this.remotos = new Map();
+    this.equipos = !!estado?.equipos;
     this.historialRepeticion = [];
     this.ultimaRepeticion = null;
     this.ultimaEnt = 0;
@@ -42,7 +44,7 @@ export class JuegoEnLinea extends Juego {
     this.mostradoFin = false;
     this.esperaRonda = false;
     const propio = estado?.jugadores.find((j) => j.id === id);
-    const remoto = estado?.jugadores.find((j) => j.id !== id);
+    const remoto = estado?.jugadores.find(j => j.lado !== propio?.lado);
     super.iniciar({
       ...opciones,
       arma: propio?.armaPrincipal ?? opciones.arma,
@@ -52,6 +54,7 @@ export class JuegoEnLinea extends Juego {
   }
 
   nuevaRonda() {
+    this.reiniciarCamaraMuerte();
     const aparicion = this.mapa.apariciones[this.lado];
     const otra = this.mapa.apariciones[otroLado(this.lado)];
     this.yo = crearJugadorSim(aparicion.x, 0, aparicion.z, aparicion.yaw, this.armaPrincipal);
@@ -94,7 +97,7 @@ export class JuegoEnLinea extends Juego {
 
   recibirEstado(estado) {
     const yo = estado.jugadores.find((j) => j.id === this.id);
-    const rival = estado.jugadores.find((j) => j.id !== this.id);
+    const rival = estado.jugadores.find(j => j.lado !== this.lado);
     if (!yo || !rival || estado.tick < (this.instantanea?.tick ?? 0)) return;
     const veniaDelFin = this.mostradoFin && estado.fase !== 'fin_duelo';
     const cambioRonda = estado.ronda !== this.ronda || veniaDelFin;
@@ -113,7 +116,7 @@ export class JuegoEnLinea extends Juego {
     this.puntos = [estado.puntos[this.lado], estado.puntos[otroLado(this.lado)]];
     this.nombreRival = rival.nombre;
     this.cuenta = { dinero: yo.dinero ?? 0, chaleco: !!yo.chaleco, granadas: { ...sinGranadas(), ...yo.granadas } };
-    if (cambioRonda) this.limpiarGranadas();
+    if (cambioRonda) { this.limpiarGranadas(); this.reiniciarCamaraMuerte(); }
     for (const n of estado.nubes ?? []) this.granadasVista?.nube(n); // al reconectar, el humo que ya estaba
     this.idRemoto = rival.id;
     if (veniaDelFin) {
@@ -125,12 +128,12 @@ export class JuegoEnLinea extends Juego {
     if (cambioRonda || comienzaPausa) this.historialRepeticion.length = 0;
     if (estado.fase === 'jugando' && !estado.pausa && this.historialRepeticion.at(-1)?.tick !== estado.tick) {
       this.historialRepeticion.push({ tick: estado.tick,
-        jugadores: [yo, rival].map(({ estado: { x, z, yaw }, salud }) => ({ x, z, yaw, salud })) });
+        jugadores: [yo, ...estado.jugadores.filter(j => j.id !== yo.id)].map(({ id, lado, estado: { x, z, yaw }, salud }) => ({ id, lado, x, z, yaw, salud })) });
       while (estado.tick - this.historialRepeticion[0].tick > 4 * RED.hz) this.historialRepeticion.shift();
     }
     if (estado.fase === 'fin_ronda' && this.historialRepeticion.length) {
       this.ultimaRepeticion = { mapa: this.mapa, cuadros: [...this.historialRepeticion, { tick: estado.tick,
-        jugadores: [yo, rival].map(({ estado: { x, z, yaw }, salud }) => ({ x, z, yaw, salud })) }] };
+        jugadores: [yo, ...estado.jugadores.filter(j => j.id !== yo.id)].map(({ id, lado, estado: { x, z, yaw }, salud }) => ({ id, lado, x, z, yaw, salud })) }] };
       this.historialRepeticion.length = 0;
     }
 
@@ -160,25 +163,82 @@ export class JuegoEnLinea extends Juego {
     }
     this.apuntando &&= this.yo.vivo && puedeApuntar(this.yo);
 
-    if (nuevoApoyo) {
-      this.historialRival.length = 0;
-      this.tickVista = Math.max(0, estado.tick - RETARDO_RIVAL);
-      copiarSim(this.rival, rival);
-      this.rival.pasos = 0;
+    if (yo.preparacion && !this.pendientes.some(e => e.lanzar) && (resincronizar || this.preparacion)) {
+      this.granadaEnMano = yo.preparacion.tipo;
+      this.preparacion = { ...yo.preparacion };
+    } else if (!yo.preparacion && !this.pendientes.some(e => e.preparar) && this.preparacion) {
+      this.granadaEnMano = this.preparacion = null;
     }
-    if (rival.vivo && (!this.rival.vivo || nuevoApoyo)) this.modeloRival.revivir();
-    if (!rival.vivo && (this.rival.vivo || nuevoApoyo)) this.modeloRival.morir();
-    this.rival.vivo = rival.vivo;
-    this.rival.arma = rival.arma ?? this.armaRival;
-    if (this.historialRival.at(-1)?.tick === estado.tick) this.historialRival.pop();
-    this.historialRival.push({ tick: estado.tick, estado: rival.estado });
-    if (this.historialRival.length > RED.envioHz) this.historialRival.shift();
+
+    this.sincronizarRemotos(estado, rival, nuevoApoyo);
 
     if (cambioRonda && estado.fase === 'previa') {
       this.hud.centro(`Ronda ${estado.ronda}<small>${estado.empates ? `Empates seguidos: ${estado.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
       this.audio.aviso('tic');
     }
     if (estado.resultado) this.finAutoritativo(estado.resultado);
+  }
+
+  // El primer rival conserva las referencias de Juego. Todos los demás usan
+  // exactamente la misma interpolación, incluidos el compañero y el segundo rival.
+  sincronizarRemotos(estado, principal, reiniciar) {
+    this.idRemoto = principal.id;
+    if (reiniciar) this.tickVista = Math.max(0, estado.tick - RETARDO_RIVAL);
+    for (const j of estado.jugadores) {
+      if (j.id === this.id) continue;
+      let remoto = this.remotos.get(j.id);
+      if (!remoto) {
+        const base = j.id === principal.id;
+        const aliado = j.lado === this.lado;
+        const modelo = base ? this.modeloRival : new Personaje(j.personaje, { sombras: this.sombras, arma: j.armaPrincipal });
+        if (!base) this.escena.add(modelo.grupo);
+        const sim = base ? this.rival : { ...crearJugadorSim(0, 0, 0, 0, j.armaPrincipal), pasos: 0 };
+        remoto = { modelo, sim, aliado, historial: [], nombre: j.nombre, personaje: j.personaje, id: j.id };
+        if (aliado) {
+          // Marcador pequeño con prueba de profundidad. No atraviesa paredes.
+          remoto.marca = new THREE.Mesh(new THREE.ConeGeometry(.108, .155, 4), new THREE.MeshBasicMaterial({ color: 0x58ffdf }));
+          remoto.marca.rotation.z = Math.PI;
+          this.escena.add(remoto.marca);
+        }
+        this.remotos.set(j.id, remoto);
+      }
+      const { sim, modelo, historial } = remoto;
+      if (reiniciar || !historial.length) {
+        historial.length = 0;
+        copiarSim(sim, j);
+        sim.pasos = 0;
+      }
+      if (j.vivo && (!sim.vivo || reiniciar)) modelo.revivir();
+      if (!j.vivo && (sim.vivo || reiniciar)) modelo.morir();
+      sim.vivo = j.vivo;
+      sim.arma = j.arma ?? j.armaPrincipal;
+      sim.apuntando = !!j.apuntando;
+      if (historial.at(-1)?.tick === estado.tick) historial.pop();
+      historial.push({ tick: estado.tick, estado: j.estado });
+      if (historial.length > RED.envioHz) historial.shift();
+    }
+    if (estado.equipos) {
+      const vivos = lado => estado.jugadores.filter(j => j.lado === lado && j.vivo).length;
+      this.etiquetasEquipo = ['EQUIPO ' + this.lado + ' · ' + vivos(this.lado) + '/2',
+        'RIVALES · ' + vivos(otroLado(this.lado)) + '/2'];
+    }
+  }
+
+  dibujar(dt) {
+    for (const { sim, modelo, marca } of this.remotos.values()) {
+      if (modelo === this.modeloRival) continue;
+      const s = sim.estado;
+      modelo.grupo.position.set(s.x, s.y, s.z);
+      modelo.grupo.rotation.y = s.yaw;
+      modelo.equiparArma(sim.arma);
+      modelo.actualizar(dt, { adelante: sim.velocidad, derecha: sim.velocidadLateral, agachado: s.agachado,
+        tendido: s.tendido, barrida: s.barrida, enSuelo: s.enSuelo, pitch: s.pitch, inclinacion: s.inclinacion || 0 });
+      if (marca) {
+        marca.visible = sim.vivo && !this.camaraMuerte;
+        marca.position.set(s.x, s.y + alturaOjos(s) + .52, s.z);
+      }
+    }
+    super.dibujar(dt);
   }
 
   contexto() {
@@ -202,7 +262,7 @@ export class JuegoEnLinea extends Juego {
       this.acumulado = 0;
       this.entrada.tomarMirada();
     }
-    this.interpolarRival(puedeSimular);
+    for (const remoto of this.remotos.values()) this.interpolarRival(puedeSimular, remoto);
     this.actualizarEfectos(dt);
     this.escenario?.animar?.(dt);
     this.dibujar(dt);
@@ -223,7 +283,7 @@ export class JuegoEnLinea extends Juego {
       if (desconectado && this.conexion?.estado === 'reconectando') {
         aviso = `Reconectando… (${Math.ceil(this.conexion.resta ?? RED.plazoReconexion)} s)`;
       } else if (pausa?.id && pausa.id !== this.id) {
-        aviso = `Rival desconectado: esperando (${Math.ceil(pausa.resta)} s)`;
+        aviso = `Jugador desconectado · esperando (${Math.ceil(pausa.resta)} s)`;
       }
     }
     if (aviso !== this.avisoPausa) {
@@ -258,12 +318,11 @@ export class JuegoEnLinea extends Juego {
       caminar: !this.entradaBloqueada && e.mantener.caminar,
       inclinar: this.entradaBloqueada ? 0 : e.inclinar(),
       saltar: !this.entradaBloqueada && e.consumir('saltar'),
-      lanzar: (!this.entradaBloqueada && this.granadaPedida()) || undefined, // solo viaja cuando se lanza
+      ...this.cuentaObjeto(PASO),
       recargar: !this.entradaBloqueada && e.consumir('recargar'),
       usar: (!this.entradaBloqueada && e.consumir('usar')) || undefined, // abrir o cerrar puertas: lo decide el servidor
       disparar: !this.entradaBloqueada && this.gatilloArma(),
     };
-    if (env.lanzar) this.cuenta.granadas[env.lanzar]--; // el servidor lo confirma con el aviso 'granada'
     if (env.usar && this.yo.vivo) this.avisoSinPuerta();
     const { x, z } = s;
     const r = pasoSim(this.yo, env, PASO, this.mapa, this.contexto());
@@ -277,7 +336,7 @@ export class JuegoEnLinea extends Juego {
       // El gancho ya se animó al lanzarlo; su golpe no repite la animación.
       if (r.disparo.golpe !== 'gancho') this.efectoAtaquePropio(r.disparo.arma, r.disparo.golpe);
     }
-    if (s.enSuelo && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
+    if (s.enSuelo && !s.barrida && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
       this.distPaso += Math.hypot(s.x - x, s.z - z);
       if (this.distPaso > 1.7) {
         this.distPaso = 0;
@@ -301,18 +360,18 @@ export class JuegoEnLinea extends Juego {
     return [this.yawMirada + this.retro.yaw + sy + ty, limitarPitch(this.pitchMirada + this.retro.pitch) + sp + tp];
   }
 
-  interpolarRival(enJuego) {
-    if (!this.historialRival.length) return;
-    const ultimo = this.historialRival.at(-1);
+  interpolarRival(enJuego, { historial, sim }) {
+    if (!historial.length) return;
+    const ultimo = historial.at(-1);
     const estimado = this.red.estimarTick();
     const tick = Number.isFinite(estimado) ? estimado : ultimo.tick;
     const margen = Math.min(Math.round(0.08 * RED.hz), Math.round((this.red.variacion ?? 0) * RED.hz / 1000));
-    const buscado = Math.max(this.historialRival[0].tick, Math.min(ultimo.tick, tick - RETARDO_RIVAL - margen));
+    const buscado = Math.max(historial[0].tick, Math.min(ultimo.tick, tick - RETARDO_RIVAL - margen));
     this.tickVista = Math.max(this.tickVista, buscado);
-    while (this.historialRival.length > 2 && this.historialRival[1].tick <= this.tickVista) this.historialRival.shift();
-    const desde = this.historialRival[0], hasta = this.historialRival[1] ?? desde;
+    while (historial.length > 2 && historial[1].tick <= this.tickVista) historial.shift();
+    const desde = historial[0], hasta = historial[1] ?? desde;
     const t = hasta.tick === desde.tick ? 0 : Math.max(0, Math.min(1, (this.tickVista - desde.tick) / (hasta.tick - desde.tick)));
-    const a = desde.estado, b = hasta.estado, s = this.rival.estado;
+    const a = desde.estado, b = hasta.estado, s = sim.estado;
     const x = s.x, z = s.z;
     for (const k of CAMPOS_INTERPOLADOS) s[k] = (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * t;
     const giro = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
@@ -320,15 +379,16 @@ export class JuegoEnLinea extends Juego {
     const pose = t < 0.5 ? a : b;
     s.agachado = pose.agachado;
     s.tendido = pose.tendido;
+    s.barrida = pose.barrida ?? 0;
     s.enSuelo = pose.enSuelo;
     const sen = Math.sin(s.yaw), cos = Math.cos(s.yaw);
-    const animar = enJuego && this.rival.vivo;
-    this.rival.velocidad = animar ? -sen * s.vx - cos * s.vz : 0;
-    this.rival.velocidadLateral = animar ? cos * s.vx - sen * s.vz : 0;
-    if (animar && s.enSuelo && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
-      this.rival.pasos += Math.hypot(x - s.x, z - s.z);
-      if (this.rival.pasos > 1.7) {
-        this.rival.pasos = 0;
+    const animar = enJuego && sim.vivo;
+    sim.velocidad = animar ? -sen * s.vx - cos * s.vz : 0;
+    sim.velocidadLateral = animar ? cos * s.vx - sen * s.vz : 0;
+    if (animar && s.enSuelo && !s.barrida && (Math.hypot(s.vx, s.vz) > 3 || (Math.hypot(s.vx, s.vz) > 1 && !s.agachado && !s.tendido && zonaRuidosa(this.mapa, s.x, s.z)))) {
+      sim.pasos += Math.hypot(x - s.x, z - s.z);
+      if (sim.pasos > 1.7) {
+        sim.pasos = 0;
         this.sonidoPaso(s, true);
       }
     }
@@ -344,6 +404,7 @@ export class JuegoEnLinea extends Juego {
   recibirEventos(eventos) {
     for (const e of eventos) {
       if (e.tick < (this.instantanea?.tick ?? 0)) continue;
+      const remoto = this.remotos.get(e.id);
       switch (e.tipo) {
         case 'ronda':
           if (e.numero !== this.ronda || this.mostradoFin) this.esperaRonda = true;
@@ -356,19 +417,19 @@ export class JuegoEnLinea extends Juego {
           this.explotaBomba(e);
           break;
         case 'recarga':
-          if (e.id === this.idRemoto) {
-            this.modeloRival.recargar(armaPorId(e.arma).tiempoRecarga);
+          if (remoto) {
+            remoto.modelo.recargar(armaPorId(e.arma).tiempoRecarga);
             // De cerca se oye al rival recargar: información para entrar.
-            const { x, y, z } = this.rival.estado;
+            const { x, y, z } = remoto.sim.estado;
             this.audio.recarga(armaPorId(e.arma).tiempoRecarga, ...this.posicionAudio(x, z, y), this.audioTapado(x, y + 1.4, z));
           }
           break;
         case 'golpe':
-          if (e.id === this.idRemoto) {
-            this.rival.arma = 'cuchillo';
-            this.modeloRival.equiparArma('cuchillo');
-            this.modeloRival.cortar(e.golpe);
-            this.audio.cuchillo?.(...this.posicionAudio(this.rival.estado.x, this.rival.estado.z));
+          if (remoto) {
+            remoto.sim.arma = 'cuchillo';
+            remoto.modelo.equiparArma('cuchillo');
+            remoto.modelo.cortar(e.golpe);
+            this.audio.cuchillo?.(...this.posicionAudio(remoto.sim.estado.x, remoto.sim.estado.z));
           }
           break;
         case 'disparo':
@@ -400,26 +461,31 @@ export class JuegoEnLinea extends Juego {
             this.yo.salud = e.salud;
             if (e.chaleco) this.hud.aviso(`El chaleco paró parte del tiro (−${e.dano})`, 2);
             this.hud.dano();
-            this.hud.danoDesde(this.rival.estado.x, this.rival.estado.z);
+            const origen = this.remotos.get(e.de)?.sim.estado;
+            if (origen) this.hud.danoDesde(origen.x, origen.z);
             this.audio.dolor();
-          } else if (e.de === this.id) {
-            this.hud.golpe(e.zona, e.salud <= 0);
-            this.hud.aviso(`Impacto: ${e.zona}${e.madera ? ' a través de madera' : ''}${e.chaleco ? ' con chaleco' : ''} (−${e.dano})`, 2.5);
-            const headshot = e.arma !== 'cuchillo' && e.zona === 'cabeza';
-            this.audio.impacto(headshot);
-            if (headshot && e.salud <= 0) this.audio.aviso('headshot');
-            this.modeloRival.recibirImpacto();
+          } else if (remoto) {
+            remoto.modelo.recibirImpacto();
           }
           break;
         case 'muerte':
+          if (e.de === this.id) {
+            const { x, z } = e.autor ?? this.yo.estado;
+            this.calor.bajas.push({ x, z });
+          }
           if (e.id === this.id) {
+            const { x, z } = e.victima ?? this.yo.estado;
+            const origen = e.autor ?? this.remotos.get(e.de)?.sim.estado;
+            this.calor.muertes.push({ x, z, desde: origen ? { x: origen.x, z: origen.z } : null });
+            this.datosMuerte = e;
+            if (this.equipos) this.hud.aviso('Repetición al terminar la ronda', 2);
             this.yo.vivo = false;
             this.apuntando = false;
             this.lote.length = this.pendientes.length = 0;
             this.entrada.reiniciar();
-          } else if (e.id === this.idRemoto) {
-            this.rival.vivo = false;
-            this.modeloRival.morir();
+          } else if (remoto) {
+            remoto.sim.vivo = false;
+            remoto.modelo.morir();
           }
           break;
         case 'fin_ronda':
@@ -437,16 +503,18 @@ export class JuegoEnLinea extends Juego {
 
   efectoDisparo({ id, arma = 'm4a1', origen, dir, impacto, golpe, perdigon }) {
     const fusil = arma !== 'cuchillo';
-    if (id === this.idRemoto && !perdigon) {
-      this.rival.arma = arma;
-      this.modeloRival.equiparArma(arma);
+    const remoto = this.remotos.get(id);
+    if (remoto && !perdigon) {
+      this.anotarDisparo(id, arma, golpe);
+      remoto.sim.arma = arma;
+      remoto.modelo.equiparArma(arma);
       const posicion = this.posicionAudio(origen[0], origen[2], origen[1] - 1.5);
       if (fusil) {
-        this.modeloRival.disparar();
+        remoto.modelo.disparar();
         if (dir) this.destelloBoca(new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...dir), 0.7));
         this.audio.disparo(...posicion, arma, this.audioTapado(...origen));
       } else if (golpe !== 'gancho') { // el gancho ya se animó con su evento golpe
-        this.modeloRival.cortar(golpe);
+        remoto.modelo.cortar(golpe);
         this.audio.cuchillo?.(...posicion);
       }
     }
@@ -459,7 +527,7 @@ export class JuegoEnLinea extends Juego {
     if (!impacto) return;
     this.impactarMadera(impacto);
     if (impacto.tipo === 'jugador') {
-      this.polvo(impacto.punto, 0x8a2a1a);
+      if (id !== this.id) this.polvo(impacto.punto, 0x8a2a1a);
     } else if (fusil) {
       this.impactoMundo(impacto.punto, impacto.n, impacto.caja);
       this.audio.impactoPared(...this.posicionAudio(impacto.punto[0], impacto.punto[2]));

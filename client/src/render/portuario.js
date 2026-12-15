@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { grafiti, placa } from './arteUrbano.js';
 
 const tonos = { portuario_turquesa: '#4c9690', portuario_coral: '#bd705d', portuario_ocre: '#c39a57' };
 let paleta;
@@ -164,10 +165,19 @@ export function modeloPortuario(b) {
       for (const x of [-.93, .93]) caja(frente, m.marco, x, 1.25, .024, .095, 2.5, .085);
       caja(frente, m.marco, 0, 2.50, .024, 1.96, .10, .085);
       farol(frente, 1.4, 2.16);
+      const calle = lateral && lado === 1 && b.cz >= 0;
+      if (calle) {
+        const ruta = b.cx < -12 ? 'Escalera' : b.cx < 0 ? 'Pasaje' : 'Calle principal';
+        placa(frente, ruta, -1.5, b.cx < -12 ? 4.13 : 2.57, 1.6);
+      }
       for (let i = 0; i < modulos; i++) {
         const x = largo * ((i + .5) / modulos - .5);
         for (const y of [1.64, h * .75]) {
           if (y === 1.64 && Math.abs(x) < 1.45) continue;
+          if (calle && y === 1.64 && i === 0) {
+            grafiti(frente, 'portuario', b.cx > 0 ? 0 : 1, x, 1.65, 2.47);
+            continue;
+          }
           caja(frente, m.marco, x, y, .022, .99, 1.38, .047);
           caja(frente, m.vidrio, x, y, .050, .82, 1.20, .018);
           caja(frente, m.marco, x, y, .066, .039, 1.18, .021);

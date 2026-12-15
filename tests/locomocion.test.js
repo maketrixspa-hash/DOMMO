@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Bone, Vector3 } from 'three';
 import { iniciarMarcha, moverPiernas, presentacion, saltoDeMuestra } from '../client/src/render/locomocion.js';
+import { JUGADOR } from '../shared/constantes.js';
 
 const ancho = { vega: 1, risco: .87, andes: .99, condor: .79 };
 
@@ -90,4 +91,62 @@ test('el reposo mantiene los pies en su sitio y el aterrizaje amortigua y se rec
   assert.ok(p.cadera.position.y<altura-.05);
   for(let i=0;i<16;i++) animar(p,1/60);
   assert.ok(Math.abs(p.cadera.position.y-altura)<.01);
+});
+
+test('la barrida apoya una rodilla y adelanta el talón contrario, sin seguir corriendo',()=>{
+  const punto=new Vector3();
+  for(const id of Object.keys(ancho)) for(const hz of [30,60,120]) {
+    for(const [adelante,derecha] of [[8,0],[-6,0],[0,8],[4,-6]]) {
+      const p=figura(id);
+      p.pasoFrontal=adelante;
+      p.pasoLateral=derecha;
+      p.agachadoSuave=1;
+      let faseApoyo;
+      for(let i=1;i<=hz;i++) {
+        p.t=i/hz;
+        const barrida=Math.max(0,JUGADOR.duracionBarrida-p.t);
+        moverPiernas(p,1/hz,{barrida,enSuelo:true});
+        p.cadera.updateMatrixWorld(true);
+        const alturas=[];
+        for(const [i,pierna] of Object.values(p.piernas).entries()) {
+          const pie=p.marcha.pies[i];
+          assert.ok(punto.setFromMatrixPosition(pierna.tobillo.matrixWorld).distanceTo(pie.meta)<.001);
+          alturas.push(punto.setFromMatrixPosition(pierna.rodilla.matrixWorld).y);
+        }
+        if(p.t>=.2&&p.t<=.6) {
+          faseApoyo??=p.fase;
+          assert.equal(p.fase,faseApoyo);
+          assert.ok(Math.min(...alturas)>.04&&Math.min(...alturas)<.1);
+          assert.ok(Math.max(...alturas)>.35);
+          assert.ok(p.marcha.pies[0].meta.distanceTo(p.marcha.pies[1].meta)>.9);
+        }
+      }
+      assert.equal(p.marcha.barrida,0);
+      assert.notEqual(p.fase,faseApoyo);
+    }
+  }
+});
+
+test('en el arrastre alternan los apoyos y las rodillas se mantienen por encima del suelo',()=>{
+  const punto=new Vector3();
+  for(const id of Object.keys(ancho)) {
+    const p=figura(id);
+    p.pasoFrontal=JUGADOR.velocidadTendido;
+    let izquierda=false, derecha=false;
+    for(let i=0;i<120;i++){
+      p.t=i/60;
+      p.tendidoSuave=Math.min(1,p.t/.32,(2-p.t)/.39);
+      moverPiernas(p,1/60,{enSuelo:true});
+      p.cadera.updateMatrixWorld(true);
+      for(const pierna of Object.values(p.piernas)) {
+        assert.ok(punto.setFromMatrixPosition(pierna.rodilla.matrixWorld).y>.075);
+      }
+      if(p.tendidoSuave<1) continue;
+      assert.ok(p.cadera.position.y<.3);
+      const diferencia=p.marcha.pies[0].meta.z-p.marcha.pies[1].meta.z;
+      izquierda ||= diferencia<-.18;
+      derecha ||= diferencia>.18;
+    }
+    assert.ok(izquierda&&derecha,id);
+  }
 });

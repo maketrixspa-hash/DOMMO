@@ -1,4 +1,4 @@
-// Duelo autoritativo 1 contra 1 (entrega 2). Lo ejecuta el servidor: decide movimiento, impactos, rondas y resultado.
+// Duelo autoritativo 1 vs 1 y 2 vs 2. El servidor decide movimiento, impactos, rondas y resultado.
 // No depende de la red: recibe entradas y entrega instantáneas y eventos, así se puede probar sin sockets.
 import { DUELO, armaPorId, rayosDeDisparo, danoPorZona } from './constantes.js';
 import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, estadoDinamicos, PUERTA } from './dinamicos.js';
@@ -6,8 +6,9 @@ import { puntoOjos } from './fisica.js';
 import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './jugador.js';
 import { resolverAtaque, direccionDisparo } from './impactos.js';
 import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
-import { GRANADAS, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
+import { GRANADAS, CUENTA_OBJETO, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
 import { zonaEn, puntoBomba } from './mapas/construir.js';
+import { aparicionEquipo } from './equipos.js';
 
 export const RED = {
   hz: 60, // pasos de simulación por segundo (iguales en cliente y servidor)
@@ -31,10 +32,12 @@ export const ANTITRAMPAS = { giroBrusco: 1.1, ticksEnganche: 2, enganchesParaMar
 const nuevasMarcas = () => ({ enganches: 0, impactosCabeza: 0, impactos: 0 });
 
 export class Duelo {
-  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false }) {
+  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false, equipos = false }) {
     this.mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian por duelo
     this.puntoBomba = puntoBomba(mapa);
-    this.aparicionesCercanas = aparicionesCercanas;
+    this.equipos = equipos;
+    this.cupo = equipos ? 4 : 2;
+    this.aparicionesCercanas = !equipos && aparicionesCercanas;
     this.azar = azarConSemilla(semilla);
     this.jugadores = [];
     this.fase = 'espera'; // espera → previa → jugando → fin_ronda → … → fin_duelo
@@ -57,14 +60,18 @@ export class Duelo {
   }
 
   jugador(id) { return this.jugadores.find((j) => j.id === id); }
-  rivalDe(j) { return this.jugadores.find((o) => o !== j); }
+  get completa() { return this.jugadores.length === this.cupo; }
+  rivalValido(j, id) { return this.completa && this.jugador(id)?.lado === otroLado(j.lado); }
   get enCurso() { return this.fase !== 'espera' && this.fase !== 'fin_duelo'; }
 
   agregar({ id, nombre = 'Jugador', personaje = 'vega', control = 'pc', arma, requiereCarga = false }) {
-    if (this.jugadores.length >= 2) throw new Error('sala_llena');
-    const lado = LADOS.find((l) => !this.jugadores.some((j) => j.lado === l));
+    if (this.completa) throw new Error('sala_llena');
+    // Los puestos se conservan si alguien abandona antes de empezar y otro ocupa su lugar.
+    const asiento = Array.from({ length: this.cupo }, (_, i) => i)
+      .find(i => !this.jugadores.some(j => j.lado === LADOS[i % 2] && j.puesto === Math.floor(i / 2)));
+    const lado = LADOS[asiento % 2];
     const j = {
-      id, lado, nombre: String(nombre).slice(0, 16) || 'Jugador',
+      id, lado, puesto: Math.floor(asiento / 2), nombre: String(nombre).slice(0, 16) || 'Jugador',
       personaje: ['risco', 'andes', 'condor'].includes(personaje) ? personaje : 'vega',
       control: control === 'tactil' ? 'tactil' : 'pc',
       armaPrincipal: armaPorId(arma).id,
@@ -80,7 +87,7 @@ export class Duelo {
   }
 
   colocar(j) {
-    const ap = this.mapa.apariciones[j.lado];
+    const ap = this.equipos ? aparicionEquipo(this.mapa, j.lado, j.puesto) : this.mapa.apariciones[j.lado];
     const z = this.aparicionesCercanas ? ap.z - Math.sign(ap.z) * 2 : ap.z;
     j.sim = crearJugadorSim(ap.x, 0, z, ap.yaw, j.armaPrincipal);
   }
@@ -88,7 +95,7 @@ export class Duelo {
   // ------------------------------------------------------------------ conexión
   marcarListo(id, rival) {
     const j = this.jugador(id);
-    if (this.fase === 'espera' && j?.conectado && rival && this.rivalDe(j)?.id === rival) {
+    if (this.fase === 'espera' && j?.conectado && this.rivalValido(j, rival)) {
       j.listo = true;
       j.cargaEstado = 'listo';
     }
@@ -96,7 +103,7 @@ export class Duelo {
 
   informarCarga(id, rival, estado) {
     const j = this.jugador(id);
-    if (this.fase === 'espera' && j?.conectado && !j.listo && rival && this.rivalDe(j)?.id === rival
+    if (this.fase === 'espera' && j?.conectado && !j.listo && this.rivalValido(j, rival)
         && ['descargando', 'preparando', 'error'].includes(estado)) j.cargaEstado = estado;
   }
 
@@ -133,7 +140,7 @@ export class Duelo {
   abandonar(id) {
     const j = this.jugador(id);
     if (!j) return;
-    if (this.enCurso && this.jugadores.length === 2) this.terminar({ tipo: 'abandono', ganador: otroLado(j.lado), perdedor: j.lado });
+    if (this.enCurso && this.completa) this.terminar({ tipo: 'abandono', ganador: otroLado(j.lado), perdedor: j.lado });
     else if (this.fase === 'espera') this.quitar(id);
     else j.conectado = false; // fin de duelo: ya no puede pedir revancha
   }
@@ -152,7 +159,7 @@ export class Duelo {
     if (!j || this.fase !== 'fin_duelo' || this.resultado?.tipo === 'abandono') return false;
     j.revancha = true;
     this.emitir({ tipo: 'revancha', id });
-    if (this.jugadores.length === 2 && this.jugadores.every((o) => o.revancha && o.conectado)) this.iniciarDuelo();
+    if (this.completa && this.jugadores.every((o) => o.revancha && o.conectado)) this.iniciarDuelo();
     return true;
   }
 
@@ -189,6 +196,7 @@ export class Duelo {
     for (const j of this.jugadores) {
       j.cola.length = 0;
       j.apuntando = false;
+      j.preparacion = null;
       this.colocar(j);
     }
     this.emitir({ tipo: 'ronda', numero: this.ronda, empates: this.empates });
@@ -243,7 +251,7 @@ export class Duelo {
     this.tick++;
     if (this.fase === 'espera') {
       // bloqueado: el servidor espera algo antes de empezar (p. ej. que ambos confirmen y se reserve la apuesta).
-      if (this.jugadores.length === 2 && !this.bloqueado && this.jugadores.every((j) => j.listo)) this.iniciarDuelo();
+      if (this.completa && !this.bloqueado && this.jugadores.every((j) => j.conectado && j.listo)) this.iniciarDuelo();
       return;
     }
     if (this.fase === 'fin_duelo') return;
@@ -300,11 +308,17 @@ export class Duelo {
       if (giro > ANTITRAMPAS.giroBrusco) j.tickGiro = this.tick;
     }
     if (Number.isFinite(ent.yaw)) j.ultimoYaw = ent.yaw;
-    if (GRANADAS[ent.lanzar]) this.lanzar(j, ent.lanzar);
+    if (this.fase === 'jugando' && j.sim.vivo && !j.preparacion &&
+        Object.hasOwn(GRANADAS, ent.preparar) && j.granadas[ent.preparar] > 0) {
+      j.granadas[ent.preparar]--;
+      j.preparacion = { tipo: ent.preparar, t: 0 };
+    }
+    if (j.preparacion) ent = { ...ent, disparar: false, cambiarArma: false, apuntar: false, recargar: false };
     if (ent.usar) this.usarPuerta(j);
     const ctx = { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
     const r = pasoSim(j.sim, ent, PASO, this.mapa, ctx);
     j.apuntando = r.apuntando;
+    if (j.preparacion && j.preparacion.tipo === ent.lanzar) this.lanzar(j);
     if (r.recargo) this.emitir({ tipo: 'recarga', id: j.id, arma: j.sim.arma });
     // El gancho se ve desde que se lanza; su daño llega después, con el evento disparo.
     if (r.inicioGolpe) this.emitir({ tipo: 'golpe', id: j.id, golpe: r.inicioGolpe });
@@ -321,18 +335,27 @@ export class Duelo {
     this.emitir({ tipo: 'puerta', id: j.id, caja: r.id, abierta: r.abierta });
   }
 
-  // Lanzar una granada: solo con la ronda en juego, vivo y si se tiene (se compró antes).
-  lanzar(j, tipo) {
-    if (this.fase !== 'jugando' || !j.sim.vivo || !(j.granadas[tipo] > 0)) return;
-    j.granadas[tipo]--;
+  // Se descuenta una vez al comenzar. El tiempo lo marca el reloj del servidor.
+  lanzar(j, enMano = false) {
+    const { tipo, t } = j.preparacion;
+    j.preparacion = null;
     this.estadisticas[j.lado].granadas++;
     if (tipo === 'humo') (this.humoEnRonda ??= new Set()).add(j.lado);
     const g = crearGranada(tipo, j.sim.estado, ++this.idGranada, this.mapa);
+    g.t = t;
+    g.quieta = enMano;
     this.granadas.push(g);
-    this.emitir({ tipo: 'granada', id: j.id, granada: { ...g } });
+    if (!enMano) this.emitir({ tipo: 'granada', id: j.id, granada: { ...g } });
   }
 
   pasoGranadas() {
+    for (const j of this.jugadores) {
+      if (!j.preparacion) continue;
+      if (!j.sim.vivo || this.fase !== 'jugando') { j.preparacion = null; continue; }
+      // Una sola vez por tick, aunque hayan llegado varias entradas o ninguna.
+      if (j.preparacion.t + PASO >= CUENTA_OBJETO - 1e-8) this.lanzar(j, true);
+      else j.preparacion.t += PASO;
+    }
     this.nubes = this.nubes.filter((n) => !pasoNube(n, PASO));
     this.granadas = this.granadas.filter((g) => {
       if (!pasoGranada(g, PASO, this.mapa)) return true;
@@ -367,11 +390,11 @@ export class Duelo {
     if (arma !== 'cuchillo') estadisticas.tiros++;
     const s = j.sim.estado;
     const origen = puntoOjos(s);
-    const rival = this.rivalDe(j);
-    const objetivos = rival ? [{ id: rival.id, vivo: rival.sim.vivo, estado: this.rebobinar(rival, ent.vista) }] : [];
-    // Escopeta: varios perdigones; el daño de todos se suma en un solo impacto.
+    const objetivos = this.jugadores.filter(o => o.lado !== j.lado && o.sim.vivo)
+      .map(o => ({ id: o.id, vivo: true, estado: this.rebobinar(o, ent.vista) }));
+    // Se agrupa por jugador. Un mismo evento puede alcanzar a dos rivales.
     const conos = arma === 'cuchillo' ? [dispersion] : rayosDeDisparo(armaPorId(arma), dispersion, () => this.azar() * 2 - 1);
-    let imp = null, danoTotal = 0, danoSinChaleco = 0;
+    const impactos = new Map();
     conos.forEach((cono, i) => {
       const dir = direccionDisparo(s.yaw, s.pitch, cono, () => [this.azar() * 2 - 1, this.azar() * 2 - 1]);
       const r = resolverAtaque(this.mapa, objetivos, j.id, origen, dir, arma, golpe);
@@ -383,20 +406,27 @@ export class Duelo {
         const a = armaPorId(arma);
         for (const caja of danarCajas(this.mapa, origen, dir, r ? r.t : a.alcance, danoPorZona('torso', a))) this.emitir({ tipo: 'rompe', caja });
       }
-      if (r?.tipo !== 'jugador' || !rival) return;
-      danoTotal += danoConChaleco(r.dano, r.zona, rival.chaleco);
-      danoSinChaleco += r.dano;
-      if (!imp || r.zona === 'cabeza') imp = r; // la zona que se informa: la cabeza si algún perdigón llegó
+      if (r?.tipo !== 'jugador') return;
+      const hit = impactos.get(r.id) ?? { rival: this.jugador(r.id), imp: r, victima: objetivos.find(o => o.id === r.id).estado, dano: 0, base: 0 };
+      hit.dano += danoConChaleco(r.dano, r.zona, hit.rival.chaleco);
+      hit.base += r.dano;
+      if (r.zona === 'cabeza') hit.imp = r;
+      impactos.set(r.id, hit);
     });
-    if (!imp || !rival) return;
-    imp = { ...imp, dano: danoSinChaleco };
+    if (!impactos.size) return;
     if (arma !== 'cuchillo') {
-      const m = (this.marcas[j.lado] ??= nuevasMarcas());
+      const m = (this.marcas[this.equipos ? j.id : j.lado] ??= nuevasMarcas());
       m.impactos++;
-      if (imp.zona === 'cabeza') m.impactosCabeza++;
+      if ([...impactos.values()].some(hit => hit.imp.zona === 'cabeza')) m.impactosCabeza++;
       if (j.tickGiro !== undefined && this.tick - j.tickGiro <= ANTITRAMPAS.ticksEnganche) m.enganches++;
+      estadisticas.impactos++;
     }
-    const dano = danoTotal;
+    for (const hit of impactos.values()) this.aplicarImpacto(j, arma, hit);
+  }
+
+  aplicarImpacto(j, arma, { rival, imp, victima, dano, base }) {
+    const s = j.sim.estado;
+    const estadisticas = this.estadisticas[j.lado];
     const instante = Math.round(this.tiempoJugado * 1000);
     const lugar = zonaEn(this.mapa, s.x, s.z);
     const efectivo = Math.min(rival.sim.salud, dano);
@@ -404,18 +434,17 @@ export class Duelo {
     this.encuentro ??= { lado: j.lado, origen: lugar, destino: zonaEn(this.mapa, rival.sim.estado.x, rival.sim.estado.z) };
     this.ultimoImpacto = { lado: j.lado, zona: imp.zona, arma, dano: efectivo, instante };
     this.danoPorRonda[j.lado] += efectivo;
-    if (arma !== 'cuchillo') estadisticas.impactos++;
     estadisticas.dano[imp.zona] += efectivo;
     rival.sim.salud = Math.max(0, rival.sim.salud - dano);
     frenarPorImpacto(rival.sim);
     this.emitir({ tipo: 'dano', id: rival.id, de: j.id, arma, zona: imp.zona, dano,
-      ...(imp.atravesadas?.length ? { madera: true } : {}), chaleco: dano !== imp.dano, salud: rival.sim.salud });
+      ...(imp.atravesadas?.length ? { madera: true } : {}), chaleco: dano !== base, salud: rival.sim.salud });
     if (rival.sim.salud <= 0 && rival.sim.vivo) {
       rival.sim.vivo = false;
       estadisticas.bajas++;
       if (imp.zona === 'cabeza' && arma !== 'cuchillo') estadisticas.cabeza++;
-      this.emitir({ tipo: 'muerte', id: rival.id, de: j.id, zona: imp.zona });
-      this.finRonda(j.lado);
+      this.emitir({ tipo: 'muerte', id: rival.id, de: j.id, zona: imp.zona, arma, autor: posicion(j.sim), victima });
+      if (!this.jugadores.some(o => o.lado === rival.lado && o.sim.vivo)) this.finRonda(j.lado);
     }
   }
 
@@ -439,18 +468,19 @@ export class Duelo {
     const caido = this.jugadores.find((j) => !j.conectado && this.enCurso);
     return {
       tick: this.tick, fase: this.fase, tFase: this.tFase, tiempo: this.tiempo, ronda: this.ronda,
+      equipos: this.equipos, cupo: this.cupo,
       puntos: { ...this.puntos }, empates: this.empates, resultado: this.resultado,
       bomba: this.bomba,
       nubes: this.nubes.map((n) => ({ ...n })),
       dinamicos: estadoDinamicos(this.mapa),
       pausa: caido ? { id: caido.id, resta: Math.max(0, caido.tDesconexion) } : null,
       jugadores: this.jugadores.map((j) => ({
-        id: j.id, lado: j.lado, nombre: j.nombre, personaje: j.personaje, control: j.control,
+        id: j.id, lado: j.lado, equipo: j.lado, puesto: j.puesto, nombre: j.nombre, personaje: j.personaje, control: j.control,
         conectado: j.conectado, listo: j.listo, cargaEstado: j.cargaEstado, revancha: j.revancha, ultimaEnt: j.ultimaEnt, apuntando: j.apuntando,
         estado: { ...j.sim.estado }, arma: j.sim.arma, armaPrincipal: j.armaPrincipal, gatillo: j.sim.gatillo, gancho: j.sim.gancho, golpePendiente: j.sim.golpePendiente,
         salud: j.sim.salud, cargador: j.sim.cargador, reserva: j.sim.reserva, recarga: j.sim.recarga,
         cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco,
-        granadas: { ...j.granadas },
+        granadas: { ...j.granadas }, preparacion: j.preparacion ? { ...j.preparacion } : null,
       })),
     };
   }
@@ -460,12 +490,12 @@ export class Duelo {
 export function limitarDatosRival(estado, id) {
   return { ...estado, jugadores: estado.jugadores.map((j) => {
     if (j.id === id) return j;
-    const { ultimaEnt, gatillo, gancho, golpePendiente, cargador, reserva, dinero, cadencia, rafaga, granadas, ...visible } = j;
+    const { ultimaEnt, gatillo, gancho, golpePendiente, cargador, reserva, dinero, cadencia, rafaga, granadas, preparacion, ...visible } = j;
     return visible;
   }) };
 }
 
 function posicion(sim) {
   const s = sim.estado;
-  return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, agachado: s.agachado, tendido: s.tendido, inclinacion: s.inclinacion || 0 };
+  return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, barrida: s.barrida, agachado: s.agachado, tendido: s.tendido, inclinacion: s.inclinacion || 0 };
 }

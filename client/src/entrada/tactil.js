@@ -7,7 +7,7 @@ export const BOTONES_POR_DEFECTO = {
   disparar2: { x: 0.07, y: 0.45, tam: 60, texto: 'Disparar', tipo: 'mantener', mantiene: 'disparar' }, // pulgar izquierdo
   asomarIzq: { x: 0.05, y: 0.24, tam: 46, texto: '◀', tipo: 'alternar' },
   asomarDer: { x: 0.13, y: 0.24, tam: 46, texto: '▶', tipo: 'alternar' },
-  humo: { x: 0.80, y: 0.22, tam: 46, texto: 'Humo', tipo: 'pulso' }, // compra en el tiempo de compra; si se tiene, lanza
+  humo: { x: 0.80, y: 0.22, tam: 46, texto: 'Humo', tipo: 'pulso' }, // compra en el tiempo de compra; si se tiene, selecciona
   cegadora: { x: 0.90, y: 0.22, tam: 46, texto: 'Ceg.', tipo: 'pulso' },
   apuntar: { x: 0.94, y: 0.42, tam: 56, texto: 'Mira', tipo: 'alternar' },
   recargar: { x: 0.72, y: 0.84, tam: 56, texto: 'Recargar', tipo: 'pulso' },

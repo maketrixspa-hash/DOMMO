@@ -10,6 +10,7 @@ import { agarrarArma, agarrarCuchillo, apuntarPulgar, AJUSTE_AGARRE } from './ag
 import { tubo } from './anatomia.js';
 import { materialManga, materialGuante, materialPielDetallada } from './ropa.js';
 import { texturaDestello } from './texturas.js';
+import { pesoBarrida } from './locomocion.js';
 
 const ARRIBA = new THREE.Vector3(0, 1, 0);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -295,7 +296,7 @@ export class BrazosPrimeraPersona {
     this.manoLibre.position.set(-0.21 - paso + 0.04 * giro, -0.23 - 0.17 * levantar - 0.03 * giro, -0.47 + 0.08 * giro);
   }
 
-  // e: { velocidad, apuntando, agachado, enSuelo, aspecto, arma }
+  // e: { velocidad, apuntando, agachado, barrida, tendido, enSuelo, aspecto, arma }
   actualizar(dt, e) {
     dt = Math.min(0.1, Math.max(0, dt || 0));
     const arma = e.granada ? e.granada : e.arma === 'cuchillo' ? 'cuchillo' : 'fusil';
@@ -303,8 +304,6 @@ export class BrazosPrimeraPersona {
     this.t += dt;
     // Asomado: el arma se ladea con la cámara del mundo y se corre hacia el lado (el tiro sale de ahí).
     const inc = e.inclinacion || 0;
-    this.raiz.rotation.z = -inc * 0.14;
-    this.raiz.position.x = inc * 0.035;
     this.camara.aspect = e.aspecto;
     this.camara.updateProjectionMatrix();
     const m4 = this.armaPrincipal === 'm4a1';
@@ -312,10 +311,20 @@ export class BrazosPrimeraPersona {
     this.subida = Math.min(1, this.subida + dt * 2.5);
     this.retroceso = Math.max(0, this.retroceso - dt * 9);
     this.balanceo.multiplyScalar(Math.exp(-dt * 10));
-    const v = e.enSuelo ? e.velocidad : 0;
+    const barrida = pesoBarrida(e.barrida);
+    const v = e.enSuelo ? e.velocidad * (1 - barrida) : 0;
     this.fase += dt * (v > 0.1 ? 2 * Math.PI * (v / (1 + 0.17 * v)) : 0);
-    const bob = Math.min(1, v / 5.2) * (1 - this.apuntar * 0.8);
+    const bob = e.tendido ? 0 : Math.min(1, v / 5.2) * (1 - this.apuntar * 0.8);
     const a = this.apuntar;
+    // Deslizarse suspende el vaivén de la carrera. En el arrastre el apoyo
+    // alterno de los antebrazos desplaza la vista de manos en el plano del suelo.
+    const gateo = e.tendido ? Math.min(1, v) * (1 - a) : 0;
+    const apoyo = Math.sin(this.fase) * gateo;
+    const caida = barrida * (1 - a);
+    this.raiz.rotation.z = -inc * .14 - .051 * caida + .029 * apoyo;
+    this.raiz.position.set(inc * .035 - .017 * caida + .014 * apoyo,
+      -.023 * caida + .006 * Math.cos(this.fase * 2) * gateo,
+      .024 * caida - .012 * Math.cos(this.fase) * gateo);
 
     if (arma !== 'fusil') {
       this.actualizarCuchillo(dt, bob);

@@ -4,7 +4,6 @@ export class Hud {
   constructor(raiz) {
     this.raiz = raiz;
     raiz.innerHTML = `
-      <div class="hud-caja hud-lugar" data-r="lugar"></div>
       <div class="hud-caja hud-medicion" data-r="medicion" hidden></div>
       <div class="hud-caja hud-superior">
         <div class="hud-marcador"><small data-r="nombreA">TÚ</small><span data-r="puntosA">0</span></div>
@@ -42,7 +41,7 @@ export class Hud {
     this.prev = {};
   }
 
-  mostrar(v) { this.raiz.hidden = !v; if (!v) { this.avisoZona?.classList.remove('visible'); this.ultimoLugar = undefined; } }
+  mostrar(v) { this.raiz.hidden = !v; if (!v) this.camaraMuerte(false); }
 
   poner(clave, valor) {
     if (this.prev[clave] === valor) return;
@@ -51,7 +50,7 @@ export class Hud {
   }
 
   estadoRed(latencia, variacion) {
-    this.r.red.hidden = !Number.isFinite(latencia);
+    this.r.red.hidden = !Number.isFinite(latencia) || (latencia < 100 && (variacion ?? 0) < 30);
     if (this.r.red.hidden) return;
     const variacionMs = Math.round(variacion ?? 0);
     this.poner('red', `${Math.round(latencia)} ms · var. ${variacionMs}`);
@@ -61,7 +60,7 @@ export class Hud {
   // Tras la bomba: sin reloj, la primera baja gana la ronda.
   muerteSubita(activa) {
     this.r.zona.hidden = !activa;
-    if (activa) this.poner('zona', 'Muerte súbita · La primera baja gana la ronda');
+    if (activa) this.poner('zona', 'Muerte súbita');
   }
 
   actualizar(dt, e) {
@@ -70,7 +69,7 @@ export class Hud {
     const cuchillo = e.arma === 'cuchillo';
     // Granada en la mano: su nombre y cuántas quedan en vez de la munición.
     const granada = e.granadaEnMano ? `${e.granadaEnMano === 'humo' ? 'Humo' : 'Cegadora'} ×${e.granadas?.[e.granadaEnMano] ?? 0}` : null;
-    this.poner('municion', granada ?? (cuchillo ? 'Cuchillo' : String(e.cargador)));
+    this.poner('municion', e.cuentaObjeto != null ? e.cuentaObjeto.toFixed(1) + ' s' : granada ?? (cuchillo ? 'Cuchillo' : String(e.cargador)));
     this.r.municion.classList.toggle('bajo', !cuchillo && e.cargador <= 5);
     this.r.detalleMunicion.hidden = cuchillo;
     this.r.panelMunicion.classList.toggle('equipo-cuchillo', cuchillo);
@@ -83,17 +82,6 @@ export class Hud {
     this.poner('puntosB', String(e.puntos[1]));
     this.poner('nombreA', e.nombres[0]);
     this.poner('nombreB', e.nombres[1]);
-    this.poner('lugar', e.lugar || '—');
-    if (e.lugar && e.lugar !== this.ultimoLugar) {
-      if (this.ultimoLugar !== undefined) {
-        this.avisoZona ??= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'aviso-zona' }));
-        this.avisoZona.textContent = e.lugar;
-        this.avisoZona.classList.add('visible');
-        clearTimeout(this.tAvisoZona);
-        this.tAvisoZona = setTimeout(() => this.avisoZona.classList.remove('visible'), 1600);
-      }
-      this.ultimoLugar = e.lugar;
-    }
     this.poner('dinero', `$${e.dinero ?? 0}`);
     if (this.r.chaleco.hidden === Boolean(e.chaleco)) this.r.chaleco.hidden = !e.chaleco;
     const humo = (e.granadas?.humo ?? 0) > 0, cegadora = (e.granadas?.cegadora ?? 0) > 0;
@@ -158,6 +146,7 @@ export class Hud {
     const ciego = this.tCiegoTotal > 0 ? this.tCiego / this.tCiegoTotal : 0;
     this.r.ceguera.style.opacity = String(ciego > .45 ? 1 : ciego / .45);
     this.r.humo.style.opacity = String(Math.max(0, Math.min(.92, e.humo ?? 0)));
+    if (this.tAyuda > 0 && (this.tAyuda -= dt) <= 0) this.r.ayudaTeclas.hidden = true;
     if (this.tCentro > 0) { this.tCentro -= dt; if (this.tCentro <= 0) this.r.centro.innerHTML = ''; }
   }
 
@@ -185,6 +174,7 @@ export class Hud {
       this.rotuloMuerte = Object.assign(document.createElement('div'), { className: 'hud-camara-muerte' });
       this.raiz.append(this.rotuloMuerte);
     }
+    this.raiz.classList.toggle('en-repeticion', activa);
     this.rotuloMuerte.hidden = !activa;
     if (activa) this.rotuloMuerte.textContent = `Así te vio ${nombre}`;
   }
@@ -221,9 +211,9 @@ export class Hud {
   }
 
   // Voz con el rival: quién habla ahora (o por qué no hay voz).
-  voz(e) {
+  voz(e, equipos = false) {
     const partes = [];
-    if (e?.hablaRival) partes.push('<span class="voz-rival">● Rival hablando</span>');
+    if (e?.hablaRival) partes.push(equipos ? '<span class="voz-rival">● Compañero hablando</span>' : '<span class="voz-rival">● Rival hablando</span>');
     if (e?.error === 'permiso') partes.push('<span class="voz-aviso">Micrófono bloqueado por el navegador</span>');
     else if (e?.error === 'sin_microfono') partes.push('<span class="voz-aviso">No se encontró micrófono</span>');
     else if (e?.fallida) partes.push('<span class="voz-aviso">Voz sin conexión directa</span>');
@@ -234,5 +224,5 @@ export class Hud {
     this.r.voz.hidden = !html;
   }
 
-  ayudaTeclas(html) { this.r.ayudaTeclas.innerHTML = html; this.r.ayudaTeclas.hidden = !html; }
+  ayudaTeclas(html) { this.tAyuda = html ? 4 : 0; this.r.ayudaTeclas.innerHTML = html; this.r.ayudaTeclas.hidden = !html; }
 }

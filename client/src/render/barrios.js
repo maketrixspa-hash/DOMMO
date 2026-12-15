@@ -2,6 +2,7 @@ import * as T from 'three';
 import { aleatorio, caja, contacto, materiales, pieza, tubo } from './materialesBarrios.js';
 import { jardinera, racimo } from './vegetacionBarrios.js';
 import { modeloRefugio } from './refugiosBarrios.js';
+import { grafiti, placa } from './arteUrbano.js';
 import { construirCalle } from './callesBarrios.js';
 
 // Se usan las piezas físicas del recinto. Las aberturas del modelo y de la
@@ -159,7 +160,7 @@ function toldo(frente, m, tela, ancho, y, salida) {
   }
 }
 
-function fachada(b, frente, largo, estilo, m, azar, salida) {
+function fachada(b, frente, largo, estilo, m, azar, salida, rotulo) {
   const italiana = estilo === 'positano', australiana = estilo === 'kirribilli';
   const arabe = estilo === 'alseef', nubia = estilo === 'nubia';
   const { h, color } = b;
@@ -169,6 +170,7 @@ function fachada(b, frente, largo, estilo, m, azar, salida) {
   const nivel = b.escalera?.altura ?? h * .51;
   caja(frente, moldura, 0, h - .04, .061, largo + .12, .18, .15);
   caja(frente, m.marco, 0, h - .20, .047, largo, .055, .09);
+  if (rotulo) placa(frente, rotulo, -Math.min(2.78, largo / 2 - 1.08), australiana ? 2.57 : 2.78, 1.66);
   if (italiana) caja(frente, m.claro, 0, nivel - .085, .067, largo, .117, .152);
   for (const lado of [-1, 1]) {
     const centro = lado * (1.075 + anchoLado / 2);
@@ -180,7 +182,11 @@ function fachada(b, frente, largo, estilo, m, azar, salida) {
     for (let i = 0; i < cantidad; i++) {
       const x = lado * (1.12 + anchoLado * (i + .5) / cantidad);
       const ancho = Math.min(1.16, anchoLado / cantidad * .44);
-      ventana(frente, m, estilo, x, 1.55, ancho, 1.37, false, azar);
+      if (rotulo && lado === 1 && i === 0) {
+        // Reservar un módulo de pared completa para la pintura.
+        const espacio = anchoLado / cantidad;
+        grafiti(frente, estilo, b.color % 2, Math.max(2.8, x), 1.53, Math.min(2.56, espacio - .3));
+      } else ventana(frente, m, estilo, x, 1.55, ancho, 1.37, false, azar);
       if (pisos && h >= 4.45) {
         ventana(frente, m, estilo, x, nivel + 1.25, ancho, h >= 5 ? 1.52 : 1.13, italiana && (i + color) % 2 === 0, azar);
       }
@@ -190,7 +196,7 @@ function fachada(b, frente, largo, estilo, m, azar, salida) {
       tubo(frente, m.hierro, [x, 0, .096], [x, h, .096], .048);
       for (const y of [.64, 2.11, h - .44]) caja(frente, m.hierro, x, y, .09, .134, .052, .148);
     }
-    if (anchoLado > 2.5 && azar() < .59) {
+    if ((!rotulo || lado < 0) && anchoLado > 2.5 && azar() < .59) {
       jardinera(frente, m, lado * 1.69, .4, .86 + azar() * .52, azar, italiana || nubia);
     }
   }
@@ -303,7 +309,7 @@ function azotea(g, b, estilo, m) {
   caja(g, m.techo, -.21 * w, h + 1.62, d / 4, .92, .165, .78);
 }
 
-function edificio(raiz, b, estilo, m, azar) {
+function edificio(raiz, b, estilo, m, azar, rotulo) {
   const { w, d, h } = b;
   const g = new T.Group();
   g.position.set(b.x, 0, b.z);
@@ -319,7 +325,9 @@ function edificio(raiz, b, estilo, m, azar) {
     frente.translateZ((lateral ? w : d) / 2);
     g.add(frente);
     const salida = lateral && b.salida === (lado > 0 ? '+x' : '-x');
-    fachada(b, frente, largo, estilo, m, azar, salida);
+    const calleLateral = estilo !== 'alseef' && b.x !== 0;
+    const haciaCalle = lateral === calleLateral && lado === -Math.sign(lateral ? b.x : b.z);
+    fachada(b, frente, largo, estilo, m, azar, salida, haciaCalle ? rotulo : null);
     // Zócalos, revestimiento y lámparas también en la cara interior.
     const parte = (largo - 2.15) / 2;
     for (const ladoInterior of [-1, 1]) {
@@ -356,7 +364,15 @@ function edificio(raiz, b, estilo, m, azar) {
 export function decoracionBarrio(mapa, ligero) {
   const estilo = mapa.estiloBarrio, m = materiales(estilo), g = new T.Group();
   const azar = aleatorio(4821);
-  for (const b of mapa.edificios) edificio(g, b, estilo, m, azar);
+  // Una sola placa por recorrido, fijada a la fachada más cercana a su paso.
+  const rotulos = new Map();
+  for (const { nombre, paso: [x, z] } of mapa.rutas) {
+    const distancia = b => Math.hypot(x - b.x, z - b.z);
+    const libres = mapa.edificios.filter(b => !rotulos.has(b));
+    libres.sort((a, b) => distancia(a) - distancia(b));
+    if (libres.length) rotulos.set(libres[0], nombre);
+  }
+  for (const b of mapa.edificios) edificio(g, b, estilo, m, azar, rotulos.get(b));
   construirCalle(g, mapa, m, azar, ligero, ventana);
   return g;
 }

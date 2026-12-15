@@ -1,3 +1,4 @@
+import { arteArena } from './arteUrbano.js';
 import { decoracionBarrio, modeloBarrio } from './barrios.js';
 import { ambienteBarrio, iluminarBarrio } from './materialesBarrios.js';
 import { ambientePortuario, decoracionPortuaria, fondoPortuario, iluminarPortuario, modeloPortuario } from './portuario.js';
@@ -25,35 +26,7 @@ const BLOQUEO = {
 };
 
 const cacheBloqueo = new Map();
-const placas = new Map();
 
-function referencias(mapa) {
-  const grupo = new THREE.Group();
-  const nieve = mapa.ambiente === 'nieve';
-  const lugares = mapa.carteles ?? (nieve ? [
-    ['TURBINAS', 0, 3.8, 18.34, 0, '#7099c4'], ['TURBINAS', 0, 3.8, -18.34, Math.PI, '#7099c4'],
-    ['PASARELA OESTE', -19.4, 3.4, 12, 0, '#b59e67'], ['PASARELA ESTE', 19.4, 3.4, -12, Math.PI, '#b59e67'],
-  ] : [
-    ['BODEGA SUR', 0, 3.4, 36.48, Math.PI, '#bfa35f'], ['BODEGA NORTE', 0, 3.4, -36.48, 0, '#bfa35f'],
-    ['ANDÉN OESTE', -17.4, 3.1, 12.8, 0, '#91abb3'], ['ANDÉN ESTE', 17.4, 3.1, -12.8, Math.PI, '#91abb3'],
-    ['VAGÓN', -1.71, 2.65, 0, -Math.PI / 2, '#d2a17d'], ['VAGÓN', 1.71, 2.65, 0, Math.PI / 2, '#d2a17d'],
-  ]);
-  for (const [texto, x, y, z, giro, banda = '#bf9d64'] of lugares) {
-    if (!placas.has(texto)) {
-      const lienzo = document.createElement('canvas');
-      lienzo.width = 256; lienzo.height = 52;
-      const ctx = lienzo.getContext('2d');
-      ctx.fillStyle = '#302b27'; ctx.fillRect(0, 0, 256, 52);
-      ctx.fillStyle = banda; ctx.fillRect(0, 0, 14, 52);
-      ctx.font = 'bold 23px sans-serif'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#faf0d7'; ctx.fillText(texto, 27, 27, 211);
-      const textura = new THREE.CanvasTexture(lienzo); textura.colorSpace = THREE.SRGBColorSpace;
-      placas.set(texto, new THREE.MeshBasicMaterial({ map: textura, side: THREE.DoubleSide }));
-    }
-    const cartel = new THREE.Mesh(new THREE.PlaneGeometry(2.15, .44), placas.get(texto));
-    cartel.position.set(x, y, z); cartel.rotation.y = giro; grupo.add(cartel);
-  }
-  return grupo;
-}
 function matBloqueo(color) {
   if (!cacheBloqueo.has(color)) cacheBloqueo.set(color, new THREE.MeshLambertMaterial({ map: texturaBloqueo(color) }));
   return cacheBloqueo.get(color);
@@ -167,7 +140,7 @@ function hornear(raiz, { sombras, tipo }) {
   for (const [mat, geos] of porMat) {
     const malla = new THREE.Mesh(mergeGeometries(geos, false), mat);
     const esSombra = mat === materialesMapa().sombra || mat.userData.sombraContacto;
-    malla.castShadow = sombras && !esSombra && mat !== materialesMapa().lampara;
+    malla.castShadow = sombras && !esSombra && !mat.userData.pintura && mat !== materialesMapa().lampara;
     malla.receiveShadow = sombras && !esSombra;
     malla.userData.tipo = tipo;
     if (esSombra) malla.renderOrder = 1;
@@ -241,6 +214,7 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   else if (barrio) crudo.add(decoracionBarrio(mapa, ligero));
   else if (ambiente) crudo.add(decoracionArena(mapa, ligero));
   else if (!ligero) crudo.add(construirDecoracion(mapa));
+  if (!barrio && !portuario) crudo.add(arteArena(mapa));
   const estilo = hornear(crudo, { sombras, tipo: 'estilo' });
   const techos = hornear(crudoTechos, { sombras, tipo: 'techo' });
   for (const m of [...estilo, ...techos]) grupo.add(m);
@@ -325,14 +299,11 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   }
 
   let modo = 'estilo';
-  const senales = referencias(mapa);
-  grupo.add(senales);
   function aplicarModo(nuevo) {
     modo = nuevo;
     const est = modo === 'estilo';
     for (const m of [...estilo, ...techos]) m.visible = est;
     for (const m of bloqueo) m.visible = !est;
-    senales.visible = est;
     suelo.material = est ? pisoEstilo : matBloqueo(nieve ? 0xc9d2da : 0xa8977a);
     exterior.material = est ? pisoExterior : matBloqueo(0x5e5346);
   }

@@ -134,7 +134,6 @@ button:disabled { opacity: .48; }
 .controles-tactiles .hud-marcador { min-width: 52px; }
 .controles-tactiles .hud-superior > div { padding: 2px 8px; }
 .controles-tactiles .hud-tiempo { min-width: 63px; }
-.controles-tactiles .hud-lugar { left: calc(8px + env(safe-area-inset-left, 0px)); top: calc(6px + env(safe-area-inset-top, 0px)); max-width: 25vw; font-size: 11px; }
 .boton-tactil.disparar { background: #873247bc; }
 .barra { background: var(--arena-tinta); }
 .textos { background: var(--arena-superficie); }
@@ -266,6 +265,7 @@ button:disabled { opacity: .48; }
 .hud-camara-muerte { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 6px;
   background: rgba(150, 30, 20, .78); color: #fff; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 14px; pointer-events: none; }
 .hud-camara-muerte[hidden] { display: none; }
+#hud.en-repeticion > :not(.hud-camara-muerte, .hud-superior, .hud-voz, [data-r="pausaRed"]) { display: none; }
 
 /* Primera partida guiada */
 .hud-tutorial { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); max-width: min(560px, 90vw); padding: 10px 16px;
@@ -458,3 +458,8 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
 @keyframes aparecer-placa { from { opacity: 0; } }
 @keyframes girar-placa { from { transform: perspective(600px) rotateY(-70deg) scale(.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .placa::after, .placa-modal, .placa-modal-cuerpo .placa-grande { animation: none; } }
+
+.formato-sala { display:flex; gap:4px; padding:4px; margin:10px 0; max-width:360px; background:#101915; border:1px solid #43554a; border-radius:9px; }
+.formato-sala button { flex:1; border:0; border-radius:6px; background:transparent; color:#d4ded5; font-size:1rem; min-height:40px; font-weight:700; }
+.formato-sala button[aria-pressed="true"] { color:#102419; background:#9ce9bc; }
+#mapas .tarjeta[hidden], #entrada-privada [hidden] { display:none !important; }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { MAPAS } from '../shared/mapas/index.js';
 import { FORMAS } from '../shared/mapas/formas.js';
 import { rayoMundo } from '../shared/geometria.js';
-import { CONTROLES_PC, teclasConfiguradas, teclaValida } from '../client/src/entrada/teclado.js';
+import { CONTROLES_PC, teclasConfiguradas, teclaValida, migrarTeclasPC } from '../client/src/entrada/teclado.js';
 
 test('ninguna pieza con forma choca con su caja entera: lo hacen sus partes', () => {
   for (const mapa of Object.values(MAPAS)) {
@@ -46,6 +46,8 @@ test('teclas del PC: las de siempre, sin repetirse', () => {
   const t = teclasConfiguradas({});
   const todas = Object.values(t).flat().filter(Boolean);
   assert.equal(new Set(todas).size, todas.length);
+  assert.deepEqual(t.arrastrarse, ['KeyX', null]);
+  assert.deepEqual(t.asomarDer, ['KeyP', null]);
   assert.deepEqual(t.adelante, ['KeyW', 'ArrowUp']);
   assert.deepEqual(t.disparar, ['Mouse0', null]);
   assert.equal(CONTROLES_PC.length, Object.keys(t).length);
@@ -69,4 +71,19 @@ test('teclas del PC: el formato viejo (cinco acciones) se respeta y las reservad
   for (const c of ['Escape', 'KeyK', 'F8', 'Tab', 'cualquiera']) assert.equal(teclaValida(c), false, c);
   for (const c of ['KeyY', 'Mouse4', 'Digit3', 'ShiftLeft', 'Semicolon']) assert.equal(teclaValida(c), true, c);
   assert.equal(teclasConfiguradas({ teclasPC: { saltar: ['Escape', null] } }).saltar[0], null);
+});
+
+test('la barrida pasa a X una sola vez y respeta las teclas personalizadas', () => {
+  const opciones = { teclasPC: { arrastrarse: ['KeyP', 'Mouse3'], asomarDer: ['KeyX', null] } };
+  migrarTeclasPC(opciones);
+  assert.deepEqual(teclasConfiguradas(opciones).arrastrarse, ['KeyX', 'Mouse3']);
+  assert.deepEqual(teclasConfiguradas(opciones).asomarDer, ['KeyP', null]);
+  opciones.teclasPC.arrastrarse[0] = 'KeyP';
+  opciones.teclasPC.asomarDer[0] = 'KeyX';
+  migrarTeclasPC(opciones);
+  assert.equal(teclasConfiguradas(opciones).arrastrarse[0], 'KeyP');
+  const otra = { teclasPC: { arrastrarse: ['KeyY', null], asomarDer: ['KeyX', null] } };
+  migrarTeclasPC(otra);
+  assert.equal(teclasConfiguradas(otra).arrastrarse[0], 'KeyY');
+  assert.equal(teclasConfiguradas(otra).asomarDer[0], 'KeyX');
 });

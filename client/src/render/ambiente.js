@@ -27,11 +27,11 @@ export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = 
   const dir = sol.position.clone().setY(0).normalize();
   sol.position.copy(dir.multiplyScalar(80)).setY(noche ? 45 : 16);
   sol.color.set(noche ? 0x8fa6ff : 0xffa86a);
-  sol.intensity *= noche ? 0.16 : 0.7;
+  sol.intensity *= noche ? 0.2 : 0.7;
   if (hemi) {
-    hemi.color.set(noche ? 0x3c4c78 : 0xffc9a0);
-    hemi.groundColor.set(noche ? 0x1c1a20 : 0x6a4a3a);
-    hemi.intensity *= noche ? 0.42 : 0.8;
+    hemi.color.set(noche ? 0x8098d3 : 0xffc9a0);
+    hemi.groundColor.set(noche ? 0x5c5260 : 0x6a4a3a);
+    hemi.intensity *= noche ? (ligero ? .83 : .63) : .8;
   }
   if (cielo?.material?.color) { cielo.material.color.set(noche ? 0x1a2238 : 0xffb48a); cielo.material.needsUpdate = true; }
   else if (cielo?.material?.uniforms?.sunPosition) {
@@ -40,13 +40,13 @@ export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = 
     else cielo.material.uniforms.sunPosition.value.copy(sol.position).normalize();
   }
   if (escena.fog) escena.fog.color.set(noche ? 0x141a28 : 0xc9967a);
-  escena.environmentIntensity = (escena.environmentIntensity ?? 0.65) * (noche ? 0.2 : 0.7);
+  escena.environmentIntensity = (escena.environmentIntensity ?? 0.65) * (noche ? 0.25 : 0.7);
   // De noche, focos en las cuatro esquinas y al centro: se ve, pero con zonas de sombra para esconderse.
   if (noche) {
     const { minX, maxX, minZ, maxZ } = mapa.limites;
     const puntos = ligero ? [[0, 0], [minX * 0.6, maxZ * 0.6]] : [[minX * 0.7, minZ * 0.7], [maxX * 0.7, maxZ * 0.7], [minX * 0.7, maxZ * 0.7], [maxX * 0.7, minZ * 0.7]];
     for (const [x, z] of puntos) {
-      const luz = new THREE.PointLight(0xffd39a, 60, 26, 1.6);
+      const luz = new THREE.PointLight(0xffd39a, 66, 26, 1.6);
       luz.position.set(x, 6, z);
       const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), new THREE.MeshStandardMaterial({ color: 0x3a3d42 }));
       poste.position.set(x, 3, z);
@@ -83,7 +83,7 @@ export class Clima {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.objeto = tipo === 'lluvia'
-      ? new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaec3d6, transparent: true, opacity: 0.38, depthWrite: false }))
+      ? new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaec3d6, transparent: true, opacity: 0.31, depthWrite: false }))
       : new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false }));
     this.objeto.frustumCulled = false;
     this.objeto.renderOrder = 2;
@@ -108,7 +108,10 @@ export class Clima {
       const wx = ox + ((((x - ox) % cx) + cx * 1.5) % cx) - cx / 2;
       const wz = oz + ((((b[i * 3 + 2] - oz) % cz) + cz * 1.5) % cz) - cz / 2;
       if (lluvia) {
-        p.set([wx, oy + y, wz, wx - viento * 0.03, oy + y + 0.45, wz], i * 6);
+        // Una estela corta, con longitud aparente limitada al pasar muy cerca del ojo.
+        const distancia = Math.hypot(wx - ox, oy + y - camara.position.y, wz - oz);
+        const largo = Math.min(.095 + (i % 5) * .009, distancia * .017);
+        p.set([wx, oy + y, wz, wx - viento * largo / caida, oy + y + largo, wz], i * 6);
       } else p.set([wx, oy + y, wz], i * 3);
     }
     this.objeto.geometry.attributes.position.needsUpdate = true;

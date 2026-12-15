@@ -161,11 +161,13 @@ export class Social {
       const p = this.cuentas.publico(x);
       return { alias: p.alias, estado: this.estadoDe(x), rango: p.rango, region: this.d.cuentas[x].regionChile ?? null };
     }).sort((a, b) => orden[a.estado] - orden[b.estado] || a.alias.localeCompare(b.alias, 'es'));
-    const vivas = (this.invitaciones.get(id) ?? []).filter((i) => this.ahora() - i.creada < INVITACION_MS && r.amigos.includes(i.de));
+    const vivas = (this.invitaciones.get(id) ?? []).filter((i) => this.ahora() - i.creada < INVITACION_MS &&
+      r.amigos.includes(i.de) && (!i.equipos || this.salaInvitable(i.codigo, i.de)));
     if (vivas.length) this.invitaciones.set(id, vivas); else this.invitaciones.delete(id);
     return {
       amigos, recibidas: r.recibidas.map(alias), enviadas: r.enviadas.map(alias),
-      invitaciones: vivas.map((i) => ({ de: alias(i.de), codigo: i.codigo, arma: i.arma, mapa: i.mapa, creada: i.creada })),
+      invitaciones: vivas.map((i) => ({ de: alias(i.de), codigo: i.codigo, arma: i.arma, mapa: i.mapa, creada: i.creada,
+        ...(i.equipos ? { equipos: true } : {}) })),
     };
   }
 
