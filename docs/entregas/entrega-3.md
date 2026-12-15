@@ -35,7 +35,9 @@ Pedido del usuario: (1) sacar la roca grande del centro (captura con moáis atr�
 - En el panel: auditoría sin bordes invisibles en los 11 mapas. Solo quedan diferencias menores a 0,4 m (el rebaje de la puerta de las bodegas, el vidrio del carro) y los peldaños de alto 0 de Central, que no chocan con nada.
 - Teclas probadas en el panel: el intercambio Recargar ↔ Saltar funciona, Esc cancela, K se rechaza, se acepta un botón lateral del mouse, no quedan teclas repetidas y la elección se guarda. En partida, Espacio recargó y R saltó.
 
-**Pendiente.** Probarlo en un duelo en línea real y en un iPhone. El servidor del PC y Vercel no se han vuelto a publicar con este cambio.
+**Publicado.** Servidor del PC reiniciado con este cambio (puerto 8790, mismo túnel; `/salud` responde en local y por el túnel). Vercel: despliegue `dpl_G66wqdfBAxuhkXfxKpFW3tE8887z` (commit 211e187) listo en https://dommo-three.vercel.app; el paquete trae el editor de teclas y apunta al túnel.
+
+**Pendiente.** Probarlo en un duelo en línea real y en un iPhone.
 
 ### Estructuras que se recorren, puertas con Usar, y arreglos del inicio y los controles en iPhone · 14 de diciembre de 2026
 
