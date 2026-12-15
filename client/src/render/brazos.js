@@ -10,7 +10,8 @@ import { agarrarArma, agarrarCuchillo, apuntarPulgar, AJUSTE_AGARRE } from './ag
 import { tubo } from './anatomia.js';
 import { materialManga, materialGuante, materialPielDetallada } from './ropa.js';
 import { texturaDestello } from './texturas.js';
-import { pesoBarrida } from './locomocion.js';
+import { JUGADOR } from '../../../shared/constantes.js';
+import { muestra, pesoBarrida } from './locomocion.js';
 
 const ARRIBA = new THREE.Vector3(0, 1, 0);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -114,7 +115,7 @@ export class BrazosPrimeraPersona {
     this.escena.add(this.camara);
     this.cambiarPersonaje(idPersonaje);
 
-    this.t = 0; this.fase = 0; this.retroceso = 0; this.apuntar = 0; this.tGatillo = 0;
+    this.t = 0; this.fase = 0; this.tendido = 0; this.ritmo = 0; this.retroceso = 0; this.apuntar = 0; this.tGatillo = 0;
     this.balanceo = new THREE.Vector2(); this.recarga = -1; this.duracionRecarga = 2.3; this.subida = 1; this.tDestello = 0;
     this.tCorte = 0;
     this.duracionCorte = 1;
@@ -285,7 +286,7 @@ export class BrazosPrimeraPersona {
     const fase = this.tCorte > 0 ? 1 - this.tCorte / this.duracionCorte : 0;
     const [dx, dy, dz, rx, ry, rz] = poseGolpe(this.golpe, fase);
     const levantar = 1 - suave(this.subida);
-    const paso = Math.sin(this.fase * 0.5) * 0.014 * bob;
+    const paso = Math.sin(this.fase) * 0.014 * bob;
     const k = this.cuchillo.grupo;
     // La granada se sostiene más arriba y más al centro que el cuchillo, para que se vea sobre los botones.
     const g = this.arma === 'humo' || this.arma === 'cegadora' ? 1 : 0;
@@ -312,19 +313,30 @@ export class BrazosPrimeraPersona {
     this.retroceso = Math.max(0, this.retroceso - dt * 9);
     this.balanceo.multiplyScalar(Math.exp(-dt * 10));
     const barrida = pesoBarrida(e.barrida);
-    const v = e.enSuelo ? e.velocidad * (1 - barrida) : 0;
-    this.fase += dt * (v > 0.1 ? 2 * Math.PI * (v / (1 + 0.17 * v)) : 0);
-    const bob = e.tendido ? 0 : Math.min(1, v / 5.2) * (1 - this.apuntar * 0.8);
+    const k = 1 - Math.exp(-12 * dt);
+    this.tendido = lerp(this.tendido, e.tendido ? 1 : 0, k);
+    this.ritmo = lerp(this.ritmo, e.enSuelo ? e.velocidad : 0, k);
+    const v = this.ritmo * (1 - barrida);
     const a = this.apuntar;
-    // Deslizarse suspende el vaivén de la carrera. En el arrastre el apoyo
-    // alterno de los antebrazos desplaza la vista de manos en el plano del suelo.
-    const gateo = e.tendido ? Math.min(1, v) * (1 - a) : 0;
-    const apoyo = Math.sin(this.fase) * gateo;
+    // Una vuelta por zancada. En primera persona solo se mueve el grupo
+    // de los brazos, sin inclinar la cámara ni alterar la dirección de la vista.
+    const carrera = THREE.MathUtils.smoothstep(v, 2.45, 4.95) * (1 - this.tendido);
+    const largo = lerp(1.02 + .275 * Math.min(v, 5.45) + .36 * carrera, 1.02, this.tendido);
+    this.fase = (this.fase + dt * 2 * Math.PI * Math.min(v / largo, 2.55)) % (2 * Math.PI);
+    const ciclo = this.fase / (2 * Math.PI);
+    const bob = (1 - this.tendido) * Math.min(1, v / 5.2) * (1 - a * .8);
+    const gateo = this.tendido * Math.min(1, v) * (1 - a);
+    const apoyo = (muestra('arrastre', ciclo, 3) * 2 - 1) * gateo;
+    const alza = muestra('arrastre', ciclo, 4) * gateo;
     const caida = barrida * (1 - a);
-    this.raiz.rotation.z = -inc * .14 - .051 * caida + .029 * apoyo;
-    this.raiz.position.set(inc * .035 - .017 * caida + .014 * apoyo,
-      -.023 * caida + .006 * Math.cos(this.fase * 2) * gateo,
-      .024 * caida - .012 * Math.cos(this.fase) * gateo);
+    const ladeo = muestra('barrida', 1 - (e.barrida || 0) / JUGADOR.duracionBarrida, 6) * caida;
+    const clip = arma === 'cuchillo' ? 'ligera' : this.fusil.agarre?.pistola ? 'corta' : 'correr';
+    const torsion = muestra(clip, ciclo, 5) * carrera * (1 - a);
+    const rebote = (muestra(clip, ciclo, 3) + .05) * carrera * (1 - a);
+    this.raiz.rotation.z = -inc * .14 - .035 * caida - .14 * ladeo + .029 * apoyo + .16 * torsion;
+    this.raiz.position.set(inc * .035 - .017 * caida + .014 * apoyo + .046 * torsion,
+      -.023 * caida + .19 * alza + .14 * rebote,
+      .024 * caida - .018 * apoyo);
 
     if (arma !== 'fusil') {
       this.actualizarCuchillo(dt, bob);
@@ -335,8 +347,8 @@ export class BrazosPrimeraPersona {
     const f = this.fusil.grupo;
     const sway = 1 - a * (m4 ? 0.97 : 0.93);
     f.position.lerpVectors(this.cadera, this.mira, a);
-    f.position.x += (Math.sin(this.fase * 0.5) * 0.01 * bob - this.balanceo.x * 0.0004) * sway;
-    f.position.y += (-Math.abs(Math.cos(this.fase * 0.5)) * 0.012 * bob + Math.sin(this.t * 1.6) * 0.0018 + this.balanceo.y * 0.0004) * sway;
+    f.position.x += (Math.sin(this.fase) * 0.01 * bob - this.balanceo.x * 0.0004) * sway;
+    f.position.y += (-Math.abs(Math.cos(this.fase)) * 0.012 * bob + Math.sin(this.t * 1.6) * 0.0018 + this.balanceo.y * 0.0004) * sway;
     f.position.y -= (1 - suave(this.subida)) * 0.3;
     f.position.z += this.retroceso * 0.04;
     const R = ENCUADRE.rot;

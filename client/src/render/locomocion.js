@@ -1,8 +1,18 @@
 import { Vector3, Quaternion, MathUtils } from 'three';
+import movimientos from './movimientos.json' with { type: 'json' };
 import { JUGADOR } from '../../../shared/constantes.js';
 
 const { lerp, clamp, smoothstep: suave } = MathUtils;
 const TAU = Math.PI * 2;
+// Curvas generadas en Blender. El recorrido gobierna la fase, de modo que
+// el mismo apoyo sirve a cualquier velocidad y frecuencia de pantalla.
+export function muestra(clip, fase, canal) {
+  const datos = movimientos[clip];
+  const f = clamp(fase, 0, 1) * (datos.length - 1);
+  const i = Math.min(datos.length - 2, Math.floor(f));
+  return lerp(datos[i][canal], datos[i + 1][canal], f - i);
+}
+
 const lados = ['izq','der'];
 // Semillas fijas para evitar movimientos simultáneos en el visor.
 const ritmos = {
@@ -17,8 +27,8 @@ export function iniciarMarcha(p) {
   p.fase = fase * TAU;
   p.marcha = {
     respiracion, longitud, gesto, desfase: p.fase, actividad:0, apoyo:0, ritmo:0,
-    lateral:0, frontal:0, impacto:0, enAire:false, desdeCaida:1,
-    barrida:0, recorrido:0, lider:1, desvio:0, entrada:false, avance:0, costado:0,
+    arranque:1, freno:1, velocidad:0, lateral:0, frontal:0, impacto:0, enAire:false, desdeCaida:1,
+    barrida:0, recorrido:0, faseBarrida:0, pecho:0, hombro:0, apoyoMano:0, alzaMano:0, lider:1, desvio:0, entrada:false, avance:0, costado:0,
     impulso:0, cambioLateral:0, giro:0, yaw:null, gateo:0, fraccionTendido:0,
     pies: lados.map(() => ({ meta:new Vector3(), cadera:new Vector3(), giro:0 })),
     inversa:new Quaternion(), orientacion:new Quaternion(), vector:new Vector3(),
@@ -65,7 +75,7 @@ const ejeX=new Vector3(1,0,0), ejeY=new Vector3(0,1,0), ejeZ=new Vector3(0,0,1);
 // La vista del jugador y el esqueleto comparten la misma transición.
 export function pesoBarrida(restante) {
   if (!(restante>0)) return 0;
-  return suave(JUGADOR.duracionBarrida-restante,0,.17)*suave(restante,0,.19);
+  return muestra('barrida',1-restante/JUGADOR.duracionBarrida,0);
 }
 
 // El reloj llega en segundos restantes desde la simulación. El pie que
@@ -74,10 +84,11 @@ function actualizarBarrida(p,dt,e) {
   const m=p.marcha;
   if (e.barrida>0 && !p.muerto) {
     if (!m.entrada) {
-      m.lider=Math.cos(p.fase)>0 ? -1 : 1;
+      m.lider=Math.cos(p.fase+.32)>0 ? -1 : 1;
       m.entrada=true;
     }
     const t=JUGADOR.duracionBarrida-e.barrida;
+    m.faseBarrida=clamp(t/JUGADOR.duracionBarrida,0,1);
     m.recorrido=suave(t,.08,JUGADOR.duracionBarrida);
     m.barrida=pesoBarrida(e.barrida);
     // La pelvis sigue la trayectoria, sin dar vuelta el tronco al ir hacia atrás.
@@ -125,46 +136,79 @@ export function moverPiernas(p,dt,e) {
   const peso=Math.sin(p.fase+.12);
   const respiracion=Math.sin(p.t*m.respiracion+m.desfase);
   const reposo=Math.sin(p.t*.84+m.desfase)*(1-actividad)*(1-aire);
+  // Los gestos de inicio y fin se reproducen una sola vez al cruzar el umbral.
+  if (m.velocidad<2.8 && v>=2.8 && frontal>.5 && !e.barrida && !e.agachado && pr<.1 && aire<.1) m.arranque=0;
+  if (m.velocidad>.78 && v<=.78 && e.tendido && pr>.9) m.freno=0;
+  m.velocidad=v;
+  m.arranque=Math.min(1,m.arranque+dt/.42);
+  m.freno=Math.min(1,m.freno+dt/.36);
   m.actividad=actividad;
   m.ritmo=carrera;
   m.frontal=frontal;
   m.lateral=lateral;
   m.apoyo=peso;
-  m.gateo=pr*actividad;
+  m.gateo=pr*Math.max(actividad,1-suave(m.freno,.24,1))*(1-aire);
   if(m.enAire && e.enSuelo!==false) m.desdeCaida=0;
   m.enAire=e.enSuelo===false;
   m.desdeCaida+=dt;
   m.impacto=Math.sin(Math.PI*Math.min(1,m.desdeCaida/.26))*(1-ag);
   const pasoActivo=actividad*(1-pr), gateo=m.gateo;
+  const correr=carrera*suave(frontal,.3,.91)*(1-aire);
+  const deslizar=m.faseBarrida;
+  const principal=p.arma === 'cuchillo' ? 'ligera' : p.fusil?.agarre?.pistola ? 'corta' : 'correr';
+  const grupo=frontal<0 ? 'atras' : principal;
+  const strafe=lateral<0 ? 'izquierda' : 'derecha';
+  const deLado=suave(costado,.32,.93);
+  const captura=(t,n)=>lerp(muestra(grupo,t,n),muestra(strafe,t,n),deLado);
+  const pesoCaptura=carrera*(1-aire);
+  // Un brazo busca el suelo mientras la rodilla opuesta recupera.
+  const arrastre=frontal<0 ? 1-ciclo : ciclo;
+  m.apoyoMano=muestra('arrastre',arrastre,3);
+  m.alzaMano=muestra('arrastre',arrastre,4)+muestra('freno',m.freno,0)*(1-actividad);
+  m.pecho=lerp(.12*carrera,captura(ciclo,4),pesoCaptura)+muestra('arranque',m.arranque,1)*correr;
+  m.hombro=lerp(.061*Math.cos(p.fase-.21),captura(ciclo,5),pesoCaptura);
+  m.torsionSuelo=(muestra('arrastre',arrastre,5)+muestra('freno',m.freno,1)*(1-actividad))*gateo;
+  m.ladeoBarrida=muestra('barrida',deslizar,6)*barrida*m.lider;
+  m.reclinado=muestra('barrida',deslizar,2)*barrida;
   const erguido=(1-pr)*(1-barrida);
   p.cadera.position.x=(-peso*.036*pasoActivo*(1-.58*carrera)+.018*reposo)*erguido
-    +.028*peso*gateo-.043*m.lider*barrida;
-  p.cadera.position.z=(ag*.087+.006*respiracion)*erguido-.094*barrida+.03*pr+.019*Math.sin(p.fase*2)*gateo;
+    +.047*peso*gateo-.067*m.lider*barrida;
+  p.cadera.position.z=(ag*.087+.006*respiracion)*erguido-.062*barrida+.03*pr+.032*Math.sin(p.fase*2-.34)*gateo;
   p.cadera.rotation.x=-1.48*pr;
-  p.cadera.rotation.y=(-.116*osc*pasoActivo*frontal+.026*reposo-.64*m.giro)*erguido
-    +(m.desvio+m.lider*.115)*barrida;
-  p.cadera.rotation.z=(.044*peso*pasoActivo-.019*reposo)*erguido+.082*m.lider*barrida+.091*gateo*osc;
+  p.cadera.rotation.y=(-(.116*osc+.04*correr*Math.cos(p.fase-.36))*pasoActivo*frontal+.026*reposo-.64*m.giro)*erguido
+    +(m.desvio+m.lider*muestra('barrida',deslizar,5))*barrida;
+  p.cadera.rotation.z=(.044*peso*pasoActivo-.019*reposo)*erguido+.082*m.lider*barrida+m.torsionSuelo;
   m.inversa.copy(p.cadera.quaternion).invert();
   const rebote=-Math.cos(2*p.fase-(carrera*1.72+.34));
   let pelvis=p.alturaCadera-.012-.324*ag-.065*m.impacto
     +pasoActivo*(-.038+.022*rebote+.029*carrera*rebote)+.0025*respiracion;
-  pelvis=lerp(pelvis,.489+.006*respiracion+.015*m.recorrido,barrida);
-  pelvis=lerp(pelvis,.262+.013*gateo*rebote,pr)-.047*Math.sin(pr*Math.PI);
+  pelvis=lerp(pelvis,p.alturaCadera+captura(ciclo,3)-.045*m.impacto,pesoCaptura);
+  pelvis+=muestra('arranque',m.arranque,0)*correr;
+  pelvis=lerp(pelvis,muestra('barrida',deslizar,1)+.003*respiracion,barrida);
+  pelvis=lerp(pelvis,.226+.012*gateo*rebote,pr)-.047*Math.sin(pr*Math.PI);
   const pieBase=p.alturaCadera-.04-p.largoMuslo-p.largoPantorrilla;
   for(let i=0;i<2;i++) {
     const s=i===0?-1:1, lado=lados[i], pierna=p.piernas[lado];
     const pie=paso((ciclo+i*.5)%1,apoyo,longitud,carrera,m.pies[i]);
     const delante=m.lider===s;
-    const traccion=gateo*(.5+.5*s*osc);
+    const fasePie=(ciclo+i*.5)%1;
+    if (pesoCaptura>0) {
+      pie.avance=lerp(pie.avance,longitud*captura(fasePie,0),correr);
+      pie.alza=lerp(pie.alza,captura(fasePie,1),pesoCaptura);
+      pie.giro=lerp(pie.giro,captura(fasePie,2),correr);
+    }
+    const faseSuelo=(arrastre+(1-i)*.5)%1;
+    const traccion=pr*actividad*muestra('arrastre',faseSuelo,0);
+    const apertura=pr*actividad*muestra('arrastre',faseSuelo,1);
     const giro=pie.giro*actividad*frontal*(1-.6*ag)*(frontal<0 ? .58 : 1)*(1-pr)-.22*aire
-      +barrida*(delante ? .94-.29*m.recorrido : -1.18)-1.28*pr;
+      +barrida*(delante ? .94-.29*m.recorrido : -1.18)+pr*lerp(-1.28,muestra('arrastre',faseSuelo,2),gateo);
     pie.giro=giro;
     const pivote=giro<0?-.207:.107;
     const seno=Math.sin(giro), coseno=Math.cos(giro);
     const giroY=pieBase*(coseno-1)+pivote*seno;
     const giroZ=pivote*(1-coseno)+pieBase*seno;
     const desplazamiento=pie.avance*pasoActivo;
-    const ancho=Math.abs(pierna.cadera.position.x)+.043+.04*ag+.096*costado*actividad;
+    const ancho=Math.abs(pierna.cadera.position.x)+.043-.055*correr+.04*ag+.096*costado*actividad;
     // Mantener los pies en carriles separados en desplazamiento lateral.
     const x=s*ancho+desplazamiento*lateral;
     pie.meta.set(s*Math.max(.041,s*x),pieBase+giroY+pie.alza*pasoActivo*(1-.4*ag)+aire*(.14+.044*s),
@@ -173,16 +217,16 @@ export function moverPiernas(p,dt,e) {
     // Al gatear, la pierna que se recoge abre también la rodilla.
     if (barrida>0) {
       const rot=p.cadera.rotation.y, cos=Math.cos(rot), sen=Math.sin(rot);
-      const dx=s*(delante ? .18 : .22), dz=delante ? -.68+.092*m.recorrido : .323;
+      const dx=s*(delante ? .18 : .22), dz=delante ? -muestra('barrida',deslizar,3) : muestra('barrida',deslizar,4);
       pie.meta.x=lerp(pie.meta.x,p.cadera.position.x+cos*dx+sen*dz,barrida);
       pie.meta.z=lerp(pie.meta.z,p.cadera.position.z-sen*dx+cos*dz,barrida);
     }
     if (pr>0) {
-      pie.meta.x=lerp(pie.meta.x,s*(.225+.138*traccion),pr);
-      pie.meta.z=lerp(pie.meta.z,.806-.215*traccion,pr);
+      pie.meta.x=lerp(pie.meta.x,s*(.222+.144*apertura),pr);
+      pie.meta.z=lerp(pie.meta.z,.811-.236*traccion,pr);
     }
     pie.apertura=-s*((delante ? .1 : .14)*barrida+.1*ag*(1-barrida)
-      +pr*(.49+.81*traccion)+.54*Math.sin(pr*Math.PI));
+      +pr*(.49+.81*apertura)+.54*Math.sin(pr*Math.PI));
     const c=pie.cadera.copy(pierna.cadera.position).applyQuaternion(p.cadera.quaternion);
     const dx=pie.meta.x-c.x-p.cadera.position.x, dz=pie.meta.z-c.z-p.cadera.position.z;
     const alcance=p.largoMuslo+p.largoPantorrilla-.004;

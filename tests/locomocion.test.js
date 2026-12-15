@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Bone, Vector3 } from 'three';
-import { iniciarMarcha, moverPiernas, presentacion, saltoDeMuestra } from '../client/src/render/locomocion.js';
+import movimientos from '../client/src/render/movimientos.json' with { type: 'json' };
+import { muestra, pesoBarrida, iniciarMarcha, moverPiernas, presentacion, saltoDeMuestra } from '../client/src/render/locomocion.js';
 import { JUGADOR } from '../shared/constantes.js';
 
 const ancho = { vega: 1, risco: .87, andes: .99, condor: .79 };
@@ -148,5 +149,44 @@ test('en el arrastre alternan los apoyos y las rodillas se mantienen por encima 
       derecha ||= diferencia>.18;
     }
     assert.ok(izquierda&&derecha,id);
+  }
+});
+
+test('las curvas de Blender conservan las muestras y los ciclos cierran sin saltos',()=>{
+  for(const nombre of ['correr','corta','ligera','atras','izquierda','derecha','arrastre','barrida','arranque','freno']) {
+    const serie=movimientos[nombre];
+    const columnas=nombre==='barrida' ? 7 : ['arranque','freno'].includes(nombre) ? 2 : 6;
+    assert.equal(serie.length,61,nombre);
+    assert.ok(serie.every(f=>f.length===columnas && f.every(Number.isFinite)),nombre);
+    if (nombre!=='barrida') assert.ok(serie[0].every((v,i)=>v===serie.at(-1)[i]),nombre);
+    for(let i=0;i<columnas;i++) {
+      const mitad=muestra(nombre,14.5/60,i);
+      assert.ok(Math.abs(mitad-(serie[14][i]+serie[15][i])/2)<1e-6,nombre);
+    }
+  }
+  assert.equal(pesoBarrida(0),0);
+  assert.equal(pesoBarrida(JUGADOR.duracionBarrida),0);
+  assert.equal(pesoBarrida(JUGADOR.duracionBarrida*.5),1);
+});
+
+test('el arranque y la pausa del arrastre terminan sin volver a activarse en reposo',()=>{
+  for (const id of Object.keys(ancho)) for (const hz of [30,60,120]) {
+    const p=figura(id);
+    p.pasoFrontal=JUGADOR.velocidadCorrer;
+    animar(p,1/hz);
+    assert.ok(p.marcha.arranque<.1);
+    for(let i=0;i<hz;i++) animar(p,1/hz);
+    assert.equal(p.marcha.arranque,1);
+    p.tendidoSuave=1;
+    p.pasoFrontal=JUGADOR.velocidadTendido;
+    const avanzar=()=>moverPiernas(p,1/hz,{tendido:true,enSuelo:true});
+    avanzar();
+    p.pasoFrontal=0;
+    avanzar();
+    assert.ok(p.marcha.gateo>.9);
+    for(let i=0;i<hz;i++) avanzar();
+    assert.equal(p.marcha.gateo,0);
+    assert.equal(p.marcha.freno,1);
+    assert.equal(Math.abs(p.marcha.torsionSuelo),0);
   }
 });

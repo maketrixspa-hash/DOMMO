@@ -9,13 +9,15 @@ import { enviarCaptura } from './captura.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { cargarModelos } from './render/modelos.js';
 
-const militares = new URLSearchParams(location.search).get('equipo') === 'militares';
+const params = new URLSearchParams(location.search);
+const militares = params.get('equipo') === 'militares';
 const equipo = militares ? ['andes','condor'] : ['vega','risco'];
 const selector = document.querySelector('#equipo');
 selector.value = militares ? 'militares' : 'terroristas';
 selector.onchange = () => {
   const url = new URL(location.href);
   url.searchParams.set('equipo', selector.value);
+  url.searchParams.set('anim', anim);
   location.href = url.href;
 };
 equipo.forEach((id,i) => { document.querySelector('#encuadre').options[i+1].text = PERFILES[id].nombre; });
@@ -83,7 +85,7 @@ const fondoFP = new THREE.Scene();
 fondoFP.background = new THREE.Color(0x8a7a64);
 
 const ANIMS = [
-  ['presentacion', 'Presentación'], ['reposo', 'Reposo'], ['caminar', 'Caminar'], ['correr', 'Correr'], ['lateral', 'Paso lateral'], ['agachado', 'Agachado'],
+  ['presentacion', 'Presentación'], ['reposo', 'Reposo'], ['caminar', 'Caminar'], ['correr', 'Correr'], ['arrastre', 'Arrastre'], ['barrida', 'Barrida con X'], ['circuito', 'Secuencia completa'], ['lateral', 'Paso lateral'], ['agachado', 'Agachado'],
   ['agachadoCaminar', 'Agachado caminando'], ['saltar', 'Salto'], ['disparar', 'Disparar'], ['recargar', 'Recargar'], ['muerte', 'Muerte'],
 ];
 let anim = 'reposo', tAnim = 0, tDisparo = 0;
@@ -111,23 +113,43 @@ function elegir(id) {
   for (const { p } of personajes) { p.revivir(); if (id === 'recargar') p.recargar(perfilArma.tiempoRecarga); if (id === 'muerte') p.morir(); }
   for (const b of brazos) if (id === 'recargar') b.recargar(perfilArma.tiempoRecarga);
 }
-elegir('presentacion');
+elegir(ANIMS.some(([id]) => id === params.get('anim')) ? params.get('anim') : 'presentacion');
 
 const chkZonas = document.getElementById('zonas'), chkGirar = document.getElementById('girar'), chkFP = document.getElementById('fp');
 const matZona = { cabeza: 0xff4040, torso: 0xffb020, brazos: 0x40c0ff, piernas: 0x60ff60 };
 
 let giro = Math.PI; // los modelos miran hacia -z: así quedan de frente a la cámara
 document.querySelector('#angulo').onchange = (e) => { chkGirar.checked = false; giro = Math.PI + Number(e.target.value); };
+const velocidad = document.querySelector('#ritmo');
+if (['correr','barrida','arrastre','circuito'].includes(anim)) {
+  document.querySelector('#angulo').value = String(Math.PI / 2);
+  giro = Math.PI * 1.5;
+}
 const chkApuntar = document.querySelector('#apuntar-inspeccion');
 let ultimo = performance.now();
 function cuadro(ahora) {
-  const dt = Math.min(0.05, (ahora - ultimo) / 1000);
+  const dt = Math.min(0.07, (ahora - ultimo) / 1000) * Number(velocidad.value);
   ultimo = ahora;
   tAnim += dt;
   if (chkGirar.checked) giro += dt * 0.5;
   const e = { adelante: 0, derecha: 0, agachado: false, enSuelo: true, pitch: 0 };
   if (anim === 'caminar') e.adelante = 2.6;
-  if (anim === 'correr') e.adelante = 5.2;
+  if (anim === 'correr') e.adelante = JUGADOR.velocidadCorrer;
+  if (anim === 'arrastre') { e.tendido = true; e.adelante = JUGADOR.velocidadTendido; }
+  if (anim === 'barrida' || anim === 'circuito') {
+    const circuito = anim === 'circuito';
+    const t = tAnim % (circuito ? 8 : 3.1);
+    const desde = t - (circuito ? 2.1 : 1.1);
+    e.adelante = JUGADOR.velocidadCorrer;
+    if (desde >= 0 && desde < JUGADOR.duracionBarrida) {
+      e.agachado = true;
+      e.barrida = JUGADOR.duracionBarrida - desde;
+      e.adelante *= JUGADOR.impulsoBarrida * Math.exp(-JUGADOR.friccionBarrida * desde);
+    } else if (circuito && t >= 3.45) {
+      e.tendido = t > 4 && t < 7.44;
+      e.adelante = t > 4.38 && t < 6.92 ? JUGADOR.velocidadTendido : 0;
+    }
+  }
   if (anim === 'lateral') e.derecha = 2.6;
   if (anim === 'agachado') e.agachado = true;
   if (anim === 'agachadoCaminar') { e.agachado = true; e.adelante = 2.0; }
@@ -142,14 +164,19 @@ function cuadro(ahora) {
   if (anim === 'muerte' && tAnim > 2.5) elegir('muerte');
 
   for (const { p, zonas } of personajes) {
+    const perfil = Math.abs(Math.sin(giro));
+    const ancho = 1.10 + perfil * (anim === 'arrastre' || anim === 'circuito' ? 1.68 : .88);
+    p.grupo.position.x = (p === personajes[0].p ? -1 : 1) * (encuadre === 'ambos' ? ancho/2 : .55);
+    const individual = encuadre === 'vega' || encuadre === 'risco';
+    p.grupo.visible = !individual || (encuadre === 'vega') === (p === personajes[0].p);
     p.grupo.rotation.y = giro;
     p.grupo.position.y = altura;
     p.actualizar(dt, e);
     if (anim === 'presentacion') p.presentar();
     zonas.clear();
-    zonas.visible = chkZonas.checked;
+    zonas.visible = p.grupo.visible && chkZonas.checked;
     if (chkZonas.checked) {
-      for (const b of cajasDeImpacto({ x: p.grupo.position.x, y: altura, z: 0, yaw: giro, agachado: e.agachado })) {
+      for (const b of cajasDeImpacto({ x: p.grupo.position.x, y: altura, z: 0, yaw: giro, tendido: e.tendido, agachado: e.agachado })) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2, b.y1 - b.y0, b.hd * 2), new THREE.MeshBasicMaterial({ color: matZona[b.zona], wireframe: true }));
         m.position.set(b.cx, (b.y0 + b.y1) / 2, b.cz);
         m.rotation.y = b.rot;
@@ -159,11 +186,22 @@ function cuadro(ahora) {
   }
 
   const w = lienzo.clientWidth, h = lienzo.clientHeight;
-  if (lienzo.width !== Math.floor(w * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+  if (lienzo.width !== Math.floor(w * renderer.getPixelRatio()) || lienzo.height !== Math.floor(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
   renderer.setViewport(0, 0, w, h);
   renderer.setScissorTest(false);
   renderer.clear();
   camara.aspect = w / h;
+  if (encuadre !== 'cara') {
+    const ambos = encuadre === 'ambos';
+    const modelo = personajes[encuadre === 'risco' ? 1 : 0].p;
+    const centro = ambos ? 0 : modelo.grupo.position.x;
+    const alturaVista = .94 - .53 * modelo.tendidoSuave - .18 * modelo.marcha.barrida;
+    const margen = .83 + .56 * Math.abs(Math.sin(giro));
+    const ancho = (ambos ? Math.abs(modelo.grupo.position.x) : 0) + margen;
+    const distancia = Math.max(3.92 - modelo.tendidoSuave * 1.4, ancho / (.27 * camara.aspect));
+    camara.position.set(centro, alturaVista + .5, distancia);
+    camara.lookAt(centro, alturaVista, 0);
+  }
   camara.updateProjectionMatrix();
   renderer.render(escena, camara);
 
@@ -176,7 +214,7 @@ function cuadro(ahora) {
       renderer.setScissor(x, y, vw, vh);
       renderer.setClearColor(0x8a7a64);
       renderer.clear();
-      b.actualizar(dt, { arma: perfilArma.id, velocidad: e.adelante + e.derecha, apuntando: chkApuntar.checked, agachado: e.agachado, enSuelo: e.enSuelo, aspecto: vw / vh });
+      b.actualizar(dt, { arma: perfilArma.id, velocidad: e.adelante + e.derecha, barrida: e.barrida, tendido: e.tendido, apuntando: chkApuntar.checked, agachado: e.agachado, enSuelo: e.enSuelo, aspecto: vw / vh });
       renderer.render(b.escena, b.camara);
     });
     renderer.setClearColor(0x000000);
@@ -253,7 +291,9 @@ const ENCUADRES = {
   risco: { pos: [0.55, 1.15, 3.8], mira: [0.55, 0.92, 0] },
   cara: { pos: [0, 1.62, 2.12], mira: [0, 1.6, 0] },
 };
+let encuadre = 'ambos';
 document.getElementById('encuadre').onchange = (ev) => {
+  encuadre = ev.target.value;
   const e = ENCUADRES[ev.target.value];
   camara.position.set(...e.pos);
   camara.lookAt(...e.mira);
