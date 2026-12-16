@@ -86,7 +86,7 @@ export function pasoSim(j, ent, dt, mundo, ctx = { mover: true, disparar: true }
     caminar: !!ent.caminar,
     arrastrarse: !!ent.arrastrarse,
     inclinar: Math.sign(Number(ent.inclinar) || 0),
-  }, dt, mundo, factorMovimiento(j, !!ent.apuntar));
+  }, dt, mundo, factorMovimiento(j, !!ent.apuntar), ctx.cuerpos);
 
   return pasoArma(j, ent, dt, ctx);
 }

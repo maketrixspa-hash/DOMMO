@@ -5,7 +5,7 @@ import { teclaDe } from './entrada/teclado.js';
 // La lógica de movimiento e impactos viene de /shared: la misma que usará el servidor autoritativo en la entrega 2.
 import * as THREE from 'three';
 import { JUGADOR, DUELO, CUCHILLO, armaPorId, rayosDeDisparo } from '../../shared/constantes.js';
-import { pasoFisico, alturaOjos, puntoOjos } from '../../shared/fisica.js';
+import { danoCaida, tocaJugador, pasoFisico, alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, frenarPorImpacto } from '../../shared/jugador.js';
 import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
 import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
@@ -23,10 +23,11 @@ import { construirEscenario } from './render/escenario.js';
 import { Personaje } from './render/personaje.js';
 import { BrazosPrimeraPersona } from './render/brazos.js';
 import { texturaPolvo, texturaAgujero, texturaDestello } from './render/texturas.js';
+import { ALCANCE } from './audio.js';
 import { Particulas, superficieDe } from './render/particulas.js';
 import { enviarCaptura } from './captura.js';
 import { fijarCalidad, calidadActual } from './render/materiales.js';
-import { nivelGrafico } from './calidades.js';
+import { CALIDADES, nivelGrafico, escalaGrafica } from './calidades.js';
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { aplicarHora, Clima, climaDeMapa } from './render/ambiente.js';
@@ -69,8 +70,9 @@ export class Juego {
     Object.assign(this, { lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo });
     // Calidad: en celular se bajan texturas, reflejos, sombras y la oclusión ambiental, nunca las siluetas.
     this.movilCreado = movil;
-    this.renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: nivelGrafico(opciones.calidad, movil) !== 'minima',
-      powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    const perfilInicial = CALIDADES[nivelGrafico(opciones.calidad, movil)];
+    this.renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: perfilInicial.efectos,
+      powerPreference: perfilInicial.fps ? 'low-power' : 'default', preserveDrawingBuffer: true });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -92,6 +94,7 @@ export class Juego {
     this.fuegos = null;
     this.tutorial = tutorial ? { paso: 0, recorrido: 0, ultimo: null } : null;
     const calidad = nivelGrafico(this.opciones.calidad, this.movil);
+    this.omitirOclusion = false;
     fijarCalidad(calidad);
     this.calidad = calidadActual();
     const sombrasPrevias = this.renderer.shadowMap.enabled;
@@ -121,7 +124,7 @@ export class Juego {
     this.escenarioBotId = this.escenarioBot ? situacion : null;
 
     this.escena = new THREE.Scene();
-    this.escenario = construirEscenario(mapa, { sombras: this.sombras, ligero: calidad === 'minima' });
+    this.escenario = construirEscenario(mapa, { sombras: this.sombras, ligero: !this.calidad.efectos });
     this.escena.add(this.escenario.grupo);
     this.escena.fog = this.escenario.niebla;
     this.escena.add(this.camara);
@@ -132,12 +135,12 @@ export class Juego {
     if (evento?.mapa === mapa.id && !tutorial) { hora = 'noche'; clima = 'despejado'; }
     // Hora del día y clima (lo mismo para los dos jugadores en línea).
     this.hora = hora;
-    aplicarHora(this.escenario, this.escena, mapa, hora, { ligero: calidad === 'minima' });
+    aplicarHora(this.escenario, this.escena, mapa, hora, { ligero: !this.calidad.efectos });
     this.tipoClima = clima ?? climaDeMapa(mapa);
-    if (this.opciones.clima !== false) this.clima = new Clima(this.escena, this.tipoClima, { ligero: calidad === 'minima' || this.movil });
+    if (this.opciones.clima !== false) this.clima = new Clima(this.escena, this.tipoClima, { ligero: !this.calidad.efectos || this.movil });
     if (evento?.mapa === mapa.id && !tutorial) {
       const l = mapa.limites;
-      this.fuegos = new FuegosArtificiales(this.escena, { ligero: calidad === 'minima' || this.movil, zona: [l.maxX, l.maxZ], luz: this.escenario.hemi });
+      this.fuegos = new FuegosArtificiales(this.escena, { ligero: !this.calidad.efectos || this.movil, zona: [l.maxX, l.maxZ], luz: this.escenario.hemi });
     }
     this.composer = null;
     if (this.calidad.oclusion) {
@@ -176,6 +179,7 @@ export class Juego {
     }
     this.marcadores = this.crearMarcadoresPlano();
 
+    this.gotas = null;
     this.efectos = [];
     this.agujeros = [];
     this.trazadoras = [];
@@ -208,9 +212,14 @@ export class Juego {
     this.ultimo = performance.now();
     this.corriendo = true;
     this.pausado = false;
+    const intervalo = this.calidad.fps ? 1000 / this.calidad.fps : 0;
+    let siguiente = this.ultimo;
     const bucle = (t) => {
       if (!this.corriendo) return;
       this.frame = requestAnimationFrame(bucle);
+      // Solo se limita la presentación. Se siguen acumulando pasos fijos a 60 Hz.
+      if (t + .5 < siguiente) return;
+      if (intervalo) siguiente = Math.max(siguiente + intervalo, t + .5);
       const dt = Math.max(0, Math.min(0.1, (t - this.ultimo) / 1000));
       this.ultimo = t;
       this.cuadro(dt);
@@ -245,7 +254,7 @@ export class Juego {
     this.renderer.toneMappingExposure = 0.62 * brilloDe(this.opciones);
     if (!this.calidad) return;
     const escala = [1, 0.85, 0.7, 0.5].includes(Number(this.opciones.escalaResolucion)) ? Number(this.opciones.escalaResolucion) : 1;
-    const proporcion = Math.max(0.35, Math.min(devicePixelRatio, this.calidad.pixeles) * escala);
+    const proporcion = escalaGrafica(this.calidad, this.lienzo.clientWidth, this.lienzo.clientHeight, devicePixelRatio, escala);
     if (this.renderer.getPixelRatio() === proporcion) return;
     this.renderer.setPixelRatio(proporcion);
     this.composer?.setPixelRatio(proporcion);
@@ -568,8 +577,22 @@ export class Juego {
 
     const mov = congelado ? { adelante: 0, derecha: 0 } : e.movimiento();
     const antes = [s.x, s.z];
+    const vy = s.vy;
     pasoFisico(s, { ...mov, saltar: !congelado && e.consumir('saltar'), agachar: e.mantener.agachar,
-      caminar: e.mantener.caminar, arrastrarse: e.mantener.arrastrarse, inclinar: e.inclinar() }, dt, this.mapa, factorMovimiento(yo, this.apuntando));
+      caminar: e.mantener.caminar, arrastrarse: e.mantener.arrastrarse, inclinar: e.inclinar() }, dt, this.mapa, factorMovimiento(yo, this.apuntando), !this.libre && this.rival?.vivo ? [this.rival.estado] : []);
+    const caida = this.fase === 'jugando' && yo.vivo ? danoCaida(s, vy) : 0;
+    if (caida) {
+      yo.salud = Math.max(0, yo.salud - caida);
+      this.audio.dolor();
+      this.hud.dano();
+      this.hud.aviso('Caída −' + caida + ' de salud', 1.6);
+      if (!yo.salud) {
+        yo.vivo = false;
+        this.datosMuerte = null;
+        this.terminarRonda('derrota');
+        return;
+      }
+    }
     if (s.barrida > 0) e.soltar('arrastrarse'); // la barrida usa la pulsación: al terminar no queda tendido
     const recorrido = Math.hypot(s.x - antes[0], s.z - antes[1]);
 
@@ -619,7 +642,7 @@ export class Juego {
     const { x, y, z } = estado;
     const propio = this.yo.estado;
     const distancia = rival ? Math.hypot(x - propio.x, y - propio.y, z - propio.z) : 0;
-    if (distancia >= 22) return;
+    if (distancia >= ALCANCE.paso.max) return;
     const soporte = y > .1 && this.mapa.cajas.find((b) => {
       if (!b.colision || Math.abs(b.y1 - y) > .17) return false;
       const [lx, lz] = aLocal(b, x, z);
@@ -702,6 +725,8 @@ export class Juego {
       frenarPorImpacto(this.rival);
       this.rival.recibioDano = true;
       this.modeloRival.recibirImpacto();
+      this.sangre(imp.punto);
+      this.dolorAjeno(this.rival.estado);
 
       if (this.rival.salud <= 0 && this.rival.vivo) {
         this.rival.vivo = false;
@@ -784,6 +809,11 @@ export class Juego {
     r.avance += vel * dt;
     const [x, y, z, yaw] = puntoEnRuta(r.ruta.puntos, r.avance);
     const antes = [s.x, s.z];
+    if (this.yo.vivo && tocaJugador({ ...s, x, y, z, yaw }, this.yo.estado)) {
+      r.avance -= vel * dt;
+      r.velocidad = 0;
+      return;
+    }
     s.x = x; s.y = y; s.z = z;
     s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * Math.min(1, dt * 8);
     r.velocidad = Math.hypot(s.x - antes[0], s.z - antes[1]) / dt;
@@ -854,6 +884,7 @@ export class Juego {
         const dano = danoConChaleco(golpe.dano,golpe.zona,this.cuenta.chaleco);
         this.yo.salud = Math.max(0,this.yo.salud - dano);
         frenarPorImpacto(this.yo);
+        this.sangre(golpe.punto);
         this.audio.dolor(); this.hud.dano(); this.hud.danoDesde(s.x, s.z);
         if (!this.yo.salud) {
           this.datosMuerte = { de: 'bot', arma: r.arma, autor: { ...s }, victima: { ...objetivo } };
@@ -866,6 +897,22 @@ export class Juego {
   }
 
   // ------------------------------------------------------------------ efectos
+  dolorAjeno({ x, y, z }) {
+    const s = this.yo.estado;
+    const d = Math.hypot(x - s.x, y - s.y, z - s.z);
+    if (d > 14) return;
+    const pan = ((x - s.x) * Math.cos(s.yaw) - (z - s.z) * Math.sin(s.yaw)) / Math.max(1, d);
+    this.audio.quejido?.(d, pan, this.audioTapado(x, y + .9, z));
+  }
+
+  sangre(p) {
+    if (!p) return;
+    // Partículas en el punto 3D, con prueba de profundidad y sin marcas en el HUD.
+    this.gotas ??= new Particulas(this.escena, { max: 72, tam: .072 });
+    this.gotas.emitir(p, [0,.25,0], this.calidad.efectos ? 14 : 6,
+      { color: 0xb3111c, vida: .31, gravedad: 8, velocidad: 1.76, abanico: .95 });
+  }
+
   polvo(p, color, tam = 1) {
     if (this.calidad.efectos === false) return;
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaPolvo(), color, transparent: true, depthWrite: false }));
@@ -981,6 +1028,7 @@ export class Juego {
     if (this.temblorBomba > 0) this.temblorBomba = Math.max(0, this.temblorBomba - dt);
     this.actualizarTrazadoras(dt);
     this.granadasVista?.actualizar(dt, this.mapa);
+    this.gotas?.actualizar(dt);
     this.chispas?.actualizar(dt);
     this.esquirlas?.actualizar(dt);
     if (this.luzBoca) {
@@ -1231,6 +1279,10 @@ export class Juego {
     this.fuegos?.actualizar(dt);
     const s = this.yo.estado;
     const w = this.tamCaptura ? this.tamCaptura[0] : this.lienzo.clientWidth, h = this.tamCaptura ? this.tamCaptura[1] : this.lienzo.clientHeight;
+    if (!this.tamCaptura && this.calidad.presupuesto && (this.anchoVista !== w || this.altoVista !== h)) {
+      this.anchoVista = w; this.altoVista = h;
+      this.aplicarImagen();
+    }
     if (this.lienzo.width !== Math.floor(w * this.renderer.getPixelRatio()) || this.lienzo.height !== Math.floor(h * this.renderer.getPixelRatio())) {
       this.renderer.setSize(w, h, false);
       if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
@@ -1296,7 +1348,7 @@ export class Juego {
       this.rutasPlano.grupo.visible = false;
     } else {
       this.rutasPlano.grupo.visible = this.medir;
-      if (this.composer && this.escenario.modo === 'estilo') this.composer.render(dt);
+      if (this.composer && !this.omitirOclusion && this.escenario.modo === 'estilo') this.composer.render(dt);
       else this.renderer.render(this.escena, this.camara);
       if (this.yo.vivo) {
         this.brazos.actualizar(dt, { arma: this.yo.arma, granada: this.granadaEnMano, inclinacion: this.yo.vivo ? s.inclinacion : 0, velocidad: Math.hypot(s.vx, s.vz), apuntando: this.apuntando, agachado: s.agachado, barrida: s.barrida, tendido: s.tendido, enSuelo: s.enSuelo, aspecto });

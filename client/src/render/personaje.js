@@ -13,6 +13,8 @@ const ABAJO = new THREE.Vector3(0, -1, 0);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 // Cinemática inversa de dos huesos en el espacio del padre del hombro.
 const _dirBrazo = new THREE.Vector3();
+const _poloCaida = new THREE.Vector3();
+const _hombroCaida = new THREE.Quaternion(), _codoCaida = new THREE.Quaternion();
 const _giroMano = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.48, 0, -1.37, 'ZXY'));
 const poloIzq = new THREE.Vector3(), poloDer = new THREE.Vector3();
 
@@ -126,10 +128,86 @@ export class Personaje {
 
   recibirImpacto() { this.sacudida = 1; }
 
-  morir() { if (!this.muerto) { this.muerto = true; this.tMuerte = 0; this.recarga = -1; } }
+  morir() {
+    if (this.muerto) return;
+    this.muerto = true;
+    this.tMuerte = 0;
+    this.recarga = -1;
+    const huesos = [this.cadera, this.columna, this.cuello, this.cabeza];
+    for (const l of ['izq','der']) {
+      const { cadera, rodilla, tobillo } = this.piernas[l];
+      const { hombro, codo, mano } = this.brazos[l];
+      huesos.push(cadera, rodilla, tobillo, hombro, codo, mano);
+    }
+    this.objetivoCaida ??= new THREE.Vector3();
+    this.caida = {
+      inicio: new Map(huesos.map(h => [h, h.quaternion.clone()])),
+      pelvis: this.cadera.position.clone(),
+      lado: Math.abs(this.pasoLateral) > .4 ? Math.sign(this.pasoLateral) : Math.cos(this.fase) > 0 ? 1 : -1,
+      tendido: this.tendidoSuave > .52,
+    };
+  }
+
+  caer(dt) {
+    const t = this.tMuerte = Math.min(1.2, this.tMuerte + dt);
+    const { inicio, pelvis, lado, tendido } = this.caida;
+    const tramo = (desde, hasta) => THREE.MathUtils.smoothstep(t, desde, hasta);
+    const doblar = tramo(0, .32);
+    const suelo = tendido ? tramo(0,.31) : tramo(.16,.71);
+    const golpe = tramo(.66,.76) * (1 - tramo(.76,.96));
+    const soltar = tramo(.1,.85);
+    const girar = (h, peso, x, y = 0, z = 0) => {
+      h.rotation.set(x, y, z);
+      h.quaternion.slerp(inicio.get(h), 1 - peso);
+    };
+    // La pelvis baja antes que el pecho. El brazo exterior y la cabeza
+    // terminan de asentarse tras el contacto del cuerpo con el suelo.
+    const altura = tendido ? .18 : .166 + golpe*.024;
+    this.cadera.position.set(lerp(pelvis.x, lado*.14, suelo),
+      lerp(pelvis.y - (tendido ? 0 : .156*doblar), altura, suelo) + (tendido ? 0 : .09*Math.sin(Math.PI*suelo)),
+      lerp(pelvis.z, tendido ? .06 : .34, suelo));
+    girar(this.cadera, suelo, tendido ? -1.56 : 1.56, lado*.054, lado*.086);
+    girar(this.columna, doblar, tendido ? .02 : -.32*(1-suelo) - golpe*.09, -lado*.054, lado*.09);
+    girar(this.cuello, soltar, .06, lado*.21);
+    girar(this.cabeza, tramo(.12,.92), (tendido ? .04 : -.08) + .13*golpe, lado*.48, -.1*lado);
+    for (const [l,s] of [['izq',-1],['der',1]]) {
+      const { cadera, rodilla, tobillo } = this.piernas[l];
+      const { hombro, codo, mano } = this.brazos[l];
+      const exterior = lado === s;
+      const liberar = tramo(exterior ? .02 : .13, exterior ? .68 : .84);
+      const flex = exterior ? .22 : .44;
+      girar(cadera, doblar, tendido ? .03 : lerp(.91,flex,soltar), -s*.18, s*(exterior ? .34 : .17));
+      girar(rodilla, doblar, tendido ? -.12 : lerp(-1.62,-flex*2.13,soltar));
+      girar(tobillo, doblar, tendido ? .25 : .56*(1-soltar), s*.28);
+      girar(hombro, liberar, tendido ? -.27 : .14, 0, s*(tendido ? 2.02 : exterior ? 1.29 : .58));
+      girar(codo, liberar, tendido ? -.09 : .017, 0, s*(exterior ? .64 : .22));
+      girar(mano, liberar, .04);
+      // Corregir el arco si la muñeca va a cruzar el piso, sobre todo
+      // cuando el movimiento parte desde los codos y no de pie.
+      if (tendido || suelo > .65) {
+        _q.copy(this.cadera.quaternion).multiply(this.columna.quaternion);
+        const normal = _v1.set(0, 1, 0).applyQuaternion(_q.invert());
+        const origen = this.cadera.position.y + _v2.copy(this.columna.position).applyQuaternion(this.cadera.quaternion).y;
+        const meta = this.objetivoCaida.copy(mano.position).applyQuaternion(codo.quaternion)
+          .add(codo.position).applyQuaternion(hombro.quaternion).add(hombro.position);
+        const y = origen + normal.dot(meta);
+        const ajuste = Math.max(.066 - y, (.076 - y) * tramo(.71,1));
+        if (Math.abs(ajuste) < .0001) continue;
+        _hombroCaida.copy(hombro.quaternion);
+        _codoCaida.copy(codo.quaternion);
+        meta.addScaledVector(normal, ajuste);
+        ik(hombro, codo, meta, _poloCaida.set(s, .12, tendido ? -.58 : .58), this.largoBrazo, this.largoAntebrazo);
+        const conservar = 1 - THREE.MathUtils.smoothstep(Math.abs(ajuste), 0, .042);
+        hombro.quaternion.slerp(_hombroCaida, conservar);
+        codo.quaternion.slerp(_codoCaida, conservar);
+      }
+    }
+    this.sincronizarClaviculas();
+  }
 
   revivir() {
     this.muerto = false;
+    this.caida = null;
     this.tMuerte = 0;
     this.agachadoSuave = this.tendidoSuave = this.aireSuave = this.inclinacionSuave = 0;
     this.pasoFrontal = this.pasoLateral = 0;
@@ -241,21 +319,7 @@ export class Personaje {
     this.cuchillo.visible = conCuchillo && armaVisible;
     this.fusil.grupo.visible = !conCuchillo && armaVisible;
 
-    // Muerte: caída hacia atrás.
-    if (this.muerto) {
-      this.tMuerte += dt;
-      const f = suave(Math.min(1, this.tMuerte / 0.6));
-      this.pivote.rotation.x = f * 1.48 * (1 - pr);
-      this.pivote.position.y = f * lerp(.12, -.055, pr);
-      this.pivote.position.z = f * .15 * (1 - pr);
-      for (const [lado, s] of [['izq', -1], ['der', 1]]) {
-        const b = this.brazos[lado];
-        b.hombro.quaternion.setFromEuler(new THREE.Euler(lerp(0.9, 2.6, f), 0, s * lerp(0.2, 0.9, f)));
-        b.codo.quaternion.setFromEuler(new THREE.Euler(lerp(0.8, 0.2, f), 0, 0));
-      }
-      this.sincronizarClaviculas();
-      return;
-    }
+    if (this.muerto) { this.caer(dt); return; }
 
     // Cinemática de los brazos para ambos equipos.
     if (conCuchillo) {

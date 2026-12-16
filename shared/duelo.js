@@ -2,7 +2,7 @@
 // No depende de la red: recibe entradas y entrega instantáneas y eventos, así se puede probar sin sockets.
 import { DUELO, armaPorId, rayosDeDisparo, danoPorZona } from './constantes.js';
 import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, estadoDinamicos, PUERTA } from './dinamicos.js';
-import { puntoOjos } from './fisica.js';
+import { puntoOjos, danoCaida } from './fisica.js';
 import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './jugador.js';
 import { resolverAtaque, direccionDisparo } from './impactos.js';
 import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
@@ -316,7 +316,21 @@ export class Duelo {
     if (j.preparacion) ent = { ...ent, disparar: false, cambiarArma: false, apuntar: false, recargar: false };
     if (ent.usar) this.usarPuerta(j);
     const ctx = { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
+    ctx.cuerpos = this.jugadores.filter(o => o !== j && o.sim.vivo).map(o => o.sim.estado);
+    const vy = j.sim.estado.vy;
     const r = pasoSim(j.sim, ent, PASO, this.mapa, ctx);
+    const dano = ctx.disparar && j.sim.vivo ? danoCaida(j.sim.estado, vy) : 0;
+    if (dano) {
+      j.sim.salud = Math.max(0, j.sim.salud - dano);
+      this.emitir({ tipo: 'dano', causa: 'caida', id: j.id, dano, salud: j.sim.salud });
+      if (!j.sim.salud) {
+        j.sim.vivo = false;
+        j.apuntando = false;
+        this.emitir({ tipo: 'muerte', causa: 'caida', id: j.id, victima: posicion(j.sim) });
+        if (!this.jugadores.some(o => o.lado === j.lado && o.sim.vivo)) this.finRonda(otroLado(j.lado));
+        return;
+      }
+    }
     j.apuntando = r.apuntando;
     if (j.preparacion && j.preparacion.tipo === ent.lanzar) this.lanzar(j);
     if (r.recargo) this.emitir({ tipo: 'recarga', id: j.id, arma: j.sim.arma });

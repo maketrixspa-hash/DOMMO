@@ -1,5 +1,5 @@
 // Lista de amigos: agregar por alias, aceptar solicitudes, ver quién está conectado y qué hace, e invitar a
-// tu sala privada con un toque (sin pasar el código por WhatsApp). La página pregunta al servidor cada 20 s
+// tu sala privada con un toque (sin pasar el código por WhatsApp). La página pregunta al servidor cada 5 s
 // mientras está abierta; con eso también avisa que sigues conectado. Las invitaciones llegan como aviso.
 import { api, cuentaActual, alCambiarCuenta, textoError } from './cuenta.js';
 import { regionChile } from '../../shared/regiones.js';
@@ -8,7 +8,7 @@ import { MAPAS } from '../../shared/mapas/index.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const INTERVALO = 20_000;
+const INTERVALO = 5_000;
 const ESTADOS = {
   jugando: ['En un duelo', 'jugando'], en_sala: ['En una sala', 'sala'], buscando: ['Buscando rival', 'buscando'],
   conectado: ['Conectado', 'conectado'], desconectado: ['Desconectado', 'desconectado'],
@@ -24,6 +24,7 @@ const error = (e) => TEXTOS[e.message] ?? textoError(e.message);
 
 let datos = null;
 let reloj = null;
+let aliasActivo, revision = 0;
 let opcionesConexion = null; // { salaParaInvitar(), unirse(invitacion) → texto de error o null }
 const vistas = new Set(); // invitaciones ya avisadas
 
@@ -56,6 +57,7 @@ export function conectarAmigos(conexion) {
   });
   alCambiarCuenta((c) => {
     $('#abrir-amigos').hidden = !c;
+    if (c?.alias !== aliasActivo) { datos = null; vistas.clear(); aliasActivo = c?.alias; revision++; }
     if (c) { void actualizar(); arrancar(); } else { detener(); datos = null; pintarInsignia(); }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cuentaActual()) void actualizar(); });
@@ -76,18 +78,33 @@ export function abrirAmigos() {
 }
 function cerrarAmigos() { $('#pantalla-amigos').hidden = true; }
 
+function recibirLista(lista) {
+  const anterior = datos;
+  datos = lista;
+  const solicitud = lista.recibidas.some(alias => !anterior?.recibidas.includes(alias));
+  const agregado = anterior && lista.amigos.some(a => !anterior.amigos.some(b => b.alias === a.alias));
+  if (solicitud || agregado) opcionesConexion?.sonar?.('amistad');
+  avisarInvitaciones();
+}
+
 async function actualizar() {
+  const turno = ++revision;
   try {
-    datos = await api('amigos');
+    const lista = await api('amigos');
+    if (turno !== revision) return;
+    recibirLista(lista);
   } catch { return; }
   pintarInsignia();
-  avisarInvitaciones();
   if (!$('#pantalla-amigos').hidden) pintar();
 }
 
 async function accion(ruta, cuerpo, ok) {
   try {
-    datos = await api(ruta, cuerpo);
+    const cuenta = aliasActivo;
+    const lista = await api(ruta, cuerpo);
+    if (aliasActivo !== cuenta) return;
+    revision++;
+    recibirLista(lista);
     mensaje(ok, true);
     pintar();
     pintarInsignia();
@@ -99,6 +116,7 @@ async function invitar(alias, boton) {
   if (!codigo) { mensaje(TEXTOS.sala_no_invitable); return; }
   try {
     const r = await api('amigos/invitar', { alias, codigo });
+    opcionesConexion?.sonar?.('invitacion');
     boton.textContent = 'Invitado';
     boton.disabled = true;
     mensaje(r.estado === 'desconectado' ? `Invitación enviada. ${alias} no está conectado: la verá si entra en los próximos 2 minutos.` : `Invitación enviada a ${alias}.`, true);
@@ -137,6 +155,7 @@ function avisarInvitaciones() {
     const clave = `${inv.de}:${inv.codigo}:${inv.creada}`;
     if (vistas.has(clave)) continue;
     vistas.add(clave);
+    opcionesConexion?.sonar?.('invitacion');
     avisoInvitacion(inv);
   }
 }

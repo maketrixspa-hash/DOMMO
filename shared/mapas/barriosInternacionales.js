@@ -1,3 +1,4 @@
+import { abrirVentanas } from './ventanas.js';
 import { definirMapa, recinto } from './construir.js';
 
 const acceso = { c: 0, ancho: 2.15, y1: 2.65 };
@@ -79,7 +80,7 @@ function casa(b, estilo) {
   }
   const muros = recinto({
     ...b, nombre: 'Edificio abierto', grosor: .26,
-    visual: 'barrio_fachada_' + b.color, caras,
+    visual: 'barrio_fachada_' + b.color, caras: abrirVentanas(caras, b, estilo),
     techo: b.escalera?.terraza ? null : { h: .22, visual: 'barrio_techo' },
   });
   if (b.escalera) muros.push(...construirSubida(b));

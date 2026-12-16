@@ -324,3 +324,35 @@ test('gancho en el duelo: se anuncia al lanzarlo y el daño de 50 llega 0,3 s de
   assert.equal(dano.tick - golpe.tick, Math.round(0.3 * RED.hz));
   assert.equal(d.jugador('b').sim.salud, JUGADOR.saludMaxima - 50);
 });
+
+test('no se atraviesan al correr de frente y un cuerpo caído deja libre el paso', () => {
+  const d = nuevoDuelo();
+  hastaJugando(d);
+  const [a, b] = d.jugadores.map(j => j.sim);
+  correr(d, 3, { a: { adelante: 1 }, b: { adelante: 1 } });
+  assert.ok(a.estado.z - b.estado.z >= 2 * JUGADOR.radio - .001);
+  assert.ok(a.estado.z - b.estado.z < .72);
+  b.vivo = false;
+  correr(d, .6, { a: { adelante: 1 } });
+  assert.ok(a.estado.z < b.estado.z);
+});
+
+test('la caída se cobra una sola vez al tocar suelo y puede cerrar la ronda sin atribuir una baja', () => {
+  for (const altura of [1, 3.7, 6.6, 12]) {
+    const d = nuevoDuelo();
+    hastaJugando(d);
+    const a = d.jugador('a').sim;
+    Object.assign(a.estado, { y: altura, enSuelo: false });
+    correr(d, 1.6);
+    const eventos = d.tomarEventos().filter(e => e.causa === 'caida');
+    assert.equal(eventos.length, altura < 5 ? 0 : altura < 10 ? 1 : 2);
+    if (altura < 5) assert.equal(a.salud, 100);
+    else if (altura < 10) assert.ok(a.salud < 100 && a.salud > 0);
+    else {
+      assert.equal(a.vivo, false);
+      assert.equal(d.fase, 'fin_ronda');
+      assert.equal(d.estadisticas.B.bajas, 0);
+      assert.equal(eventos.at(-1).tipo, 'muerte');
+    }
+  }
+});

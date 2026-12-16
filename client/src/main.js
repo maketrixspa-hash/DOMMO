@@ -132,7 +132,7 @@ function marcar() {
     ? `Rotación de esta semana: ${activos.length} mapas. Descansa ${MAPAS[descansa].nombre} hasta el lunes. Con francotirador se juegan los mapas largos.`
     : `Francotirador: se juega solo en los mapas largos (${activos.map((id) => MAPAS[id].nombre).join(' y ')}).`;
   $('#equipo-elegido').textContent = equipo + mapa;
-  $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
+  $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
 }
 
 for (const id of ['sensibilidad', 'sensibilidadTactil', 'sensGiroscopio', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica', 'volumenVoz']) {
@@ -202,9 +202,12 @@ const actualizarMusica = () => audio.musicaDeEspera(!document.hidden && pantalla
 const observarMusica = new MutationObserver(actualizarMusica);
 for (const panel of pantallasConMusica) observarMusica.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
 document.addEventListener('visibilitychange', actualizarMusica);
+const sonidosPendientes = new Set();
 function habilitarMusica(e) {
   if (!e.isTrusted) return;
   audio.iniciar();
+  for (const tipo of sonidosPendientes) audio.social(tipo);
+  sonidosPendientes.clear();
   actualizarMusica();
   document.removeEventListener('click', habilitarMusica, true);
   document.removeEventListener('keydown', habilitarMusica, true);
@@ -612,7 +615,7 @@ function iniciarVistaJuego() {
   if (partida) {
     dejarDeVigilar = vigilarRendimiento(partida, { automatico: !Object.hasOwn(CALIDADES, opciones.calidad),
       nivel: nivelGrafico(opciones.calidad, partida.movil), alAvisar: (t) => avisoBreve(t) });
-    if (clipsDisponibles() && !partida.desafio) {
+    if (clipsDisponibles() && !partida.desafio && !partida.calidad?.fps) {
       grabador = new GrabadorClip(lienzo, partida.movil ? { fps: 24, bits: 2_000_000 } : {});
       grabador.iniciar();
     }
@@ -1125,6 +1128,7 @@ conectarProgreso();
 const salaParaInvitar = () => (salaActiva && red.sala && !red.sala.publica && !red.sala.torneo && !enLinea()
   && !(ultimoEstado && ultimoEstado.jugadores?.length >= (ultimoEstado.cupo ?? 2)) ? red.sala.codigo : null);
 conectarAmigos({
+  sonar(tipo) { if (audio.ctx) audio.social(tipo); else sonidosPendientes.add(tipo); },
   salaParaInvitar,
   verPerfil: (alias) => abrirProgreso('perfil', alias),
   unirse: ({ codigo, arma }) => {

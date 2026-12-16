@@ -1,3 +1,4 @@
+import { abrirVentanas } from './ventanas.js';
 import { definirMapa, recinto } from './construir.js';
 
 const bloque = (id, x, z, w, d, h, extra = {}) =>
@@ -9,7 +10,7 @@ function casa(id, x, z, w, d, h, visual) {
     bloque(id, x, z, w, d, h, { visual, colision: false, opaca: false, abierta: true }),
     ...recinto({
       id, nombre: 'Casa portuaria', x, z, w, d, h, grosor: .22,
-      visual: visual + '_muro', caras: { '+x': entrada, '-x': entrada, '+z': entrada, '-z': entrada },
+      visual: visual + '_muro', caras: abrirVentanas({ '+x': [...entrada], '-x': [...entrada], '+z': [...entrada], '-z': [...entrada] }, { w, d, h, z }, 'portuario'),
     }),
   ];
 }

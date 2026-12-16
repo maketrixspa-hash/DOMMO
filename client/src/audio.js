@@ -17,10 +17,10 @@ const DISPAROS = {
 };
 
 // Cuánto se oye cada tipo de sonido según la distancia (metros; el patio mide unos 48 × 60 m).
-// Pasos: claros a pocos metros, cada vez más suaves y mudos desde ~22 m. Disparos: se oyen en todo el mapa,
+// Pasos: claros a pocos metros, cada vez más suaves y mudos desde 36 m. Disparos: se oyen en todo el mapa,
 // más bajos y apagados (sin agudos) mientras más lejos, como en la vida real.
 export const ALCANCE = {
-  paso: { lleno: 2, max: 22, curva: 1.6, filtro: 260 },
+  paso: { lleno: 2, max: 36, curva: 1.26, filtro: 23 },
   impacto: { lleno: 2, max: 35, curva: 1.2, filtro: 160 },
   cuchillo: { lleno: 1.5, max: 12, curva: 1.5, filtro: 300 },
   recarga: { lleno: 1.5, max: 14, curva: 1.4, filtro: 320 }, // la recarga del rival se oye solo de cerca
@@ -367,6 +367,26 @@ export class Audio {
     if (!this.ctx || intensidad <= 0) return;
     const t = this.ctx.currentTime;
     this.tono(this.maestro, t, { frec: 3900, dur: Math.max(0.3, segundos), ganancia: 0.08 * intensidad });
+  }
+
+  social(tipo) {
+    if (!this.ctx) return;
+    const notas = tipo === 'invitacion' ? [523, 784, 1047] : [880, 659];
+    notas.forEach((frec,i) => this.tono(this.efectos, this.ctx.currentTime + i * .135,
+      { frec, dur: i === notas.length - 1 ? .34 : .15, ganancia: .18, tipo: 'sine' }));
+  }
+
+  // Voz espacial breve, sin el aviso de impacto ni la vibración del receptor.
+  quejido(distancia, pan, tapado) {
+    if (!this.ctx || distancia > 14) return;
+    const t = this.ctx.currentTime;
+    if (t < (this.otroDolor ?? 0)) return;
+    const s = this.salida(distancia, pan, 'recarga', tapado);
+    if (!s) return;
+    this.otroDolor = t + .25;
+    const f = 155 + Math.random() * 32;
+    for (const n of [1, 2, 3]) this.tono(s, t, { frec: f*n, hasta: f*n*.58, dur: .24, ganancia: .26/n, tipo: 'triangle' });
+    this.rafaga(s, t + .03, .21, { frec: 720, tipo: 'bandpass', ganancia: .23, caida: .16 });
   }
 
   dolor() {

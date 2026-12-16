@@ -321,11 +321,11 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   $('#probar-microfono').onclick = probarMicrofono;
 
   // ------------------------------------------------------------ gráficos y mira
-  const nombresCalidad = { minima: 'Mínima', media: 'Media', completa: 'Completa' };
+  const nombresCalidad = { ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Completa' };
   function describirCalidad() {
     const nivelActual = nivelGrafico(opciones.calidad, usaTactil());
     const c = CALIDADES[nivelActual];
-    const partes = [c.sombras ? 'sombras' : 'sin sombras', c.reflejos ? (c.reflejos < 1 ? 'reflejos reducidos' : 'reflejos') : 'sin reflejos',
+    const partes = [c.fps ? 'hasta 30 FPS y sin grabación automática' : null, c.sombras ? 'sombras' : 'sin sombras', c.reflejos ? (c.reflejos < 1 ? 'reflejos reducidos' : 'reflejos') : 'sin reflejos',
       c.oclusion ? 'sombreado ambiental' : null, `texturas de ${c.tex} px`].filter(Boolean);
     $('#detalle-calidad').textContent = `${opciones.calidad === 'auto' ? `Automática usa ${nombresCalidad[nivelActual]}` : nombresCalidad[nivelActual]}: ${partes.join(', ')}.`;
   }

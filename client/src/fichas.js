@@ -24,7 +24,7 @@ equipo.forEach((id,i) => { document.querySelector('#encuadre').options[i+1].text
 await cargarModelos({ personajes: equipo, mapa: null });
 const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, navigator.hardwareConcurrency <= 4 ? 1 : 1.5));
 renderer.shadowMap.enabled = true;
 renderer.autoClear = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -110,7 +110,7 @@ function elegir(id) {
   }
   anim = id; tAnim = 0;
   cont.querySelectorAll('button').forEach((b) => b.classList.toggle('activo', b.dataset.anim === id));
-  for (const { p } of personajes) { p.revivir(); if (id === 'recargar') p.recargar(perfilArma.tiempoRecarga); if (id === 'muerte') p.morir(); }
+  for (const { p } of personajes) { p.revivir(); if (id === 'recargar') p.recargar(perfilArma.tiempoRecarga); if (id === 'muerte') { p.actualizar(0, { enSuelo:true }); p.morir(); } }
   for (const b of brazos) if (id === 'recargar') b.recargar(perfilArma.tiempoRecarga);
 }
 elegir(ANIMS.some(([id]) => id === params.get('anim')) ? params.get('anim') : 'presentacion');
@@ -121,14 +121,14 @@ const matZona = { cabeza: 0xff4040, torso: 0xffb020, brazos: 0x40c0ff, piernas: 
 let giro = Math.PI; // los modelos miran hacia -z: así quedan de frente a la cámara
 document.querySelector('#angulo').onchange = (e) => { chkGirar.checked = false; giro = Math.PI + Number(e.target.value); };
 const velocidad = document.querySelector('#ritmo');
-if (['correr','barrida','arrastre','circuito'].includes(anim)) {
+if (['correr','barrida','arrastre','circuito','muerte'].includes(anim)) {
   document.querySelector('#angulo').value = String(Math.PI / 2);
   giro = Math.PI * 1.5;
 }
 const chkApuntar = document.querySelector('#apuntar-inspeccion');
 let ultimo = performance.now();
 function cuadro(ahora) {
-  const dt = Math.min(0.07, (ahora - ultimo) / 1000) * Number(velocidad.value);
+  const dt = Math.min(0.10, (ahora - ultimo) / 1000) * Number(velocidad.value);
   ultimo = ahora;
   tAnim += dt;
   if (chkGirar.checked) giro += dt * 0.5;
@@ -165,7 +165,7 @@ function cuadro(ahora) {
 
   for (const { p, zonas } of personajes) {
     const perfil = Math.abs(Math.sin(giro));
-    const ancho = 1.10 + perfil * (anim === 'arrastre' || anim === 'circuito' ? 1.68 : .88);
+    const ancho = 1.10 + perfil * (['arrastre','circuito','muerte'].includes(anim) ? 1.68 : .88);
     p.grupo.position.x = (p === personajes[0].p ? -1 : 1) * (encuadre === 'ambos' ? ancho/2 : .55);
     const individual = encuadre === 'vega' || encuadre === 'risco';
     p.grupo.visible = !individual || (encuadre === 'vega') === (p === personajes[0].p);
@@ -195,11 +195,12 @@ function cuadro(ahora) {
     const ambos = encuadre === 'ambos';
     const modelo = personajes[encuadre === 'risco' ? 1 : 0].p;
     const centro = ambos ? 0 : modelo.grupo.position.x;
-    const alturaVista = .94 - .53 * modelo.tendidoSuave - .18 * modelo.marcha.barrida;
+    const caida = modelo.muerto ? THREE.MathUtils.smoothstep(modelo.tMuerte, .16, .81) : 0;
+    const alturaVista = .94 - .53 * modelo.tendidoSuave - .18 * modelo.marcha.barrida - .5 * caida;
     const margen = .83 + .56 * Math.abs(Math.sin(giro));
     const ancho = (ambos ? Math.abs(modelo.grupo.position.x) : 0) + margen;
     const distancia = Math.max(3.92 - modelo.tendidoSuave * 1.4, ancho / (.27 * camara.aspect));
-    camara.position.set(centro, alturaVista + .5, distancia);
+    camara.position.set(centro, alturaVista + .5 + caida * 1.6, distancia);
     camara.lookAt(centro, alturaVista, 0);
   }
   camara.updateProjectionMatrix();
@@ -280,7 +281,7 @@ window.__fichas = { personajes, brazos, THREE, camara, renderer, escena, elegir,
     renderer.render(escena, camara);
     const r = await enviarCaptura(lienzo, nombre);
     otro.grupo.visible = true; p.grupo.position.x = xPrev; camara.fov = 32;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, navigator.hardwareConcurrency <= 4 ? 1 : 1.5));
     return r;
   } };
 

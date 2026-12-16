@@ -1,3 +1,4 @@
+import { ventanas } from '../../../shared/mapas/ventanas.js';
 import * as T from 'three';
 import { grafiti, placa } from './arteUrbano.js';
 
@@ -156,7 +157,7 @@ export function modeloPortuario(b) {
 
   for (const lateral of [false, true]) {
     const largo = lateral ? d : w, fondo = lateral ? w : d;
-    const modulos = Math.floor(largo / 2.75);
+
     for (const lado of [-1, 1]) {
       const frente = new T.Group();
       frente.rotation.y = (lateral ? Math.PI / 2 : 0) + (lado < 0 ? Math.PI : 0);
@@ -170,21 +171,17 @@ export function modeloPortuario(b) {
         const ruta = b.cx < -12 ? 'Escalera' : b.cx < 0 ? 'Pasaje' : 'Calle principal';
         placa(frente, ruta, -1.5, b.cx < -12 ? 4.13 : 2.57, 1.6);
       }
-      for (let i = 0; i < modulos; i++) {
-        const x = largo * ((i + .5) / modulos - .5);
-        for (const y of [1.64, h * .75]) {
-          if (y === 1.64 && Math.abs(x) < 1.45) continue;
-          if (calle && y === 1.64 && i === 0) {
-            grafiti(frente, 'portuario', b.cx > 0 ? 0 : 1, x, 1.65, 2.47);
-            continue;
-          }
-          caja(frente, m.marco, x, y, .022, .99, 1.38, .047);
-          caja(frente, m.vidrio, x, y, .050, .82, 1.20, .018);
-          caja(frente, m.marco, x, y, .066, .039, 1.18, .021);
-          caja(frente, m.marco, x, y + .08, .066, .81, .045, .021);
-          caja(frente, m.piedra, x, y - .72, .065, 1.10, .075, .15);
-          if (y > 2.8 && i % 3 !== 1) jardinera(frente, x, y - .78, .18, .78, i % 2);
+      for (const { x, y, pintura, jardin } of ventanas({ w, d, h, z: b.cz }, 'portuario', lateral, lado)) {
+        if (pintura) {
+          grafiti(frente, 'portuario', b.cx > 0 ? 0 : 1, x, 1.65, 2.47);
+          continue;
         }
+        for (const s of [-1, 1]) {
+          caja(frente, m.marco, x + s*.49, y, .022, .08, 1.44, .082);
+          caja(frente, m.marco, x, y + s*.68, .022, .9, .08, .082);
+        }
+        caja(frente, m.piedra, x, y - .72, .065, 1.1, .075, .15);
+        if (jardin) jardinera(frente, x, y - .78, .18, .78, x > 0 ? 1 : 0);
       }
     }
   }

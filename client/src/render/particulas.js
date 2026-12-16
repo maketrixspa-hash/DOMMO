@@ -37,6 +37,7 @@ export class Particulas {
       size: tam, map: puntoRedondo(), vertexColors: true, transparent: true, depthWrite: false,
       blending: aditivo ? THREE.AdditiveBlending : THREE.NormalBlending, alphaTest: aditivo ? 0 : 0.2,
     }));
+    this.puntos.visible = false;
     this.puntos.frustumCulled = false;
     this.puntos.renderOrder = 2;
     escena.add(this.puntos);
@@ -64,6 +65,8 @@ export class Particulas {
       this.vida[i] = this.dur[i];
       this.gravedad[i] = gravedad;
     }
+    this.puntos.visible = true;
+    this.puntos.geometry.attributes.color.needsUpdate = true;
     this.vivas = this.max;
   }
 
@@ -86,6 +89,7 @@ export class Particulas {
         this.col[i3] = this.base[i3] * k; this.col[i3 + 1] = this.base[i3 + 1] * k * k; this.col[i3 + 2] = this.base[i3 + 2] * k * k * k;
       }
     }
+    this.puntos.visible = vivas > 0;
     this.vivas = vivas;
     this.puntos.geometry.attributes.position.needsUpdate = true;
     if (this.aditivo) this.puntos.geometry.attributes.color.needsUpdate = true;

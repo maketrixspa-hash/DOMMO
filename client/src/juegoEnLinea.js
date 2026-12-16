@@ -140,7 +140,7 @@ export class JuegoEnLinea extends Juego {
     const vivoAntes = this.yo.vivo;
     copiarSim(this.yo, yo);
     this.ultimaEnt = Math.max(this.ultimaEnt, yo.ultimaEnt);
-    const contexto = this.contexto();
+    const contexto = this.contexto(estado.jugadores.filter(j => j.id !== this.id && j.vivo).map(j => j.estado));
     if (resincronizar) {
       this.lote.length = this.pendientes.length = 0;
       this.yawMirada = yo.estado.yaw;
@@ -241,8 +241,8 @@ export class JuegoEnLinea extends Juego {
     super.dibujar(dt);
   }
 
-  contexto() {
-    return { mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
+  contexto(cuerpos = [...this.remotos.values()].filter(r => r.sim.vivo).map(r => r.sim.estado)) {
+    return { cuerpos, mover: this.fase !== 'previa', disparar: this.fase === 'jugando' };
   }
 
   cuadro(dt) {
@@ -459,6 +459,7 @@ export class JuegoEnLinea extends Juego {
         case 'dano':
           if (e.id === this.id) {
             this.yo.salud = e.salud;
+            if (e.causa === 'caida') this.hud.aviso('Caída −' + e.dano + ' de salud', 1.6);
             if (e.chaleco) this.hud.aviso(`El chaleco paró parte del tiro (−${e.dano})`, 2);
             this.hud.dano();
             const origen = this.remotos.get(e.de)?.sim.estado;
@@ -466,6 +467,7 @@ export class JuegoEnLinea extends Juego {
             this.audio.dolor();
           } else if (remoto) {
             remoto.modelo.recibirImpacto();
+            this.dolorAjeno(remoto.sim.estado);
           }
           break;
         case 'muerte':
@@ -477,8 +479,8 @@ export class JuegoEnLinea extends Juego {
             const { x, z } = e.victima ?? this.yo.estado;
             const origen = e.autor ?? this.remotos.get(e.de)?.sim.estado;
             this.calor.muertes.push({ x, z, desde: origen ? { x: origen.x, z: origen.z } : null });
-            this.datosMuerte = e;
-            if (this.equipos) this.hud.aviso('Repetición al terminar la ronda', 2);
+            this.datosMuerte = e.causa === 'caida' ? null : e;
+            if (this.equipos && this.datosMuerte) this.hud.aviso('Repetición al terminar la ronda', 2);
             this.yo.vivo = false;
             this.apuntando = false;
             this.lote.length = this.pendientes.length = 0;
@@ -527,7 +529,7 @@ export class JuegoEnLinea extends Juego {
     if (!impacto) return;
     this.impactarMadera(impacto);
     if (impacto.tipo === 'jugador') {
-      if (id !== this.id) this.polvo(impacto.punto, 0x8a2a1a);
+      this.sangre(impacto.punto);
     } else if (fusil) {
       this.impactoMundo(impacto.punto, impacto.n, impacto.caja);
       this.audio.impactoPared(...this.posicionAudio(impacto.punto[0], impacto.punto[2]));

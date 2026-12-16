@@ -1,3 +1,4 @@
+import { ventanas } from '../../../shared/mapas/ventanas.js';
 import * as T from 'three';
 import { aleatorio, caja, contacto, materiales, pieza, tubo } from './materialesBarrios.js';
 import { jardinera, racimo } from './vegetacionBarrios.js';
@@ -81,19 +82,19 @@ function baranda(g, m, ancho, y, z, alto) {
   }
 }
 
-function ventana(frente, m, estilo, x, y, ancho, alto, balcon, azar) {
+function ventana(frente, m, estilo, x, y, ancho, alto, balcon, azar, abierta = false) {
   const italiana = estilo === 'positano', arabe = estilo === 'alseef', nubia = estilo === 'nubia';
   const marco = arabe || nubia ? m.marco : m.claro;
   const base = y - alto / 2;
-  caja(frente, m.oscuro, x, y, .016, ancho + .15, alto + .16, .04);
-  caja(frente, m.vidrio, x, y, .04, ancho, alto, .035);
+  if (!abierta) caja(frente, m.oscuro, x, y, .016, ancho + .15, alto + .16, .04);
+  if (!abierta) caja(frente, m.vidrio, x, y, .04, ancho, alto, .035);
   for (const lado of [-1, 1]) {
     caja(frente, marco, x + lado * ancho / 2, y, .082, .085, alto + .16, .12);
     caja(frente, marco, x, y + lado * alto / 2, .086, ancho + .15, .09, .13);
   }
   caja(frente, m.piedra, x, base - .096, .119, ancho + .32, .11, .27);
-  caja(frente, marco, x, y, .08, .04, alto, .047);
-  for (const dy of [-.16, .21]) caja(frente, marco, x, y + dy * alto, .078, ancho, .036, .04);
+  if (!abierta) caja(frente, marco, x, y, .08, .04, alto, .047);
+  if (!abierta) for (const dy of [-.16, .21]) caja(frente, marco, x, y + dy * alto, .078, ancho, .036, .04);
   if (italiana) {
     const color = azar() > .3 ? m.marco : m.verde;
     for (const lado of [-1, 1]) {
@@ -109,8 +110,8 @@ function ventana(frente, m, estilo, x, y, ancho, alto, balcon, azar) {
     }
   } else if (arabe) {
     caja(frente, m.madera, x, y + alto / 2 + .15, .15, ancho + .49, .17, .35);
-    for (let k = 1; k <= 7; k++) caja(frente, m.madera, x + ancho * (k / 8 - .5), y, .147, .05, alto, .07);
-    for (let k = 1; k <= 5; k++) caja(frente, m.madera, x, base + alto * k / 6, .18, ancho + .06, .044, .038);
+    if (!abierta) for (let k = 1; k <= 7; k++) caja(frente, m.madera, x + ancho * (k / 8 - .5), y, .147, .05, alto, .07);
+    if (!abierta) for (let k = 1; k <= 5; k++) caja(frente, m.madera, x, base + alto * k / 6, .18, ancho + .06, .044, .038);
   } else if (nubia) {
     arco(frente, m.claro, x, y + alto / 2 + .05, .008, ancho / 2, .12, .34);
     caja(frente, m.marco, x, base - .19, .052, ancho + .28, .07, .12);
@@ -166,7 +167,7 @@ function fachada(b, frente, largo, estilo, m, azar, salida, rotulo) {
   const { h, color } = b;
   const moldura = arabe ? m.madera : m.claro;
   const anchoLado = (largo - 2.15) / 2;
-  const pisos = italiana || australiana;
+
   const nivel = b.escalera?.altura ?? h * .51;
   caja(frente, moldura, 0, h - .04, .061, largo + .12, .18, .15);
   caja(frente, m.marco, 0, h - .20, .047, largo, .055, .09);
@@ -178,20 +179,7 @@ function fachada(b, frente, largo, estilo, m, azar, salida, rotulo) {
     caja(frente, moldura, lado * 1.164, 1.35, .064, .175, 2.7, .153);
     caja(frente, m.piedra, lado * 1.183, .246, .092, .207, .484, .201);
     caja(frente, moldura, lado * 1.19, 2.59, .093, .23, .126, .192);
-    const cantidad = Math.max(1, Math.floor(anchoLado / (italiana ? 2.55 : 2.15)));
-    for (let i = 0; i < cantidad; i++) {
-      const x = lado * (1.12 + anchoLado * (i + .5) / cantidad);
-      const ancho = Math.min(1.16, anchoLado / cantidad * .44);
-      if (rotulo && lado === 1 && i === 0) {
-        // Reservar un módulo de pared completa para la pintura.
-        const espacio = anchoLado / cantidad;
-        grafiti(frente, estilo, b.color % 2, Math.max(2.8, x), 1.53, Math.min(2.56, espacio - .3));
-      } else ventana(frente, m, estilo, x, 1.55, ancho, 1.37, false, azar);
-      if (pisos && h >= 4.45) {
-        ventana(frente, m, estilo, x, nivel + 1.25, ancho, h >= 5 ? 1.52 : 1.13, italiana && (i + color) % 2 === 0, azar);
-      }
-    }
-    if (pisos && lado === -1) {
+    if ((italiana || australiana) && lado === -1) {
       const x = lado * (largo / 2 - .145);
       tubo(frente, m.hierro, [x, 0, .096], [x, h, .096], .048);
       for (const y of [.64, 2.11, h - .44]) caja(frente, m.hierro, x, y, .09, .134, .052, .148);
@@ -217,7 +205,6 @@ function fachada(b, frente, largo, estilo, m, azar, salida, rotulo) {
       }
       caja(frente, m.claro, 0, nivel + 2.44, .09, 2.58, .17, .2);
     } else {
-      ventana(frente, m, estilo, 0, nivel + 1.16, 1.02, 1.72, true, azar);
       if (azar() < .62) toldo(frente, m, m.telas[color % 2], 2.8, 3.16, 1.15);
     }
     for (let i = 0; i < 5; i++) {
@@ -328,12 +315,16 @@ function edificio(raiz, b, estilo, m, azar, rotulo) {
     const calleLateral = estilo !== 'alseef' && b.x !== 0;
     const haciaCalle = lateral === calleLateral && lado === -Math.sign(lateral ? b.x : b.z);
     fachada(b, frente, largo, estilo, m, azar, salida, haciaCalle ? rotulo : null);
+    for (const v of ventanas(b, estilo, lateral, lado)) {
+      if (v.pintura) grafiti(frente, estilo, b.color % 2, v.x, 1.53, Math.min(2.56, v.tramo - .3));
+      else ventana(frente, m, estilo, v.x, v.y, v.ancho, v.alto, v.balcon, azar, true);
+    }
     // Zócalos, revestimiento y lámparas también en la cara interior.
     const parte = (largo - 2.15) / 2;
     for (const ladoInterior of [-1, 1]) {
       const x = ladoInterior * (1.075 + parte / 2);
       caja(frente, m.madera, x, .12, -.28, parte, .24, .055);
-      caja(frente, m.madera, x, 1.06, -.28, parte, .065, .064);
+      caja(frente, m.madera, x, .73, -.28, parte, .065, .064);
       caja(frente, m.claro, x, 2.83, -.28, parte, .117, .064);
       contacto(frente, m, x, -.12, parte * 1.45, 1.7, .047);
       if (parte > 2.1) {
@@ -341,11 +332,9 @@ function edificio(raiz, b, estilo, m, azar, rotulo) {
         panel.position.set(x, 0, -.27);
         panel.rotation.y = Math.PI;
         frente.add(panel);
-        ventana(panel, m, estilo, 0, 1.93, 1.07, 1.22, false, azar);
         if (ladoInterior === 1) farol(panel, m, .89, 2.15);
         if (lateral && parte > 2.62 && ladoInterior === -1 && (!b.escalera || b.escalera.terraza)) aparador(panel, m, estilo);
         if (b.salida) {
-          ventana(panel, m, estilo, 0, b.escalera.altura + 1.46, 1.17, 1.46, false, azar);
           caja(frente, m.madera, x, b.escalera.altura + .095, -.29, parte, .19, .062);
         }
       }

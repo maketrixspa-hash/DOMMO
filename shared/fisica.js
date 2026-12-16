@@ -59,13 +59,52 @@ function espacioLibre(s, cajas, altura, apoyos = [0]) {
 
 const APOYOS_TENDIDO = [0, .54, -.55];
 
-function resolverHorizontal(s, cajas) {
+// Las huellas de los cuerpos tendidos incluyen cabeza y piernas. Cada
+// entrada solo modifica al jugador que se mueve, también en predicción.
+export function tocaJugador(s, otro) {
+  return separarCuerpos(s, otro, false);
+}
+
+function separarCuerpos(s, otro, resolver) {
+  if (s === otro || s.y >= otro.y + alturaActual(otro) || otro.y >= s.y + alturaActual(s)) return false;
+  const radio = 2 * JUGADOR.radio;
+  if (Math.abs(s.x-otro.x)>2 || Math.abs(s.z-otro.z)>2) return false;
+  let contacto = false;
+  for (const a of s.tendido ? APOYOS_TENDIDO : [0]) {
+    for (const b of otro.tendido ? APOYOS_TENDIDO : [0]) {
+      const dx = s.x - otro.x - a*Math.sin(s.yaw) + b*Math.sin(otro.yaw);
+      const dz = s.z - otro.z - a*Math.cos(s.yaw) + b*Math.cos(otro.yaw);
+      const d = Math.hypot(dx,dz);
+      if (d >= radio - EPS) continue;
+      if (!resolver) return true;
+      const nx = d ? dx/d : 1, nz = d ? dz/d : 0;
+      s.x += (radio - d) * nx;
+      s.z += (radio - d) * nz;
+      const entrada = Math.min(0, s.vx * nx + s.vz * nz);
+      s.vx -= nx * entrada;
+      s.vz -= nz * entrada;
+      contacto = true;
+    }
+  }
+  return contacto;
+}
+
+// Estimar la distancia libre con la velocidad vertical anterior al aterrizaje.
+// Al apoyar los pies la simulación deja vy en cero y no se repite el daño.
+export function danoCaida(s, vyAnterior) {
+  if (!s.enSuelo || vyAnterior >= 0) return 0;
+  const metros = vyAnterior ** 2 / (2 * JUGADOR.gravedad);
+  return Math.min(100, Math.max(0, Math.round((metros - 5) * 20)));
+}
+
+function resolverHorizontal(s, cajas, cuerpos) {
   const alt = alturaActual(s);
   const escalon = s.tendido ? .20 : JUGADOR.alturaPaso;
   const [fx, fz] = s.tendido ? adelante(s.yaw) : [0, 0];
   const apoyos = s.tendido ? APOYOS_TENDIDO : [0];
   for (let it = 0; it < 3; it++) {
     let movido = false;
+    for (const otro of cuerpos) if (separarCuerpos(s, otro, true)) movido = true;
     for (const b of cajas) {
       if (!b.colision) continue;
       if (b.y1 <= s.y + escalon + EPS) continue; // se puede subir o pasar por encima
@@ -95,7 +134,7 @@ function alturaSuelo(s, cajas, yRef, margenSubida) {
 }
 
 // ent: { adelante, derecha (-1..1), saltar, agachar, caminar, arrastrarse, inclinar (-1, 0, 1) }
-export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
+export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1, cuerpos = []) {
   const cajas = mundo.cajas;
   const estabaEnSuelo = s.enSuelo;
 
@@ -187,9 +226,14 @@ export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1) {
   const dist = Math.hypot(s.vx, s.vz) * dt;
   const n = Math.max(1, Math.ceil(dist / 0.1));
   for (let i = 0; i < n; i++) {
+    const x = s.x, z = s.z;
     s.x += (s.vx * dt) / n;
     s.z += (s.vz * dt) / n;
-    resolverHorizontal(s, cajas);
+    resolverHorizontal(s, cajas, cuerpos);
+    // Si una esquina no permite resolver el contacto, conservar el último apoyo.
+    if (cuerpos.some(otro => tocaJugador(s, otro)) && !cuerpos.some(otro => tocaJugador({ ...s, x, z }, otro))) {
+      s.x = x; s.z = z;
+    }
   }
 
   // Vertical.
