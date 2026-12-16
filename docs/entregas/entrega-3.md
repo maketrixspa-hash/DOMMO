@@ -5,6 +5,17 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Publicada en Vercel la mejora de avisos, rendimiento, caídas, colisiones y ventanas · 15 de diciembre de 2026
+
+El usuario ya había subido a GitHub el commit `548e594` («DOMMO mejora avisos de amigos, rendimiento, caídas, colisiones y ventanas abiertas»), pero no estaba en Vercel. Este asistente solo lo probó y lo publicó.
+
+**Comprobado:**
+- `npm test`: 210 de 210. La compilación funciona.
+- Vercel: despliegue `dpl_5nK8tSeFgqFqpZFXMmJSNwMdKd4U` en dommo-three.vercel.app.
+- Servidor del PC: PID 12604, que no inició este asistente, partió a las 20:46, después de los cambios en `shared` (20:38), así que ya los carga. El túnel responde `/salud`.
+
+**Dónde está Vercel:** cuenta `ss7nicolas-4039`, equipo «ss7nicolas-4039's projects», proyecto `dommo`: https://vercel.com/ss7nicolas-4039s-projects/dommo. Es la misma cuenta que usa la conexión de Vercel de este asistente.
+
 ### Publicadas en Vercel las animaciones de locomoción del usuario · 15 de diciembre de 2026
 
 Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `998f7fa`):
