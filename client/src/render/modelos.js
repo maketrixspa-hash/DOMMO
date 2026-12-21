@@ -1,3 +1,5 @@
+import { texturaParaNivel } from './memoria.js';
+import { calidadActual } from './materiales.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import urlM4A1 from '../../../docs/modelos/M4A1.glb?url';
@@ -6,9 +8,8 @@ import urlPistola from '../../../docs/modelos/Pistola.glb?url';
 import urlFrancotirador from '../../../docs/modelos/Francotirador.glb?url';
 
 
-const modelos = new Map();
-const texturas = new Map();
-const enCurso = new Map();
+let modelos = new Map(), texturas = new Map(), ahorroActivo = false;
+let enCurso = new Map();
 const gltf = new GLTFLoader();
 const imagen = new THREE.TextureLoader();
 // Armas de tools/blender (fusil.py y armas.py), por id de arma del juego.
@@ -16,20 +17,30 @@ const ARMAS_GLB = { m4a1: urlM4A1, ak47: urlAK47, pistola: urlPistola, sniper: u
 const ruta = (nombre) => `${import.meta.env.BASE_URL}modelos/${nombre}`;
 
 function cargar(id, textura) {
+  const liviano = ahorroActivo && (textura || id === 'dommo-base');
   const familia = textura ? texturas : modelos;
+  const cargas = enCurso;
   const clave = `${textura ? 'textura' : 'modelo'}:${id}`;
   if (familia.has(id)) return Promise.resolve();
   if (!enCurso.has(clave)) {
-    const lectura = textura ? imagen.loadAsync(ruta(`${id}.png`)).then((mapa) => {
+    const url = liviano ? `${import.meta.env.BASE_URL}ahorro/${id}.${textura ? 'webp' : 'glb'}`
+      : ARMAS_GLB[id] ?? ruta(`${id}.${textura ? 'png' : 'glb'}`);
+    const lectura = textura ? imagen.loadAsync(url).then((mapa) => {
       mapa.colorSpace = THREE.SRGBColorSpace;
       return mapa;
-    }) : gltf.loadAsync(ARMAS_GLB[id] ?? ruta(`${id}.glb`)).then(({ scene }) => scene);
-    enCurso.set(clave, lectura.then((asset) => familia.set(id, asset)).finally(() => enCurso.delete(clave)));
+    }) : gltf.loadAsync(url).then(({ scene }) => scene);
+    enCurso.set(clave, lectura.then((asset) => familia.set(id, asset)).finally(() => cargas.delete(clave)));
   }
   return enCurso.get(clave);
 }
 
-export async function cargarModelos({ mapa = 'patio_ferroviario', personajes = ['vega', 'risco'], armas = ['m4a1'], avance, estricto = false } = {}) {
+export async function cargarModelos({ ahorro = false, mapa = 'patio_ferroviario', personajes = ['vega', 'risco'], armas = ['m4a1'], avance, estricto = false } = {}) {
+  if (ahorroActivo !== ahorro) {
+    ahorroActivo = ahorro;
+    modelos = new Map();
+    texturas = new Map();
+    enCurso = new Map();
+  }
   const mallas = new Set(), mapas = new Set();
   if (mapa === 'patio_ferroviario') {
     mallas.add('techo_bodega_105x80');
@@ -56,4 +67,4 @@ export function modeloBlender(id) {
   return modelos.get(id)?.clone(true);
 }
 
-export const texturaAvatar = id => texturas.get(id);
+export const texturaAvatar = id => texturaParaNivel(texturas.get(id), calidadActual());

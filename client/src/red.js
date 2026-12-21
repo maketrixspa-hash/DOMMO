@@ -102,7 +102,7 @@ export class Red extends EventTarget {
     return this.#enviar({ t: 'ent', e: entradas });
   }
 
-  revancha() { return this.conectado && this.#enviar({ t: 'revancha' }); }
+  revancha(cambiar = false) { return this.conectado && this.#enviar({ t: 'revancha', cambiar }); }
   // En la cola competitiva: aceptar o no el juego cruzado sin perder el lugar.
   cruzado(valor) { return this.#enCola && this.#socket?.readyState === WebSocket.OPEN && this.#enviar({ t: 'cruzado', valor }); }
   listo(rival) { return this.conectado && this.#enviar({ t: 'listo', rival }); }

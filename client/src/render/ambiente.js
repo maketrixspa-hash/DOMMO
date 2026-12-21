@@ -41,19 +41,20 @@ export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = 
   }
   if (escena.fog) escena.fog.color.set(noche ? 0x141a28 : 0xc9967a);
   escena.environmentIntensity = (escena.environmentIntensity ?? 0.65) * (noche ? 0.25 : 0.7);
-  // De noche, focos en las cuatro esquinas y al centro: se ve, pero con zonas de sombra para esconderse.
   if (noche) {
-    const { minX, maxX, minZ, maxZ } = mapa.limites;
-    const puntos = ligero ? [[0, 0], [minX * 0.6, maxZ * 0.6]] : [[minX * 0.7, minZ * 0.7], [maxX * 0.7, maxZ * 0.7], [minX * 0.7, maxZ * 0.7], [maxX * 0.7, minZ * 0.7]];
-    for (const [x, z] of puntos) {
-      const luz = new THREE.PointLight(0xffd39a, 66, 26, 1.6);
-      luz.position.set(x, 6, z);
-      const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 6), new THREE.MeshStandardMaterial({ color: 0x3a3d42 }));
-      poste.position.set(x, 3, z);
-      const lampara = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2b0 }));
-      lampara.position.set(x, 6.05, z);
-      escena.add(luz, poste, lampara);
-      extras.push(luz, poste, lampara);
+    let luces = 0;
+    for (const b of mapa.cajas ?? []) {
+      if (b.tipo !== 'mobiliario' || b.nombre !== 'foco') continue;
+      const lampara = new THREE.Mesh(new THREE.SphereGeometry(.225,10,8),new THREE.MeshBasicMaterial({color:0xffe2b0}));
+      lampara.position.set(b.cx,6.05,b.cz);
+      escena.add(lampara);
+      extras.push(lampara);
+      if (ligero && luces >= 2) continue;
+      const luz = new THREE.PointLight(0xffd39a,66,26,1.6);
+      luz.position.copy(lampara.position);
+      escena.add(luz);
+      extras.push(luz);
+      luces++;
     }
   }
   return extras;

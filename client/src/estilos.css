@@ -331,3 +331,16 @@ body.compra-cegadora:not(.tiene-cegadora) .boton-tactil.cegadora::after { conten
 .casilla-tecla.vacia { opacity: .55; }
 .casilla-tecla.esperando { outline: 2px solid #ffcf70; background: #ffcf7033; }
 .aviso-teclas { min-height: 1.2em; }
+
+/* Al recibir un impacto, dejar libre el centro de la vista. */
+.hud-dano.con-sangre {
+  transition: opacity .08s;
+  background:
+    radial-gradient(ellipse at 3% 35%, #a70910df 0 1.1%, transparent 1.4%),
+    radial-gradient(ellipse at 6% 32%, #8f090dd0 0 .4%, transparent .65%),
+    radial-gradient(ellipse at 8% 41%, #9b0810bd 0 .65%, transparent .95%),
+    radial-gradient(ellipse at 95% 75%, #97010cca 0 1.4%, transparent 1.7%),
+    radial-gradient(ellipse at 91% 70%, #bd0813c9 0 .55%, transparent .8%),
+    radial-gradient(ellipse at 93% 81%, #940b12aa 0 .8%, transparent 1%),
+    radial-gradient(ellipse at center, transparent 52%, #ae0810bc);
+}

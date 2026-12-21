@@ -1,3 +1,4 @@
+import { crearQuejido } from './quejido.js';
 // Mezcla espacial con muestras locales y efectos sintetizados en Web Audio.
 import { crearMusica } from './musica.js';
 
@@ -20,6 +21,7 @@ const DISPAROS = {
 // Pasos: claros a pocos metros, cada vez más suaves y mudos desde 36 m. Disparos: se oyen en todo el mapa,
 // más bajos y apagados (sin agudos) mientras más lejos, como en la vida real.
 export const ALCANCE = {
+  dolor: { lleno: 4, max: 32, curva: 1.1, filtro: 17 },
   paso: { lleno: 2, max: 36, curva: 1.26, filtro: 23 },
   impacto: { lleno: 2, max: 35, curva: 1.2, filtro: 160 },
   cuchillo: { lleno: 1.5, max: 12, curva: 1.5, filtro: 300 },
@@ -45,6 +47,8 @@ export class Audio {
     this.ruido = null;
     this.muestras = {};
     this.cargas = {};
+    this.voces = new Map();
+    this.proximoQuejido = new Map();
   }
 
   iniciar() {
@@ -127,6 +131,30 @@ export class Audio {
       mostrar(texto);
       this.paso(...paso);
     }
+    await new Promise(ok => setTimeout(ok, 800));
+    if (this.prueba !== prueba) return;
+    mostrar('Daño de personaje · canal de efectos');
+    this.quejido(2, 0, false, 'vega', 'prueba');
+  }
+
+  paisaje(id, dentro, velocidad) {
+    if (!this.ctx) return;
+    const t=this.ctx.currentTime;
+    this.fatiga = Math.min(1,Math.max(0,(this.fatiga ?? 0)+(velocidad>4 ? .105 : -.032)));
+    if (this.fatiga>.23 && t>=(this.respiro ?? 0)) {
+      this.respiro=t+1.65-this.fatiga*.65;
+      for (const [inicio,frec] of [[0,970],[.44,520]]) this.rafaga(this.efectos,t+inicio,.39,
+        {frec,tipo:'bandpass',q:.85,ganancia:.17*this.fatiga,caida:.24});
+    }
+    if(t<(this.paisajeHasta ?? 0))return;
+    this.paisajeHasta=t+9+Math.random()*7;
+    const g=dentro?.025:.08;
+    const notas={cerro_portuario:[187,278,194],napoles:[660,990,1320],dubai:[122,170],el_cairo:[1350,1570,1210],sidney:[1770,1350,1660],muelle_de_vidrio:[155,231]}[id];
+    if(notas) notas.forEach((f,i)=>this.tono(this.efectos,t+i*(id==='napoles'?.016:.24),{
+      frec:f,hasta:f*(f>1200?.72:1),dur:id==='napoles'?2.2:f>1200?.28:1.15,ganancia:g/(i+1)}));
+    if(id==='cerro_portuario')this.tono(this.efectos,t+1.7,{frec:1340,hasta:740,dur:.54,ganancia:g*.55});
+    const viento=Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0);
+    this.rafaga(this.efectos,t,2.4,{frec:220+viento%620,tipo:'bandpass',ganancia:g*.52,caida:1.7});
   }
 
   firmaIntro() {
@@ -194,7 +222,7 @@ export class Audio {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  reproducir(muestra, destino, { ganancia = 1, frecuencia = null, velocidad = 1 } = {}) {
+  reproducir(muestra, destino, { ganancia = 1, frecuencia = null, velocidad = 1, demora = 0 } = {}) {
     const fuente = this.ctx.createBufferSource();
     fuente.buffer = muestra;
     fuente.playbackRate.value = velocidad;
@@ -208,7 +236,7 @@ export class Audio {
       nivel.connect(filtro);
       filtro.connect(destino);
     } else nivel.connect(destino);
-    fuente.start();
+    fuente.start(this.ctx.currentTime + demora);
   }
 
   disparo(distancia = 0, pan = 0, id = 'm4a1', tapado = false) {
@@ -376,24 +404,29 @@ export class Audio {
       { frec, dur: i === notas.length - 1 ? .34 : .15, ganancia: .18, tipo: 'sine' }));
   }
 
-  // Voz espacial breve, sin el aviso de impacto ni la vibración del receptor.
-  quejido(distancia, pan, tapado) {
-    if (!this.ctx || distancia > 14) return;
+  // Separar la voz del transitorio del disparo. En 2v2 cada jugador tiene su propia pausa.
+  quejido(distancia, pan, tapado, personaje = 'vega', id = personaje) {
+    if (!this.ctx || tapado || distancia >= ALCANCE.dolor.max) return;
     const t = this.ctx.currentTime;
-    if (t < (this.otroDolor ?? 0)) return;
-    const s = this.salida(distancia, pan, 'recarga', tapado);
-    if (!s) return;
-    this.otroDolor = t + .25;
-    const f = 155 + Math.random() * 32;
-    for (const n of [1, 2, 3]) this.tono(s, t, { frec: f*n, hasta: f*n*.58, dur: .24, ganancia: .26/n, tipo: 'triangle' });
-    this.rafaga(s, t + .03, .21, { frec: 720, tipo: 'bandpass', ganancia: .23, caida: .16 });
+    if (t < (this.proximoQuejido.get(id) ?? 0)) return;
+    const salida = this.salida(distancia, pan, 'dolor');
+    if (!salida) return;
+    this.proximoQuejido.set(id, t + .29);
+    for (const [jugador, hasta] of this.proximoQuejido) {
+      if (hasta <= t) this.proximoQuejido.delete(jugador);
+    }
+    const agudo = personaje === 'condor';
+    if (!this.voces.has(agudo)) this.voces.set(agudo, crearQuejido(this.ctx, agudo));
+    const tono = { vega: 1, risco: .9, andes: 1.08, condor: 1 }[personaje] ?? 1;
+    this.reproducir(this.voces.get(agudo), salida, {
+      velocidad: tono * (.95 + Math.random() * .1), ganancia: .95, demora: .06,
+    });
   }
 
-  dolor() {
+  dolor(personaje) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, s = this.salida();
-    this.tono(s, t, { frec: 90, hasta: 50, dur: 0.2, ganancia: 0.8 });
-    this.rafaga(s, t, 0.1, { frec: 400, ganancia: 0.4, caida: 0.1 });
+    this.quejido(0, 0, false, personaje, 'propio');
+    this.tono(this.salida(), this.ctx.currentTime, { frec: 90, hasta: 50, dur: .13, ganancia: .44 });
   }
 
   aviso(tipo = 'inicio') {

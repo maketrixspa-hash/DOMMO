@@ -321,11 +321,11 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   $('#probar-microfono').onclick = probarMicrofono;
 
   // ------------------------------------------------------------ gráficos y mira
-  const nombresCalidad = { ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Completa' };
+  const nombresCalidad = { lite: 'Lite', ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Ultra' };
   function describirCalidad() {
     const nivelActual = nivelGrafico(opciones.calidad, usaTactil());
     const c = CALIDADES[nivelActual];
-    const partes = [c.fps ? 'hasta 30 FPS y sin grabación automática' : null, c.sombras ? 'sombras' : 'sin sombras', c.reflejos ? (c.reflejos < 1 ? 'reflejos reducidos' : 'reflejos') : 'sin reflejos',
+    const partes = [c.fps ? `hasta ${c.fps} FPS y sin grabación automática` : null, c.sombras ? 'sombras' : 'sin sombras', c.reflejos ? (c.reflejos < 1 ? 'reflejos reducidos' : 'reflejos') : 'sin reflejos',
       c.oclusion ? 'sombreado ambiental' : null, `texturas de ${c.tex} px`].filter(Boolean);
     $('#detalle-calidad').textContent = `${opciones.calidad === 'auto' ? `Automática usa ${nombresCalidad[nivelActual]}` : nombresCalidad[nivelActual]}: ${partes.join(', ')}.`;
   }
@@ -346,10 +346,13 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   const contador = $('#contador-fps');
   let cuadros = 0, desde = performance.now(), bucleFps = 0;
   function contar(t) {
-    cuadros++;
     if (t - desde >= 500) {
-      contador.textContent = `${Math.round((cuadros * 1000) / (t - desde))} FPS`;
-      cuadros = 0; desde = t;
+      const j = window.__dommo, red = j?.red;
+      const total = j?.cuadrosPresentados ?? 0;
+      const fps = Math.round(Math.max(0,total-cuadros)*1000/(t-desde));
+      const redTexto = red?.latencia == null ? '' : ` · ${Math.round(red.latencia)} ms · ±${Math.round(red.variacion)} ms`;
+      contador.textContent = fps + ' FPS' + redTexto;
+      cuadros = total; desde = t;
     }
     contador.hidden = !document.body.classList.contains('en-partida');
     bucleFps = requestAnimationFrame(contar);

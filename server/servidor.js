@@ -542,7 +542,15 @@ export function crearServidor({
         break;
       }
       case 'revancha':
-        if (sala && !sala.torneo) sala.duelo.pedirRevancha(con.id);
+        if (sala && !sala.torneo) {
+          sala.duelo.pedirRevancha(con.id, m.cambiar, () => {
+            const disponibles = sala.publica ? rotacionCompetitiva(semanaDe(Date.now()), sala.arma).activos : mapasHabilitados();
+            const otros = disponibles.filter(id => id !== sala.mapa && (!sala.duelo.equipos || admiteEquipos(MAPAS[id]))
+              && (!MAPAS[id].soloArma || MAPAS[id].soloArma === sala.arma));
+            return otros.length ? MAPAS[otros[randomInt(otros.length)]] : null;
+          });
+          sala.mapa = sala.duelo.mapa.id;
+        }
         break;
       case 'comprar': sala?.duelo.comprar(con.id, m.articulo); break;
       case 'voz': {

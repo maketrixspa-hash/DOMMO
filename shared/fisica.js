@@ -107,7 +107,7 @@ function resolverHorizontal(s, cajas, cuerpos) {
     for (const otro of cuerpos) if (separarCuerpos(s, otro, true)) movido = true;
     for (const b of cajas) {
       if (!b.colision) continue;
-      if (b.y1 <= s.y + escalon + EPS) continue; // se puede subir o pasar por encima
+      if (b.y1 <= s.y + (b.tipo === 'mobiliario' ? 0 : escalon) + EPS) continue; // se puede subir o pasar por encima
       if (b.y0 >= s.y + alt) continue;
       for (const d of apoyos) {
         const p = circuloVsCaja(b, s.x + fx * d, s.z + fz * d, JUGADOR.radio);
@@ -126,7 +126,7 @@ function alturaSuelo(s, cajas, yRef, margenSubida) {
   let suelo = 0;
   for (const b of cajas) {
     if (!b.colision) continue;
-    if (b.y1 > yRef + margenSubida + EPS) continue;
+    if (b.y1 > yRef + (b.tipo === 'mobiliario' ? 0 : margenSubida) + EPS) continue;
     if (b.y1 <= suelo) continue;
     if (huellaToca(b, s.x, s.z, JUGADOR.radio * 0.6)) suelo = b.y1;
   }

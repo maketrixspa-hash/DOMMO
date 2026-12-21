@@ -86,6 +86,7 @@ function pintarPase() {
   return `<p class="ayuda">Temporada ${p.temporada} · termina en ${dias(p.finTemporada)} días. Al cambiar de temporada recibes una insignia con tu rango y vuelves a calibrar con 5 partidas.</p>
     <p><b>Nivel ${p.nivel}</b> de ${p.niveles} ${p.nivel < p.niveles ? `· ${enNivel}/${p.xpNivel} XP para el siguiente` : '· ¡pase completo!'}</p>
     ${p.nivel < p.niveles ? barra(enNivel, p.xpNivel) : ''}
+    <p class="ayuda">Insignias exclusivas · ${p.insignias.map(i=>'T'+i.temporada+' · '+esc(i.rango)).join(' / ') || 'Completa la calibración para recibir tu insignia al cierre.'}</p>
     <ol class="pase">${celdas.join('')}</ol>
     <p class="ayuda">El pase es gratis y solo da cosas visuales. Se sube jugando duelos, ganando rondas, cumpliendo misiones y entrando seguido.</p>
     ${htmlVitrina(p.medallas, cuentaActual()?.cuenta?.perfil?.alias, { propia: true })}`;
@@ -142,7 +143,8 @@ async function pintarPerfil(alias) {
     const enlace = `${location.origin}${location.pathname}?perfil=${encodeURIComponent(p.alias)}`;
     caja.innerHTML = `
       <div class="tarjeta-perfil" ${fondo ? `style="background:${fondo}"` : ''}>
-        <h3>${esc(p.alias)}</h3>${titulo ? `<p class="titulo-perfil">${esc(titulo)}</p>` : ''}
+        <h3>${esc(p.alias)}</h3>
+        ${(g.insignias ?? []).slice(-4).map(i=>`<span class="rango">◆ T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')} ${titulo ? `<p class="titulo-perfil">${esc(titulo)}</p>` : ''}
         <p><span class="rango rango-${p.rango.id}">${esc(p.rango.nombre)}</span> · Nivel ${g.nivel ?? 0} · Racha ${g.racha ?? 0}</p>
       </div>
       <dl class="datos-perfil">

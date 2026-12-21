@@ -17,6 +17,7 @@ export default defineConfig({
         juego: resolve(import.meta.dirname, 'client/index.html'),
         plantel: resolve(import.meta.dirname, 'client/plantel.html'),
         fichas: resolve(import.meta.dirname, 'client/fichas.html'),
+        historial: resolve(import.meta.dirname, 'client/historial.html'),
         planos: resolve(import.meta.dirname, 'client/planos.html'),
       },
     },

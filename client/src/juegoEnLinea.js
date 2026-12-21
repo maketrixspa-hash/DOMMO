@@ -1,3 +1,4 @@
+import { ajustarTexturas } from './render/memoria.js';
 import * as THREE from 'three';
 import { Personaje } from './render/personaje.js';
 import { Juego } from './juego.js';
@@ -76,7 +77,7 @@ export class JuegoEnLinea extends Juego {
     this.entrada.reiniciar();
   }
 
-  revancha() { return this.red.revancha(); }
+  revancha(cambiar) { return this.red.revancha(cambiar); }
 
   // La compra la decide el servidor; aquí solo se evita mandar pedidos que sabemos rechazados.
   intentarCompra(articulo) {
@@ -116,6 +117,7 @@ export class JuegoEnLinea extends Juego {
     this.puntos = [estado.puntos[this.lado], estado.puntos[otroLado(this.lado)]];
     this.nombreRival = rival.nombre;
     this.cuenta = { dinero: yo.dinero ?? 0, chaleco: !!yo.chaleco, granadas: { ...sinGranadas(), ...yo.granadas } };
+    if (resincronizar) this.posicionPrevia = null;
     if (cambioRonda) { this.limpiarGranadas(); this.reiniciarCamaraMuerte(); }
     for (const n of estado.nubes ?? []) this.granadasVista?.nube(n); // al reconectar, el humo que ya estaba
     this.idRemoto = rival.id;
@@ -191,7 +193,10 @@ export class JuegoEnLinea extends Juego {
         const base = j.id === principal.id;
         const aliado = j.lado === this.lado;
         const modelo = base ? this.modeloRival : new Personaje(j.personaje, { sombras: this.sombras, arma: j.armaPrincipal });
-        if (!base) this.escena.add(modelo.grupo);
+        if (!base) {
+          ajustarTexturas(modelo.grupo, this.calidad);
+          this.escena.add(modelo.grupo);
+        }
         const sim = base ? this.rival : { ...crearJugadorSim(0, 0, 0, 0, j.armaPrincipal), pasos: 0 };
         remoto = { modelo, sim, aliado, historial: [], nombre: j.nombre, personaje: j.personaje, id: j.id };
         if (aliado) {
@@ -231,7 +236,7 @@ export class JuegoEnLinea extends Juego {
       modelo.grupo.position.set(s.x, s.y, s.z);
       modelo.grupo.rotation.y = s.yaw;
       modelo.equiparArma(sim.arma);
-      modelo.actualizar(dt, { adelante: sim.velocidad, derecha: sim.velocidadLateral, agachado: s.agachado,
+      modelo.actualizar(dt, { mapa: this.mapa, adelante: sim.velocidad, derecha: sim.velocidadLateral, agachado: s.agachado,
         tendido: s.tendido, barrida: s.barrida, enSuelo: s.enSuelo, pitch: s.pitch, inclinacion: s.inclinacion || 0 });
       if (marca) {
         marca.visible = sim.vivo && !this.camaraMuerte;
@@ -254,6 +259,7 @@ export class JuegoEnLinea extends Juego {
       this.acumulado += dt;
       let pasos = 0;
       while (this.acumulado >= PASO && pasos < 6) {
+        this.guardarPosicion();
         this.pasoEnLinea();
         this.acumulado -= PASO;
         pasos++;
@@ -263,6 +269,7 @@ export class JuegoEnLinea extends Juego {
       this.entrada.tomarMirada();
     }
     for (const remoto of this.remotos.values()) this.interpolarRival(puedeSimular, remoto);
+    this.revisarInterior(dt);
     this.actualizarEfectos(dt);
     this.escenario?.animar?.(dt);
     this.dibujar(dt);
@@ -461,13 +468,13 @@ export class JuegoEnLinea extends Juego {
             this.yo.salud = e.salud;
             if (e.causa === 'caida') this.hud.aviso('Caída −' + e.dano + ' de salud', 1.6);
             if (e.chaleco) this.hud.aviso(`El chaleco paró parte del tiro (−${e.dano})`, 2);
-            this.hud.dano();
+            this.hud.dano(!!e.arma);
             const origen = this.remotos.get(e.de)?.sim.estado;
             if (origen) this.hud.danoDesde(origen.x, origen.z);
-            this.audio.dolor();
+            this.audio.dolor(this.idPersonaje);
           } else if (remoto) {
             remoto.modelo.recibirImpacto();
-            this.dolorAjeno(remoto.sim.estado);
+            this.dolorAjeno(remoto.sim.estado, remoto.personaje, e.id);
           }
           break;
         case 'muerte':
@@ -529,7 +536,7 @@ export class JuegoEnLinea extends Juego {
     if (!impacto) return;
     this.impactarMadera(impacto);
     if (impacto.tipo === 'jugador') {
-      this.sangre(impacto.punto);
+      if (impacto.id !== this.id) this.sangre(impacto.punto);
     } else if (fusil) {
       this.impactoMundo(impacto.punto, impacto.n, impacto.caja);
       this.audio.impactoPared(...this.posicionAudio(impacto.punto[0], impacto.punto[2]));

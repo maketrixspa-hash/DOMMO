@@ -28,6 +28,7 @@ import { regionDe } from '../../shared/emparejamiento.js';
 import { aviso as avisoBreve } from './progreso.js';
 import { perfilAcademia, registrarAcademia, resumenAcademia, sugerenciaAcademia, sugerenciaTrasDuelo, tendenciaAcademia } from './academia.js';
 import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
+import { historial } from './archivo.js';
 import { conectarRepeticion } from './repeticion.js';
 import { conectarTorneos } from './torneos.js';
 import { conectarAmigos, abrirAmigos } from './amigos.js';
@@ -132,7 +133,7 @@ function marcar() {
     ? `Rotación de esta semana: ${activos.length} mapas. Descansa ${MAPAS[descansa].nombre} hasta el lunes. Con francotirador se juegan los mapas largos.`
     : `Francotirador: se juega solo en los mapas largos (${activos.map((id) => MAPAS[id].nombre).join(' y ')}).`;
   $('#equipo-elegido').textContent = equipo + mapa;
-  $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Completa' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
+  $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ lite: 'Lite', ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Ultra' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
 }
 
 for (const id of ['sensibilidad', 'sensibilidadTactil', 'sensGiroscopio', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica', 'volumenVoz']) {
@@ -480,10 +481,11 @@ async function prepararModo(carga, importar, mapa, personajes, arma, tactil) {
   $('#carga-progreso').hidden = false;
   const [modulo, { cargarModelos }] = await Promise.all([importar(), import('./render/modelos.js')]);
   if (carga !== cargaActual) return null;
+  const ahorro = !!CALIDADES[nivelGrafico(opciones.calidad, tactil)].fps;
   const barrio = mapa.estiloBarrio
-    ? import('./render/materialesBarrios.js').then(m => m.prepararBarrio(mapa.estiloBarrio))
+    ? import('./render/materialesBarrios.js').then(m => m.prepararBarrio(mapa.estiloBarrio, ahorro, true))
     : null;
-  const modelos = cargarModelos({ mapa: mapa.id, personajes: personajes.length ? [...personajes, opciones.personaje] : [], armas: [...new Set([arma, ...(carga.armas ?? [])])], estricto: true, avance: (hechos, total) => {
+  const modelos = cargarModelos({ ahorro, mapa: mapa.id, personajes: personajes.length ? [...personajes, opciones.personaje] : [], armas: [...new Set([arma, ...(carga.armas ?? [])])], estricto: true, avance: (hechos, total) => {
     if (carga !== cargaActual) return;
     const barra = $('#carga-progreso');
     barra.max = total + 1; // la última unidad se completa al abrir la escena
@@ -566,7 +568,7 @@ function liberarJuego() {
   desconectar?.();
   desconectar = null;
   juego?.detener();
-  juego?.renderer.dispose();
+  juego?.liberar();
   juego = null;
   document.body.classList.remove('en-partida');
   fijarZoom(false);
@@ -654,6 +656,18 @@ function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticio
   const indicadores = $('#fin-resumen');
   indicadores.hidden = !estadisticas;
   mostrarRepeticion(repeticion);
+  const archivo = juego?.archivo;
+  const abrir = $('#ver-historial');
+  abrir.hidden = true;
+  if (archivo && archivo.cuadros.length > 1 && MAPAS[archivo.mapa]) {
+    juego.archivo = null;
+    archivo.resultado = resultado;
+    archivo.puntos = puntos;
+    historial('guardar', archivo).then(() => {
+      abrir.href = './historial.html#' + archivo.fecha;
+      abrir.hidden = false;
+    }).catch(() => avisoBreve('No hay espacio para guardar esta repetición en el navegador.'));
+  }
   const calor = juego?.calor, panelCalor = $('#fin-calor');
   panelCalor.hidden = !calor?.ruta.length;
   panelCalor.open = false;
@@ -693,6 +707,8 @@ function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticio
     }
   }
   $('#revancha').disabled = false;
+  $('#cambiar-mapa').disabled = $('#cambiar-mapa').checked = false;
+  $('#opcion-cambiar').hidden = !enLinea() || ['abandono','anulado'].includes(resultado) || !!red.sala?.torneo;
   $('#revancha').hidden = resultado === 'abandono' || resultado === 'anulado' || Boolean(red.sala?.torneo);
   if (red.sala?.torneo) {
     $('#fin-detalle').textContent += resultado === 'sin_ganador' ? ' Vuelve al cuadro para repetir el cruce.' : ' Vuelve al cuadro para ver quién avanza.';
@@ -1045,7 +1061,8 @@ $('#revancha').onclick = () => {
       $('#estado-revancha').hidden = false;
       return;
     }
-    juego.revancha();
+    juego.revancha($('#cambiar-mapa').checked);
+    $('#cambiar-mapa').disabled = true;
     $('#revancha').disabled = true;
     $('#estado-revancha').textContent = red.sala?.equipos ? 'Esperando al resto del equipo y los rivales…' : 'Esperando al rival…';
     $('#estado-revancha').hidden = false;
@@ -1209,6 +1226,16 @@ $('#aceptar-cruzado').onclick = () => {
 red.addEventListener('estado', ({ detail: estado }) => {
   if (!salaActiva) return;
   ultimoEstado = estado;
+  if (estado.mapa && MAPAS[estado.mapa] && red.sala && estado.mapa !== red.sala.mapa) {
+    red.sala.mapa = estado.mapa;
+    liquidacion = null;
+    mostrarRepeticion(null);
+    eventosPendientes = [];
+    inicioEnLinea = null;
+    liberarJuego();
+    cerrarCarga();
+    $('#fin').hidden = true;
+  }
   listarSala(estado.jugadores);
   const cupo = estado.cupo ?? 2;
   const rival = estado.jugadores.length === cupo ? estado.jugadores.find(j => j.lado !== red.sala?.lado) : null;
@@ -1228,11 +1255,13 @@ red.addEventListener('estado', ({ detail: estado }) => {
       else iniciarVistaJuego();
     }
     const propio = estado.jugadores.find((j) => j.id === red.sala?.id);
-    if (estado.fase === 'fin_duelo' && propio?.revancha && $('#estado-revancha').hidden) {
-      $('#revancha').disabled = true;
-      $('#estado-revancha').textContent = red.sala?.equipos ? 'Esperando al resto del equipo y los rivales…' : 'Esperando al rival…';
+    if (estado.fase === 'fin_duelo' && estado.jugadores.some(j => j.revancha)) {
+      const votos = estado.jugadores.filter(j => j.revancha);
       $('#estado-revancha').hidden = false;
+      $('#estado-revancha').textContent = `Revancha · ${votos.length}/${cupo} · Otro mapa · ${votos.filter(j => j.cambiarMapa).length} votos`;
+      $('#cambiar-mapa').disabled = $('#revancha').disabled = !!propio?.revancha;
     }
+
     return;
   }
   const a = red.sala?.apuesta;

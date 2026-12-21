@@ -420,7 +420,7 @@
         <label class="opcion">Radio <input type="range" id="volumenRadio" min="0" max="1" step="0.05" /><output></output></label>
         <label class="opcion">Efectos (disparos y pasos) <input type="range" id="volumenEfectos" min="0" max="1" step="0.05" /><output></output></label>
         <label class="opcion">Música de espera <input type="range" id="volumenMusica" min="0" max="1" step="0.01" /><output></output></label>
-        <button type="button" id="probar-audio">Probar radio y pasos</button>
+        <button type="button" id="probar-audio">Probar radio, pasos y daño</button>
         <p class="ayuda" id="audio-prueba-estado" role="status"></p>
         </fieldset>
         <fieldset class="arena-ajustes"><legend>Voz con el rival</legend>
@@ -444,10 +444,11 @@
         <label class="opcion">Calidad gráfica
           <select id="calidad">
             <option value="auto">Automática</option>
-            <option value="ahorro">Ahorro · PC y celulares lentos · 30 FPS</option>
+            <option value="lite">DOMMO Lite · Ultraligero · hasta 24 FPS</option>
+            <option value="ahorro">Ahorro · 4 GB de RAM o gráficos integrados · hasta 30 FPS</option>
             <option value="minima">Mínima · Sin sombras ni reflejos</option>
             <option value="media">Media · Sombras y reflejos reducidos</option>
-            <option value="completa">Completa · Máximo detalle</option>
+            <option value="completa">DOMMO Ultra · Máximo detalle</option>
           </select>
         </label>
         <p class="ayuda" id="detalle-calidad"></p>
@@ -455,7 +456,7 @@
           <select id="escalaResolucion"><option value="1">100 % · Más nítida</option><option value="0.85">85 %</option><option value="0.7">70 % · Más fluida</option><option value="0.5">50 % · Máximo rendimiento</option></select>
         </label>
         <label class="opcion">Brillo <input type="range" id="brillo" min="0.7" max="1.5" step="0.05" /><output></output></label>
-        <label class="opcion"><input type="checkbox" id="mostrarFps" /> Mostrar cuadros por segundo (FPS) en la partida</label>
+        <label class="opcion"><input type="checkbox" id="mostrarFps" /> Mostrar FPS, ping y variación de latencia</label>
         <p class="opcion">Campo de visión · 50°</p>
         <p class="ayuda">La calidad cambia desde la próxima partida. La resolución y el brillo se aplican al instante.</p>
         <details id="ajuste-rendimiento">
@@ -473,6 +474,7 @@
           <button type="button" id="ver-intro">Ver intro</button>
           <a href="./plantel.html">Personajes 3D</a>
           <a href="./fichas.html">Fichas de personajes</a>
+          <a href="./historial.html" target="_blank" rel="noopener">Historial 3D</a>
           <a href="./planos.html">Planos de mapas</a>
         </div>
       </section>
@@ -490,6 +492,7 @@
         <canvas id="lienzo-calor" width="320" height="240"></canvas>
         <p class="ayuda">Naranjo: por donde anduviste. <b class="calor-x">✕</b> donde caíste (la línea sale desde donde te dispararon). <b class="calor-o">○</b> donde lograste una baja.</p>
       </details>
+      <a id="ver-historial" hidden target="_blank" rel="noopener">Ver duelo completo en 3D ↗</a>
       <details id="fin-repeticion" hidden>
         <summary>Último intercambio</summary>
         <canvas id="repeticion-plano" width="540" height="288" aria-label="Posiciones de ambos jugadores en la última ronda"></canvas>
@@ -500,6 +503,7 @@
       <p id="estado-video" role="status" hidden></p>
       <p id="fin-cuenta" class="fin-cuenta" hidden></p>
       <p id="fin-academia" class="fin-cuenta" hidden></p>
+      <label class="opcion" id="opcion-cambiar" hidden><input type="checkbox" id="cambiar-mapa" /> Votar por otro mapa · en empate se repite</label>
       <p id="estado-revancha" role="status" hidden></p>
       <div class="acciones">
         <button class="primario" id="revancha">Pedir revancha</button>

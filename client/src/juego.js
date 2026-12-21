@@ -1,3 +1,8 @@
+import { Vida } from './render/vida.js';
+import { detalleActor } from './render/detalle.js';
+import { registrarCuadro } from './archivo.js';
+import { Sangre } from './render/sangre.js';
+import { ajustarTexturas, liberarEscenas } from './render/memoria.js';
 import { prepararRepeticion, cuadroRepeticion } from './camaraMuerte.js';
 import { rivalPractica } from './perfiles.js';
 import { teclaDe } from './entrada/teclado.js';
@@ -27,7 +32,7 @@ import { ALCANCE } from './audio.js';
 import { Particulas, superficieDe } from './render/particulas.js';
 import { enviarCaptura } from './captura.js';
 import { fijarCalidad, calidadActual } from './render/materiales.js';
-import { CALIDADES, nivelGrafico, escalaGrafica } from './calidades.js';
+import { CALIDADES, nivelGrafico, escalaGrafica, posicionSuave } from './calidades.js';
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { aplicarHora, Clima, climaDeMapa } from './render/ambiente.js';
@@ -37,6 +42,7 @@ import { MarcasLibre } from './render/marcasLibre.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const brilloDe = (opciones) => Math.min(1.5, Math.max(0.7, Number(opciones?.brillo) || 1));
 
@@ -71,8 +77,8 @@ export class Juego {
     // Calidad: en celular se bajan texturas, reflejos, sombras y la oclusión ambiental, nunca las siluetas.
     this.movilCreado = movil;
     const perfilInicial = CALIDADES[nivelGrafico(opciones.calidad, movil)];
-    this.renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: perfilInicial.efectos,
-      powerPreference: perfilInicial.fps ? 'low-power' : 'default', preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: perfilInicial !== CALIDADES.lite,
+      powerPreference: perfilInicial.fps ? 'low-power' : 'default', preserveDrawingBuffer: !perfilInicial.fps });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -137,6 +143,7 @@ export class Juego {
     this.hora = hora;
     aplicarHora(this.escenario, this.escena, mapa, hora, { ligero: !this.calidad.efectos });
     this.tipoClima = clima ?? climaDeMapa(mapa);
+    this.vidaBarrio = new Vida(this.escena,mapa,hora,this.opciones.clima === false ? '' : this.tipoClima,this.calidad);
     if (this.opciones.clima !== false) this.clima = new Clima(this.escena, this.tipoClima, { ligero: !this.calidad.efectos || this.movil });
     if (evento?.mapa === mapa.id && !tutorial) {
       const l = mapa.limites;
@@ -161,6 +168,7 @@ export class Juego {
       };
       this.composer.addPass(ao);
       this.composer.addPass(new OutputPass());
+      this.composer.addPass(new FXAAPass());
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(this.lienzo.clientWidth, this.lienzo.clientHeight);
     }
@@ -179,7 +187,7 @@ export class Juego {
     }
     this.marcadores = this.crearMarcadoresPlano();
 
-    this.gotas = null;
+    this.salpicaduras = null;
     this.efectos = [];
     this.agujeros = [];
     this.trazadoras = [];
@@ -207,19 +215,22 @@ export class Juego {
     this.modeloYo = null;
     this.brazosRepeticion = new Map();
     this.nuevaRonda();
+    ajustarTexturas(this.escena, this.calidad);
+    ajustarTexturas(this.brazos.escena, this.calidad);
 
+    this.posicionPrevia = null;
     this.acumulado = 0;
     this.ultimo = performance.now();
     this.corriendo = true;
     this.pausado = false;
     const intervalo = this.calidad.fps ? 1000 / this.calidad.fps : 0;
-    let siguiente = this.ultimo;
+    let siguiente = 0;
     const bucle = (t) => {
       if (!this.corriendo) return;
       this.frame = requestAnimationFrame(bucle);
       // Solo se limita la presentación. Se siguen acumulando pasos fijos a 60 Hz.
       if (t + .5 < siguiente) return;
-      if (intervalo) siguiente = Math.max(siguiente + intervalo, t + .5);
+      if (intervalo) siguiente = !siguiente || t - siguiente >= intervalo ? t + intervalo : siguiente + intervalo;
       const dt = Math.max(0, Math.min(0.1, (t - this.ultimo) / 1000));
       this.ultimo = t;
       this.cuadro(dt);
@@ -243,6 +254,11 @@ export class Juego {
     return r;
   }
 
+  liberar() {
+    liberarEscenas(this);
+    this.audio.fijarInterior?.(0);
+  }
+
   detener() {
     this.corriendo = false;
     cancelAnimationFrame(this.frame);
@@ -262,6 +278,7 @@ export class Juego {
 
   // ------------------------------------------------------------------ rondas
   nuevaRonda() {
+    this.posicionPrevia = null;
     this.reiniciarCamaraMuerte();
     this.ronda++;
     reiniciarDinamicos(this.mapa);
@@ -554,13 +571,18 @@ export class Juego {
 
       this.acumulado += dt;
       let pasos = 0;
-      while (this.acumulado >= PASO && pasos < 6) { this.pasoJugador(PASO); this.pasoRival(PASO); this.pasoGranadasLocal(PASO); this.acumulado -= PASO; pasos++; }
+      while (this.acumulado >= PASO && pasos < 6) { this.guardarPosicion(); this.pasoJugador(PASO); this.pasoRival(PASO); this.pasoGranadasLocal(PASO); this.acumulado -= PASO; pasos++; }
     } else {
       e.tomarMirada();
     }
     this.actualizarEfectos(dt);
     this.escenario?.animar?.(dt);
     this.dibujar(dt);
+  }
+
+  guardarPosicion() {
+    const s = this.yo.estado;
+    this.posicionPrevia = { x: s.x, z: s.z };
   }
 
   pasoJugador(dt) {
@@ -583,7 +605,7 @@ export class Juego {
     const caida = this.fase === 'jugando' && yo.vivo ? danoCaida(s, vy) : 0;
     if (caida) {
       yo.salud = Math.max(0, yo.salud - caida);
-      this.audio.dolor();
+      this.audio.dolor(this.idPersonaje);
       this.hud.dano();
       this.hud.aviso('Caída −' + caida + ' de salud', 1.6);
       if (!yo.salud) {
@@ -652,9 +674,11 @@ export class Juego {
     const metal = soporte?.tipo === 'vagon' || (this.mapa.id === 'central_invernal' && ['anden', 'escalera'].includes(soporte?.tipo));
     const enAgua = this.mapa.agua?.some((a) => Math.abs(x - a.x) <= a.hw && Math.abs(z - a.z) <= a.hd && y < .3);
     const ruido = y < .3 && zonaRuidosa(this.mapa, x, z);
-    const superficie = ruido ? ruido : enAgua ? 'agua' : metal ? 'metal' : soporte?.material === 'madera' ? 'madera'
+    const charco = y < .2 && this.vidaBarrio?.charcos?.some(c => ((x-c.x)/c.w)**2+((z-c.z)/c.d)**2 < 1);
+    const superficie = ruido ? ruido : enAgua || charco ? 'agua' : metal ? 'metal' : soporte?.material === 'madera' ? 'madera'
       : soporte || /Bodega|Casa de Máquinas|Sala de Turbinas/.test(zona) ? 'hormigon'
-        : this.mapa.superficie ?? (this.mapa.id === 'central_invernal' ? 'nieve' : 'tierra');
+        : this.mapa.estiloBarrio === 'kirribilli' && this.vidaBarrio.casas.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2) ? 'madera'
+        : this.mapa.estiloBarrio ? 'hormigon' : this.mapa.superficie ?? (this.mapa.id === 'central_invernal' ? 'nieve' : 'tierra');
     const pan = rival ? ((x - propio.x) * Math.cos(propio.yaw) - (z - propio.z) * Math.sin(propio.yaw)) / Math.max(1, distancia) : 0;
     this.audio.paso(superficie, distancia, pan, rival && this.audioTapado(x, y + .55, z));
   }
@@ -670,7 +694,10 @@ export class Juego {
       const [lx, lz] = aLocal(b, x, z);
       return Math.abs(lx) <= b.hw && Math.abs(lz) <= b.hd;
     });
-    this.audio.fijarInterior?.(techo ? 1 : 0);
+    const casa = this.vidaBarrio?.casas.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2&&ojo<b.h);
+    const tunel = /túnel|galería|pasaje/i.test(zonaEn(this.mapa,x,z));
+    this.audio.fijarInterior?.(tunel ? 1 : casa ? .57 : techo ? .8 : .04);
+    if(this.yo.vivo) this.audio.paisaje?.(this.mapa.id, casa || techo, Math.hypot(this.yo.estado.vx,this.yo.estado.vz));
   }
 
   audioTapado(x, y, z) {
@@ -884,8 +911,7 @@ export class Juego {
         const dano = danoConChaleco(golpe.dano,golpe.zona,this.cuenta.chaleco);
         this.yo.salud = Math.max(0,this.yo.salud - dano);
         frenarPorImpacto(this.yo);
-        this.sangre(golpe.punto);
-        this.audio.dolor(); this.hud.dano(); this.hud.danoDesde(s.x, s.z);
+        this.audio.dolor(this.idPersonaje); this.hud.dano(true); this.hud.danoDesde(s.x, s.z);
         if (!this.yo.salud) {
           this.datosMuerte = { de: 'bot', arma: r.arma, autor: { ...s }, victima: { ...objetivo } };
           this.yo.vivo = false;
@@ -897,20 +923,18 @@ export class Juego {
   }
 
   // ------------------------------------------------------------------ efectos
-  dolorAjeno({ x, y, z }) {
+  dolorAjeno({ x, y, z }, personaje = this.idRival, id = personaje) {
     const s = this.yo.estado;
     const d = Math.hypot(x - s.x, y - s.y, z - s.z);
-    if (d > 14) return;
+    if (d >= ALCANCE.dolor.max) return;
     const pan = ((x - s.x) * Math.cos(s.yaw) - (z - s.z) * Math.sin(s.yaw)) / Math.max(1, d);
-    this.audio.quejido?.(d, pan, this.audioTapado(x, y + .9, z));
+    this.audio.quejido?.(d, pan, this.audioTapado(x, y + .9, z), personaje, id);
   }
 
   sangre(p) {
     if (!p) return;
-    // Partículas en el punto 3D, con prueba de profundidad y sin marcas en el HUD.
-    this.gotas ??= new Particulas(this.escena, { max: 72, tam: .072 });
-    this.gotas.emitir(p, [0,.25,0], this.calidad.efectos ? 14 : 6,
-      { color: 0xb3111c, vida: .31, gravedad: 8, velocidad: 1.76, abanico: .95 });
+    this.salpicaduras ??= new Sangre(this.escena, !this.calidad.efectos);
+    this.salpicaduras.emitir(p, this.camara);
   }
 
   polvo(p, color, tam = 1) {
@@ -1025,10 +1049,11 @@ export class Juego {
   }
 
   actualizarEfectos(dt) {
+    registrarCuadro(this, dt);
     if (this.temblorBomba > 0) this.temblorBomba = Math.max(0, this.temblorBomba - dt);
     this.actualizarTrazadoras(dt);
     this.granadasVista?.actualizar(dt, this.mapa);
-    this.gotas?.actualizar(dt);
+    this.salpicaduras?.actualizar(dt);
     this.chispas?.actualizar(dt);
     this.esquirlas?.actualizar(dt);
     if (this.luzBoca) {
@@ -1207,7 +1232,7 @@ export class Juego {
     m.equiparArma(s.arma);
     if (muerto) m.morir(); else if (m.muerto) m.revivir();
     const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
-    m.actualizar(dt, { ...s, adelante: -sin * s.vx - cos * s.vz, derecha: cos * s.vx - sin * s.vz });
+    m.actualizar(dt, { ...s, mapa: this.mapa, adelante: -sin * s.vx - cos * s.vz, derecha: cos * s.vx - sin * s.vz });
   }
 
   dibujarMuerte(dt, aspecto) {
@@ -1224,6 +1249,7 @@ export class Juego {
     const principal = autor?.sim.armaPrincipal ?? this.armaRival;
     if (!this.modeloYo) {
       this.modeloYo = new Personaje(this.idPersonaje, { sombras: this.sombras, arma: this.armaPrincipal });
+      ajustarTexturas(this.modeloYo.grupo, this.calidad);
       this.escena.add(this.modeloYo.grupo);
     }
     if (!c.brazos) {
@@ -1233,6 +1259,7 @@ export class Juego {
         const b = new BrazosPrimeraPersona(personaje, principal);
         b.escena.environment = this.escena.environment;
         b.escena.environmentIntensity = this.brazos.escena.environmentIntensity;
+        ajustarTexturas(b.escena, this.calidad);
         this.brazosRepeticion.set(clave, b);
       }
       c.brazos = this.brazosRepeticion.get(clave);
@@ -1275,6 +1302,8 @@ export class Juego {
   dibujar(dt) {
     this.grabarMuerte();
     if (this.marcasLibre) this.marcasLibre.actualizar(this.yo.estado, this.yo.vivo && this.medir);
+    this.vidaBarrio.actualizar(dt,this.camara);
+    this.cuadrosPresentados = (this.cuadrosPresentados ?? 0) + 1;
     this.clima?.actualizar(dt, this.camara);
     this.fuegos?.actualizar(dt);
     const s = this.yo.estado;
@@ -1298,15 +1327,16 @@ export class Juego {
       mr.grupo.rotation.y = r.yaw;
       mr.equiparArma(this.rival.arma ?? this.armaRival);
       mr.actualizar(dt, {
-        adelante: this.rival.velocidad, derecha: this.rival.velocidadLateral ?? 0,
+        mapa: this.mapa, adelante: this.rival.velocidad, derecha: this.rival.velocidadLateral ?? 0,
         agachado: r.agachado, tendido: r.tendido, barrida: r.barrida, enSuelo: r.enSuelo, pitch: r.pitch, inclinacion: r.inclinacion || 0,
       });
     }
 
     // Cámara en primera persona (suaviza escalones y agacharse).
     const altoOjos = this.yo.vivo ? alturaOjos(s) : 0.28;
-    this.ojoSuave += (s.y + altoOjos - this.ojoSuave) * Math.min(1, dt * 14);
-    const [ojoX, , ojoZ] = this.yo.vivo ? puntoOjos(s) : [s.x, 0, s.z];
+    this.ojoSuave += (s.y + altoOjos - this.ojoSuave) * (1-Math.exp(-16*dt));
+    const poseVista = this.tamCaptura || this.pausado ? s : posicionSuave(s,this.posicionPrevia,this.acumulado/PASO);
+    const [ojoX, , ojoZ] = this.yo.vivo ? puntoOjos(poseVista) : [s.x, 0, s.z];
     this.camara.position.set(ojoX, this.ojoSuave, ojoZ);
     const [yaw, pitch] = this.orientacionCamara(s);
     // Asomado, la cámara se ladea un poco hacia el lado.
@@ -1348,6 +1378,10 @@ export class Juego {
       this.rutasPlano.grupo.visible = false;
     } else {
       this.rutasPlano.grupo.visible = this.medir;
+      const limite = this.calidad.lod;
+      if (this.remotos) {
+        for (const r of this.remotos.values()) detalleActor(r.modelo,this.camara.position,this.mapa,limite,this.apuntando);
+      } else if (!this.libre) detalleActor(mr,this.camara.position,this.mapa,limite,this.apuntando);
       if (this.composer && !this.omitirOclusion && this.escenario.modo === 'estilo') this.composer.render(dt);
       else this.renderer.render(this.escena, this.camara);
       if (this.yo.vivo) {

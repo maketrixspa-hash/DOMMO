@@ -62,8 +62,14 @@ function materialHojas(tipo) {
       }
     }
   });
-  const mat = new T.MeshStandardMaterial({ map, side: T.DoubleSide, alphaTest: .43, roughness: .95 });
+  const mat = new T.MeshStandardMaterial({ map, side: T.DoubleSide, alphaTest: .43, alphaToCoverage: true, roughness: .95 });
   mat.shadowSide = T.DoubleSide;
+  mat.userData.brisa={value:0};
+  mat.onBeforeCompile = shader=>{
+    shader.uniforms.brisa = mat.userData.brisa;
+    shader.vertexShader='uniform float brisa;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed.x += uv.y * .058 * sin(position.z * 1.7 + position.x + brisa*2.1);');
+  };
   follaje.set(tipo, mat);
   return mat;
 }

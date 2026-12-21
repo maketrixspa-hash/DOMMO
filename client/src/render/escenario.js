@@ -49,6 +49,16 @@ function carasBodega(cxSur, w) {
 
 // Modelo visible de una caja del mapa (o null si otra pieza ya lo dibuja).
 function modeloDe(b, mapa) {
+  if (b.tipo === 'mobiliario') {
+    if (b.nombre !== 'foco') return null;
+    const g = new THREE.Group();
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,6,8),new THREE.MeshStandardMaterial({color:0x3a3d42}));
+    const foco = new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshStandardMaterial({color:0xd9d6bd}));
+    poste.position.y=3; foco.position.y=6.05;
+    g.position.set(b.cx,0,b.cz);
+    g.add(poste,foco);
+    return g;
+  }
   const w = b.hw * 2, d = b.hd * 2, h = b.y1 - b.y0;
   let extraRot = 0, g = mapa.id === 'cerro_portuario' && b.visual !== 'bloque'
     ? modeloPortuario(b) : mapa.estiloBarrio ? modeloBarrio(b, mapa.estiloBarrio) : modeloArena(b, mapa);
@@ -114,14 +124,17 @@ function proyectarUV(g, metros) {
 }
 
 // Fusiona todas las mallas por material. Calcula "altura" (metros sobre el apoyo de cada objeto) para la suciedad.
-function hornear(raiz, { sombras, tipo }) {
+function hornear(raiz, { sombras, tipo, ligero }) {
   raiz.updateMatrixWorld(true);
   const porMat = new Map();
   raiz.traverse((o) => {
     if (!o.isMesh) return;
     let base = 0;
     for (let a = o; a; a = a.parent) if (a.userData.base !== undefined) { base = a.userData.base; break; }
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    // En equipos con memoria compartida reutilizar vértices en las piezas estáticas.
+    // La proyección UV por cara sí necesita separar los triángulos.
+    const separar = o.geometry.index && (!ligero || o.material.userData.uvMundo);
+    const g = separar ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
     if (!g.attributes.normal) g.computeVertexNormals();
     if (o.material.userData.uvMundo) proyectarUV(g, o.material.userData.uvMundo);
@@ -132,13 +145,44 @@ function hornear(raiz, { sombras, tipo }) {
     const atributos = ['position', 'normal', 'uv', 'altura'];
     if (o.material.vertexColors) atributos.push('color');
     for (const k of Object.keys(g.attributes)) if (!atributos.includes(k)) g.deleteAttribute(k);
+    // mergeGeometries exige que todo el lote use el mismo tipo de geometría.
+    if (ligero && !o.material.userData.uvMundo && !g.index) {
+      const indices = p.count > 65535 ? new Uint32Array(p.count) : new Uint16Array(p.count);
+      for (let i = 0; i < indices.length; i++) indices[i] = i;
+      g.setIndex(new THREE.BufferAttribute(indices, 1));
+    }
     g.clearGroups();
     if (!porMat.has(o.material)) porMat.set(o.material, []);
     porMat.get(o.material).push(g);
   });
   const salida = [];
-  for (const [mat, geos] of porMat) {
-    const malla = new THREE.Mesh(mergeGeometries(geos, false), mat);
+  // Separar únicamente los lotes pesados. El frustum descarta sectores completos
+  // sin pagar una llamada de dibujo por cada pieza de una fachada.
+  const lotes = [];
+  for (const [mat, originales] of porMat) {
+    if (originales.length < 140 || mat.transparent || originales.reduce((n,g)=>n+g.attributes.position.count,0)<12000) {
+      lotes.push([mat,originales]);
+      continue;
+    }
+    const sectores = new Map();
+    for (const g of originales) {
+      const p = g.attributes.position;
+      const clave = (p.getX(0)>0?1:0) + (p.getZ(0)>0?2:0);
+      if (!sectores.has(clave)) sectores.set(clave,[]);
+      sectores.get(clave).push(g);
+    }
+    for (const gs of sectores.values()) lotes.push([mat,gs]);
+    originales.length=0;
+  }
+  for (const [mat, geos] of lotes) {
+    const fusion = mergeGeometries(geos, false);
+    if (ligero) {
+      // Los vectores normales ya están en [-1, 1]. WebGL los normaliza al leerlos.
+      const normales = fusion.attributes.normal.array;
+      const compactas = Int8Array.from(normales, n => Math.round(Math.max(-1, Math.min(1, n)) * 127));
+      fusion.setAttribute('normal', new THREE.BufferAttribute(compactas, 3, true));
+    }
+    const malla = new THREE.Mesh(fusion, mat);
     const esSombra = mat === materialesMapa().sombra || mat.userData.sombraContacto;
     malla.castShadow = sombras && !esSombra && !mat.userData.pintura && mat !== materialesMapa().lampara;
     malla.receiveShadow = sombras && !esSombra;
@@ -146,6 +190,7 @@ function hornear(raiz, { sombras, tipo }) {
     if (esSombra) malla.renderOrder = 1;
     salida.push(malla);
     for (const g of geos) g.dispose();
+    geos.length = 0;
   }
   return salida;
 }
@@ -215,8 +260,8 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   else if (ambiente) crudo.add(decoracionArena(mapa, ligero));
   else if (!ligero) crudo.add(construirDecoracion(mapa));
   if (!barrio && !portuario) crudo.add(arteArena(mapa));
-  const estilo = hornear(crudo, { sombras, tipo: 'estilo' });
-  const techos = hornear(crudoTechos, { sombras, tipo: 'techo' });
+  const estilo = hornear(crudo, { sombras, ligero, tipo: 'estilo' });
+  const techos = hornear(crudoTechos, { sombras, ligero, tipo: 'techo' });
   for (const m of [...estilo, ...techos]) grupo.add(m);
 
   // Suelo del patio y terreno exterior (tierra compactada con su rugosidad).

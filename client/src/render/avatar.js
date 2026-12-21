@@ -1,9 +1,11 @@
+import { gestoFacial } from './detalle.js';
 import { rostroCondor } from './condor.js';
 import * as T from 'three';
 import { modeloBlender, texturaAvatar } from './modelos.js';
 import { vestirMilitar, vestirRisco } from './uniforme.js';
 
 const variantes = new Map();
+let geometriaBase;
 const suave = T.MathUtils.smoothstep;
 const lados = [['izq',-1], ['der',1]];
 const ancho = { vega: 1, risco: .87, andes: .99, condor: .79 };
@@ -11,10 +13,14 @@ const ancho = { vega: 1, risco: .87, andes: .99, condor: .79 };
 // El GLB está en pose A, de un metro, y mira a +X. Las medidas de corte están
 // en metros después de normalizar la altura y girar hacia -Z.
 function preparar(id, indices) {
-  if (variantes.has(id)) return variantes.get(id);
   const modelo = modeloBlender('dommo-base');
   if (!modelo) throw Error('Falta cargar el modelo base de DOMMO');
   const base = modelo.children[0];
+  if (geometriaBase !== base.geometry) {
+    variantes.clear();
+    geometriaBase = base.geometry;
+  }
+  if (variantes.has(id)) return variantes.get(id);
   const geo = base.geometry.clone().rotateY(Math.PI/2).scale(1.8,1.8,1.8).translate(0,.9,0);
   const pos = geo.attributes.position;
   const huesos = new Uint16Array(pos.count*4), pesos = new Float32Array(pos.count*4);
@@ -187,6 +193,7 @@ function preparar(id, indices) {
     };
     mat.customProgramCacheKey=()=> 'dommo-tela-1';
   }
+  if (!mujer) gestoFacial(geo);
   const datos={geo,mat};
   variantes.set(id,datos);
   return datos;
@@ -238,12 +245,17 @@ export function montarAvatar(p) {
   p.esqueleto=new T.Skeleton(lista);
   const {geo,mat}=preparar(p.id,indices);
   const cuerpo=new T.SkinnedMesh(geo,mat);
+  p.baseCuerpo = geo;
+  p.cuerpo = cuerpo;
   cuerpo.name=p.perfil.nombre;
   cuerpo.frustumCulled=false;
   p.pivote.add(cuerpo);
   cuerpo.bind(p.esqueleto,new T.Matrix4());
   for(const b of lista) b.rotation.set(0,0,0);
-  if(p.id==='condor') p.cabeza.add(rostroCondor(texturaAvatar('rostros')));
+  if (p.id==='condor') {
+    p.rostro = rostroCondor(texturaAvatar('rostros'));
+    p.cabeza.add(p.rostro);
+  }
   if(p.militar) vestirMilitar(p);
   if(p.id==='risco') vestirRisco(p);
 }

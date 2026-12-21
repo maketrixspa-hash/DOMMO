@@ -29,6 +29,11 @@ export function abrirEspectador(codigo) {
         mapa = MAPAS[m.mapa] ? clonarMundo(MAPAS[m.mapa]) : null; // copia: puertas y vidrios cambian durante el duelo
         $('#titulo-espectador').textContent = `${mapa?.nombre ?? 'Sala'} · ${ARMAS[m.arma]?.nombre ?? ''} · sala ${m.codigo}`;
       } else if (m.t === 'estado') {
+        if (m.mapa && MAPAS[m.mapa] && mapa?.id !== m.mapa) {
+          mapa = clonarMundo(MAPAS[m.mapa]);
+          estado = null;
+          $('#titulo-espectador').textContent = mapa.nombre + ' · Sala privada';
+        }
         anterior = estado; estado = m; tEstado = performance.now();
         if (mapa && m.dinamicos) aplicarEstadoDinamicos(mapa, m.dinamicos);
         for (const j of m.jugadores) nombres[j.id] = j.nombre;

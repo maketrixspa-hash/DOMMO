@@ -1,3 +1,4 @@
+import { alturaApoyo } from './detalle.js';
 import { Vector3, Quaternion, MathUtils } from 'three';
 import movimientos from './movimientos.json' with { type: 'json' };
 import { JUGADOR } from '../../../shared/constantes.js';
@@ -213,6 +214,13 @@ export function moverPiernas(p,dt,e) {
     const x=s*ancho+desplazamiento*lateral;
     pie.meta.set(s*Math.max(.041,s*x),pieBase+giroY+pie.alza*pasoActivo*(1-.4*ag)+aire*(.14+.044*s),
       -desplazamiento*frontal+giroZ+s*(.036*(1-actividad)+costado*.067*actividad)+(.06-.13*s)*aire);
+    if (e.mapa && !p.muerto) {
+      const {x,y,z} = p.grupo.position, yaw = p.grupo.rotation.y;
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const suelo = alturaApoyo(e.mapa,x+pie.meta.x*cos+pie.meta.z*sin,y,z-pie.meta.x*sin+pie.meta.z*cos);
+      pie.desnivel = lerp(pie.desnivel ?? 0, suelo, 1-Math.exp(-dt*23));
+      pie.meta.y += pie.desnivel * (1-pr) * (1-barrida) * (1-aire);
+    }
     // Talón delante, rodilla y punta de la bota contraria apoyadas detrás.
     // Al gatear, la pierna que se recoge abre también la rodilla.
     if (barrida>0) {

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOMMO · Historial 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:clamp(12px,3vw,38px);max-width:1200px;background:#100f19;color:#f8f6ff;font:16px system-ui,sans-serif}
+header,section,nav{display:flex;flex-wrap:wrap;align-items:center;gap:12px}header{justify-content:space-between}
+strong{font-weight:900;letter-spacing:.12em;color:#ffce68}h1{font-size:clamp(1.4rem,4vw,2rem);margin:18px 0}
+a{color:#ffce68}small{color:#c8c3d4}button,select{background:#262334;color:inherit;border:1px solid #544b68;padding:11px;border-radius:7px;font:inherit;max-width:100%}button{cursor:pointer}button:hover,button:focus-visible{border-color:#ffce68}
+#ver{background:#ffce68;color:#211621;font-weight:bold;min-width:104px}#lista{flex:1}#tiempo{width:100%;accent-color:#ffce68}
+canvas{display:block;width:100%;aspect-ratio:16/9;max-height:64vh;margin:14px 0;background:#181623;border-radius:12px}output{margin-left:auto;font-variant-numeric:tabular-nums}#estado{color:#f3d598}
+</style></head><body>
+<header><strong>DOMMO</strong><a href="./">Volver al juego</a></header>
+<h1>Historial 3D</h1>
+<section><select id="lista" aria-label="Partida"></select><button id="borrar">Eliminar partida</button></section>
+<p id="estado" role="status">Buscando partidas…</p>
+<div id="visor" hidden>
+<canvas aria-label="Repetición del duelo"></canvas>
+<input id="tiempo" type="range" aria-label="Posición de la repetición" min="0" value="0">
+<nav><button id="ver">Pausa</button><select id="camara" aria-label="Cámara"><option>Seguimiento</option><option>Primera persona</option><option>Aérea</option></select>
+<select id="actor" aria-label="Jugador"></select><select id="ritmo" aria-label="Velocidad"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><output></output></nav>
+</div>
+<p><small>Se conservan los últimos cinco duelos de este navegador. La reconstrucción usa las posiciones de los personajes y los cambios del escenario. No graba voz ni chat.</small></p>
+<script type="module" src="./src/visor.js"></script></body></html>

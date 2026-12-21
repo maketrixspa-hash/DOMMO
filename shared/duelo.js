@@ -154,12 +154,37 @@ export class Duelo {
     this.emitir({ tipo: 'sale', id });
   }
 
-  pedirRevancha(id) {
+  pedirRevancha(id, cambiar = false, sortear = () => null) {
     const j = this.jugador(id);
     if (!j || this.fase !== 'fin_duelo' || this.resultado?.tipo === 'abandono') return false;
+    if (j.revancha) return false;
     j.revancha = true;
-    this.emitir({ tipo: 'revancha', id });
-    if (this.completa && this.jugadores.every((o) => o.revancha && o.conectado)) this.iniciarDuelo();
+    j.cambiarMapa = cambiar === true;
+    this.emitir({ tipo: 'revancha', id, cambiar: j.cambiarMapa });
+    if (this.completa && this.jugadores.every(o => o.revancha && o.conectado)) {
+      const votos = this.jugadores.filter(o => o.cambiarMapa).length;
+      const nuevo = votos > this.cupo / 2 && sortear();
+      if (!nuevo || nuevo.id === this.mapa.id) this.iniciarDuelo();
+      else {
+        // Mantener los puestos y el reloj de red. Esperar la carga de TODOS antes de iniciar.
+        this.mapa = clonarMundo(nuevo);
+        this.puntoBomba = puntoBomba(nuevo);
+        this.fase = 'espera';
+        this.resultado = null;
+        this.ronda = 0;
+        this.tFase = 0;
+        this.historial = [];
+        this.granadas = [];
+        this.nubes = [];
+        this.bomba = false;
+        this.puntos = { A: 0, B: 0 };
+        for (const o of this.jugadores) {
+          Object.assign(o, { revancha: false, cambiarMapa: false, ultimaEnt: 0, cola: [], preparacion: null,
+            listo: !o.requiereCarga, cargaEstado: o.requiereCarga ? 'esperando' : 'listo' });
+          this.colocar(o);
+        }
+      }
+    }
     return true;
   }
 
@@ -172,7 +197,7 @@ export class Duelo {
     this.resumenRondas = [];
     this.estadisticas = { A: nuevasEstadisticas(), B: nuevasEstadisticas() };
     this.marcas = {};
-    for (const j of this.jugadores) { j.revancha = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); j.derrotasSeguidas = 0; }
+    for (const j of this.jugadores) { j.revancha = false; j.cambiarMapa = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); j.derrotasSeguidas = 0; }
     this.emitir({ tipo: 'inicio_duelo' });
     this.nuevaRonda();
   }
@@ -481,7 +506,7 @@ export class Duelo {
   instantanea() {
     const caido = this.jugadores.find((j) => !j.conectado && this.enCurso);
     return {
-      tick: this.tick, fase: this.fase, tFase: this.tFase, tiempo: this.tiempo, ronda: this.ronda,
+      mapa: this.mapa.id, tick: this.tick, fase: this.fase, tFase: this.tFase, tiempo: this.tiempo, ronda: this.ronda,
       equipos: this.equipos, cupo: this.cupo,
       puntos: { ...this.puntos }, empates: this.empates, resultado: this.resultado,
       bomba: this.bomba,
@@ -490,7 +515,7 @@ export class Duelo {
       pausa: caido ? { id: caido.id, resta: Math.max(0, caido.tDesconexion) } : null,
       jugadores: this.jugadores.map((j) => ({
         id: j.id, lado: j.lado, equipo: j.lado, puesto: j.puesto, nombre: j.nombre, personaje: j.personaje, control: j.control,
-        conectado: j.conectado, listo: j.listo, cargaEstado: j.cargaEstado, revancha: j.revancha, ultimaEnt: j.ultimaEnt, apuntando: j.apuntando,
+        conectado: j.conectado, listo: j.listo, cargaEstado: j.cargaEstado, revancha: j.revancha, cambiarMapa: !!j.cambiarMapa, ultimaEnt: j.ultimaEnt, apuntando: j.apuntando,
         estado: { ...j.sim.estado }, arma: j.sim.arma, armaPrincipal: j.armaPrincipal, gatillo: j.sim.gatillo, gancho: j.sim.gancho, golpePendiente: j.sim.golpePendiente,
         salud: j.sim.salud, cargador: j.sim.cargador, reserva: j.sim.reserva, recarga: j.sim.recarga,
         cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco,

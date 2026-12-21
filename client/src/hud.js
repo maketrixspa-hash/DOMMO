@@ -156,7 +156,10 @@ export class Hud {
     this.r.golpe.className = `hud-golpe${zona === 'cabeza' ? ' cabeza' : ''}${mortal ? ' mortal' : ''}`;
   }
 
-  dano() { this.tDano = 0.8; }
+  dano(sangre = false) {
+    this.r.dano.classList.toggle('con-sangre', sangre);
+    this.tDano = 0.8;
+  }
 
   // Instrucción de la primera partida guiada (html o null para quitarla).
   tutorial(html) {

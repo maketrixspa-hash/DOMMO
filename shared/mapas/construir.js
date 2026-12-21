@@ -1,3 +1,4 @@
+import { mobiliario } from './mobiliario.js';
 // Utilidades para describir mapas como listas de cajas.
 import { caja } from '../geometria.js';
 import { ajustarFormas } from './formas.js';
@@ -27,6 +28,7 @@ export function espejoX(def) {
 
 export function definirMapa(meta, defs, extras = []) {
   const cajas = [...ajustarFormas(defs).map((d) => nuevaCaja(d)), ...extras];
+  cajas.push(...mobiliario(meta,cajas));
   return { ...meta, cajas };
 }
 

@@ -184,9 +184,6 @@ function fachada(b, frente, largo, estilo, m, azar, salida, rotulo) {
       tubo(frente, m.hierro, [x, 0, .096], [x, h, .096], .048);
       for (const y of [.64, 2.11, h - .44]) caja(frente, m.hierro, x, y, .09, .134, .052, .148);
     }
-    if ((!rotulo || lado < 0) && anchoLado > 2.5 && azar() < .59) {
-      jardinera(frente, m, lado * 1.69, .4, .86 + azar() * .52, azar, italiana || nubia);
-    }
   }
   caja(frente, moldura, 0, 2.736, .075, 2.55, .172, .176);
   if ((italiana && !salida) || nubia) {
@@ -353,6 +350,11 @@ function edificio(raiz, b, estilo, m, azar, rotulo) {
 export function decoracionBarrio(mapa, ligero) {
   const estilo = mapa.estiloBarrio, m = materiales(estilo), g = new T.Group();
   const azar = aleatorio(4821);
+  const plantas = aleatorio(824);
+  for (const b of mapa.cajas) {
+    if (b.nombre === 'macetero de fachada')
+      jardinera(g, m, b.cx, b.cz, 1.1, plantas, estilo === 'positano' || estilo === 'nubia');
+  }
   // Una sola placa por recorrido, fijada a la fachada más cercana a su paso.
   const rotulos = new Map();
   for (const { nombre, paso: [x, z] } of mapa.rutas) {

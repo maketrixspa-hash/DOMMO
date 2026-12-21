@@ -7,29 +7,34 @@ const estilos = {
   kirribilli: { paredes: [0xbf7462, 0xefe1cc, 0xe1936c, 0xffe8c2], marco: 0x35524e, piso: 'asphalt_02', bruma: 0xcadbe2, agua: 0x468aa7 },
 };
 
-const texturas = new Map(), paletas = new Map();
+let texturas = new Map(), pendientes = new Map(), ahorroActivo = false;
+const paletas = new Map();
 const cargador = new T.TextureLoader();
-const pendientes = new Map();
 
 function textura(nombre, color = true) {
   if (texturas.has(nombre)) return texturas.get(nombre);
-  const url = import.meta.env.BASE_URL + 'barrios/' + nombre + '.webp';
+  const cache = texturas, cargas = pendientes;
+  const url = import.meta.env.BASE_URL + (ahorroActivo ? 'ahorro/' : 'barrios/') + nombre + '.webp';
   const mapa = new T.Texture();
+  if (!color) {
+    mapa.image = lienzo(1,1,ctx => { ctx.fillStyle='#8080ff'; ctx.fillRect(0,0,1,1); }).image;
+    mapa.needsUpdate = true;
+  }
   const pendiente = cargador.loadAsync(url).then(origen => {
     mapa.image = origen.image;
     mapa.needsUpdate = true;
   }).catch(() => {
     // Si el recurso falla se conserva el color base y se reintenta en la próxima carga.
-    texturas.delete(nombre);
+    cache.delete(nombre);
     mapa.image = lienzo(4, 4, ctx => {
       ctx.fillStyle = color ? '#dddddd' : '#8080ff';
       ctx.fillRect(0, 0, 4, 4);
     }).image;
     mapa.needsUpdate = true;
-  }).finally(() => pendientes.delete(nombre));
+  }).finally(() => cargas.delete(nombre));
   pendientes.set(nombre, pendiente);
   if (color) mapa.colorSpace = T.SRGBColorSpace;
-  mapa.anisotropy = 4;
+  mapa.anisotropy = ahorroActivo ? 2 : 4;
   if (nombre !== 'cielo') mapa.wrapS = mapa.wrapT = T.RepeatWrapping;
   texturas.set(nombre, mapa);
   return mapa;
@@ -40,17 +45,27 @@ export function aleatorio(semilla) {
 }
 
 // Solo se piden las superficies presentes en el barrio elegido.
-export async function prepararBarrio(id) {
+export async function prepararBarrio(id, ahorro = false, progresiva = false) {
+  if (ahorroActivo !== ahorro) {
+    ahorroActivo = ahorro;
+    texturas = new Map();
+    pendientes = new Map();
+    paletas.clear();
+  }
   const e = estilos[id];
   const fuentes = new Set([e.piso, 'rough_plaster_03', 'pavement_02', 'sandstone_blocks_05', 'wood_table_001']);
   if (id === 'kirribilli' || id === 'positano') fuentes.add('roof_tiles_14');
   if (id === 'kirribilli') fuentes.add('red_brick_03');
   const archivos = ['cielo'];
   for (const id of fuentes) archivos.push(id + '_diff', id + '_nor_gl');
-  await Promise.all(archivos.map(nombre => {
+  const cargar = nombre => {
     textura(nombre, !nombre.endsWith('_nor_gl'));
     return pendientes.get(nombre);
-  }));
+  };
+  if (!progresiva) return Promise.all(archivos.map(cargar));
+  await Promise.all(archivos.filter(n => !n.endsWith('_nor_gl')).map(cargar));
+  // Las normales usan temporalmente un píxel plano. La geometría y los colores ya están disponibles.
+  for (const n of archivos) if (n.endsWith('_nor_gl')) cargar(n);
 }
 
 function material(color, rugosidad = .84, metal = 0) {

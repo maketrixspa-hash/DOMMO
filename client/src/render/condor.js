@@ -1,3 +1,4 @@
+import { gestoFacial } from './detalle.js';
 import * as T from 'three';
 
 // Perfil de Cóndor en milímetros, desde el mentón. Cada fila define
@@ -51,8 +52,9 @@ export function geometriaCondor() {
 }
 
 export function rostroCondor(mapa) {
-  if (prototipo) return prototipo.clone();
+  if (prototipo?.material.map === mapa && prototipo) return prototipo.clone();
   const geo=geometriaCondor();
+  gestoFacial(geo,true);
   prototipo=new T.Mesh(geo,new T.MeshStandardMaterial({map:mapa,roughness:.7,
     emissiveMap:mapa,emissive:0xffffff,emissiveIntensity:.105,side:T.DoubleSide}));
   prototipo.name='Cóndor · rostro';

@@ -16,11 +16,12 @@ export function construirRejilla(mapa, celda = 0.25) {
       const x = minX + (ix + 0.5) * celda;
       let suelo = 0;
       for (const b of cajas) {
+        if (b.tipo === 'mobiliario') continue;
         if (b.y1 <= 2.5 && b.y1 > suelo && puntoDentroHuella(b, x, z)) suelo = b.y1;
       }
       let ok = true;
       for (const b of cajas) {
-        if (b.y1 <= suelo + JUGADOR.alturaPaso + 1e-4 || b.y0 >= suelo + JUGADOR.alturaDePie) continue;
+        if (b.y1 <= suelo + (b.tipo === 'mobiliario' ? 0 : JUGADOR.alturaPaso) + 1e-4 || b.y0 >= suelo + JUGADOR.alturaDePie) continue;
         if (huellaToca(b, x, z, JUGADOR.radio)) { ok = false; break; }
       }
       const i = iz * nx + ix;

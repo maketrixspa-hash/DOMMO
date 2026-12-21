@@ -1,3 +1,5 @@
+import { rayoMundo } from '../../../shared/geometria.js';
+import { alturaApoyo } from './detalle.js';
 import * as THREE from 'three';
 import { crearArma, crearCuchillo } from './arma.js';
 import { texturaDestello } from './texturas.js';
@@ -140,7 +142,20 @@ export class Personaje {
       huesos.push(cadera, rodilla, tobillo, hombro, codo, mano);
     }
     this.objetivoCaida ??= new THREE.Vector3();
+    const {x,y,z} = this.grupo.position, yaw = this.grupo.rotation.y;
+    let giro = 0, desnivel = 0;
+    if (this.mapa) {
+      let mejor = -Infinity;
+      for (const a of [0,1.38,-1.38,Math.PI]) {
+        const dx = Math.sin(yaw+a), dz = Math.cos(yaw+a);
+        const pared = rayoMundo(this.mapa.cajas, x,y+.45,z,dx,0,dz,1.42,b=>b.colision);
+        const nivel = alturaApoyo(this.mapa,x+dx*.8,y,z+dz*.8);
+        const valor = (pared?.t ?? 1.42)-Math.abs(nivel)-.06*Math.abs(a);
+        if (valor > mejor) { giro=a; desnivel=nivel; mejor=valor; }
+      }
+    }
     this.caida = {
+      giro, desnivel,
       inicio: new Map(huesos.map(h => [h, h.quaternion.clone()])),
       pelvis: this.cadera.position.clone(),
       lado: Math.abs(this.pasoLateral) > .4 ? Math.sign(this.pasoLateral) : Math.cos(this.fase) > 0 ? 1 : -1,
@@ -154,6 +169,9 @@ export class Personaje {
     const tramo = (desde, hasta) => THREE.MathUtils.smoothstep(t, desde, hasta);
     const doblar = tramo(0, .32);
     const suelo = tendido ? tramo(0,.31) : tramo(.16,.71);
+    this.pivote.rotation.y = suelo*this.caida.giro;
+    this.pivote.rotation.x = -suelo*this.caida.desnivel*Math.cos(this.caida.giro);
+    this.pivote.rotation.z = suelo*this.caida.desnivel*Math.sin(this.caida.giro);
     const golpe = tramo(.66,.76) * (1 - tramo(.76,.96));
     const soltar = tramo(.1,.85);
     const girar = (h, peso, x, y = 0, z = 0) => {
@@ -226,6 +244,7 @@ export class Personaje {
     const v = Math.hypot(this.pasoFrontal, this.pasoLateral);
     this.agachadoSuave = lerp(this.agachadoSuave, e.agachado ? 1 : (e.flexion ?? 0), k);
     this.aireSuave = lerp(this.aireSuave, e.enSuelo === false ? 1 : 0, k);
+    if (e.mapa) this.mapa = e.mapa;
     const marcha = this.marcha;
     if (!this.muerto) {
       marcha.fraccionTendido = THREE.MathUtils.clamp(marcha.fraccionTendido + (e.tendido ? dt / .32 : -dt / .39), 0, 1);
@@ -275,7 +294,20 @@ export class Personaje {
     // Los hombros absorben la zancada antes de que llegue a la cabeza.
     this.cuello.rotation.x = -.028 * zancada - .055 * marcha.impulso;
     this.cabeza.rotation.z = -.58 * ladeo - .56 * marcha.torsionSuelo;
-    this.cabeza.rotation.y = -.026 * zancada;
+    const giroAhora = this.grupo.rotation.y;
+    const giroPrevio = this.yawPrevio ?? giroAhora;
+    const diferencia = Math.atan2(Math.sin(giroAhora-giroPrevio),Math.cos(giroAhora-giroPrevio));
+    this.yawPrevio = giroAhora;
+    this.anticipacion = THREE.MathUtils.clamp((this.anticipacion ?? 0)*Math.exp(-9*dt) + diferencia*.59, -.34, .34);
+    const descanso = (1-marcha.actividad)*erguido;
+    this.cabeza.rotation.y = -.026*zancada + this.anticipacion + .058*descanso*Math.sin(this.t*1.25);
+    this.columna.rotation.x += .015*respirar*descanso;
+    this.columna.rotation.z += marcha.lateral*.034*amp;
+    const cara = this.rostro ?? this.cuerpo;
+    if (cara.morphTargetInfluences?.length) {
+      this.gesto = Math.max(this.sacudida, (this.gesto ?? 0)*Math.exp(-5*dt));
+      cara.morphTargetInfluences[0] = Math.min(1, this.gesto + .13*Math.abs(respirar)*amp);
+    }
     this.cabeza.rotation.x = pitch * .4 + .83 * inclinacion + 1.14 * pr;
     this.fusil.grupo.rotation.x = pitch * .4 + inclinacion + 1.36 * pr - .058 * carrera + .024 * zancada;
     // El arma queda fija respecto del cuerpo sin girar: su posición se lleva al marco girado del torso.
