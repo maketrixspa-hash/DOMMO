@@ -5,6 +5,29 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Publicados los cambios del usuario: calidades, Historial 3D, revancha con otro mapa y muebles con colisión · 21 de diciembre de 2026
+
+Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `d17500b`). La lista completa de mejoras está en [DOMMO-25-mejoras.md](../DOMMO-25-mejoras.md).
+- **Calidades:** perfiles Lite, Ahorro y Ultra, texturas reducidas (`client/public/ahorro/`), menos detalle a distancia, rivales e interiores que no se dibujan si están tapados, y memoria que se libera al salir del duelo.
+- **Partida:** Historial 3D con los últimos cinco duelos (`historial.html`), revancha votando otro mapa, efectos de daño, respiración y ambiente sonoro.
+- **Muebles con colisión (`shared/mapas/mobiliario.js`):** bancas, troncos, maceteros, mostradores, camas, cocinas y postes de luz bloquean el paso, y las balas los atraviesan. Hay focos en todos los mapas menos en Mall.
+
+**Comprobado:**
+- `npm test`: 227 de 227. La compilación funciona.
+- En los 16 mapas, los muebles no aíslan zonas y las apariciones siguen conectadas (búsqueda por el suelo con el radio del jugador, sin contar los pisos altos).
+- En el navegador: Kirribilli de día en Media, DUBAI de noche en Lite y Patio Ferroviario de noche en Media, sin errores de JavaScript.
+- Servidor del PC: lo iniciaron el usuario u otro proceso a las 15:53, después de los últimos cambios en `shared` (15:52). Este asistente no lo tocó.
+
+**Servidor en línea:** `VITE_SERVIDOR` apuntaba a un túnel apagado. Ahora apunta al túnel abierto hoy, `pubs-offering-reform-principles.trycloudflare.com`. Si ese túnel se cierra, hay que cambiar la variable y volver a desplegar.
+
+**Pendiente:**
+- Con internet lento, el relieve de muros y suelos no aparece en los barrios internacionales (`textura()` en `materialesBarrios.js` cambia el tamaño de una textura ya subida sin `dispose()`). Comprobado el 20 de diciembre; ese código no ha cambiado.
+- «Votar por otro mapa» aparece también al terminar una práctica, donde no hace nada (`.opcion` anula `hidden`).
+- Faltan las portadas de siete mapas en `client/public/portada/`, y el marcador dice «1 votos».
+- Sin probar: teléfonos, sonido y FPS reales por perfil.
+
+**Vercel:** despliegue `dpl_CvCgM6Z2ykgdyC6L7mXUsL6ZQXYA` en dommo-three.vercel.app.
+
 ### Publicada en Vercel la mejora de avisos, rendimiento, caídas, colisiones y ventanas · 15 de diciembre de 2026
 
 El usuario ya había subido a GitHub el commit `548e594` («DOMMO mejora avisos de amigos, rendimiento, caídas, colisiones y ventanas abiertas»), pero no estaba en Vercel. Este asistente solo lo probó y lo publicó.
