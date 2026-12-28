@@ -38,6 +38,7 @@ import { conectarInstalable } from './instalable.js';
 import { medirRendimiento, mostrarRendimiento } from './rendimiento.js';
 import { conectarPantallaCompleta } from './pantallaCompleta.js';
 import { conectarInicio } from './inicio.js';
+import { cambiarFondo } from './fondos.js';
 
 const $ = (s) => document.querySelector(s);
 const CLAVE = 'dommo.opciones.v1';
@@ -335,6 +336,7 @@ const desplazamientoPanel = new Map();
 function elegirModo(nuevo) {
   if (!$('#panel-domo').hidden && !$('#menu').hidden) desplazamientoPanel.set(modo, $('#menu').scrollTop);
   for (const [boton, origen] of origenAcciones) origen.after(boton);
+  if (nuevo !== modo || $('#panel-domo').hidden) void cambiarFondo($('#menu'));
   modo = nuevo;
   const privada = nuevo === 'linea', competitiva = nuevo === 'competitiva';
   const practica = nuevo === 'practica', mini = nuevo === 'minijuegos', torneos = nuevo === 'torneos';
@@ -403,7 +405,10 @@ function entrenar(tipo) {
 }
 
 function mostrarPortada() {
-  if (!$('#panel-domo').hidden) desplazamientoPanel.set(modo, $('#menu').scrollTop);
+  if (!$('#panel-domo').hidden) {
+    desplazamientoPanel.set(modo, $('#menu').scrollTop);
+    void cambiarFondo($('#menu'));
+  }
   $('#portada-domo').hidden = false;
   void pintarActividad(); // equipamiento recién elegido y gente buscando
   $('#panel-domo').hidden = true;

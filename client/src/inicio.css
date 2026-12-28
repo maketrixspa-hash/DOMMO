@@ -2,6 +2,7 @@
 #menu {
   --riel: 60px;
   --borde-vidrio: #ffffff1f;
+  --fondo-portada: url('/portada/domo-atacama.webp'); --fondo-pos: 72% 22%; --fondo-pos-vertical: 73% 20%; /* fondos.js los va cambiando */
   display: grid; grid-template-rows: auto; grid-template-columns: minmax(0, 1fr);
   padding-left: calc(var(--riel) + env(safe-area-inset-left, 0px));
 }
@@ -9,7 +10,7 @@
 .menu-imagen {
   background: linear-gradient(90deg, #160d1bce, #21112161 40%, transparent 74%),
     linear-gradient(0deg, #140d17a3, transparent 35%),
-    url('/portada/domo-2030.webp') 80% 14% / cover;
+    var(--fondo-portada) var(--fondo-pos) / cover;
 }
 
 /* ---------- riel izquierdo ---------- */
@@ -136,7 +137,7 @@
   .menu-imagen {
     background: linear-gradient(0deg, #110c19f2 0%, #190c1ba8 42%, transparent 72%),
       linear-gradient(115deg, #0e0918a8, transparent 40%),
-      url('/portada/domo-2030.webp') 85% 10% / cover;
+      var(--fondo-portada) var(--fondo-pos-vertical) / cover;
   }
   .perfil-inicio { flex-direction: column; align-items: flex-start; gap: 0; }
   .accion-inicio { align-self: end; width: min(100%, 384px); }

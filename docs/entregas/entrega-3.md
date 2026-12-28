@@ -5,6 +5,18 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Portada nueva con fondos que van cambiando · 27 de diciembre de 2026
+
+Pedido del usuario: una imagen como su referencia (soldado con parche de Chile, domo y cordillera al atardecer) de fondo en el inicio, y dos más hechas en Gemini para ir variando al cambiar de pantalla.
+
+- **Imagen nueva:** `client/public/portada/domo-atacama.webp` (1920 px de ancho, 109 KB). Creada con GPT Image 2 desde Higgsfield, solo con una descripción escrita: la referencia no se subió a ningún servicio. Usó los 0,5 créditos gratis que quedaban.
+- **Dónde está:** inicio, intro, ingreso y encabezado de los paneles del menú, en lugar de `domo-2030.webp`, que se conserva en la carpeta.
+- **Fondos que cambian:** `client/src/fondos.js` pasa al siguiente fondo al abrir un panel, al cambiar de panel o al volver al inicio. Espera a que la imagen esté descargada antes de mostrarla. Para sumar una, se agrega el archivo y una línea en `FONDOS`.
+- **Segunda imagen:** `client/public/portada/domo-patagonia.webp` (1344 px de ancho, 77 KB), una soldado en la Patagonia nevada. Creada en Gemini con la cuenta del usuario, solo con una descripción escrita.
+- **Tercera imagen:** `client/public/portada/domo-puerto.webp` (1344 px de ancho, 74 KB), un soldado de noche frente a los cerros de un puerto. También creada en Gemini.
+
+**Comprobado:** inicio a 1366×768, 768×1024, 844×390 y 375×812, e intro a 1366×768. Las tres imágenes se revisaron en el inicio, y las de Gemini también en celular de pie y acostado. El fondo cambia en orden al ir y volver entre inicio y paneles. Pasan las 233 pruebas y la compilación. No se probó en un teléfono real.
+
 ### Juego en línea encendido otra vez · 27 de diciembre de 2026
 
 Pedido del usuario: «Sí, enciéndelo». El servidor del PC y el túnel anterior estaban apagados.

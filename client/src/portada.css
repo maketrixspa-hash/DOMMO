@@ -75,7 +75,7 @@
 
 #intro-2030 { z-index: 40; overflow: hidden; isolation: isolate; background: #0d100d; align-items: center; padding: 0; }
 .intro-fondo {
-  background: radial-gradient(ellipse at center, #090d09d4 5%, #10130f52 70%), url('/portada/domo-2030.webp') 62% center / cover;
+  background: radial-gradient(ellipse at center, #090d09d4 5%, #10130f52 70%), url('/portada/domo-atacama.webp') 62% center / cover;
   animation: intro-camara 4s both ease-out;
 }
 .intro-fondo::before {

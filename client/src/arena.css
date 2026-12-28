@@ -68,7 +68,7 @@ body.juego:not(.en-partida) { touch-action: pan-y; }
 .panel-cabecera {
   align-items: end; padding: clamp(21px, 5vw, 58px) clamp(14px, 3vw, 28px) 20px;
   min-height: 200px; margin: 0 0 13px; border-bottom: 5px solid var(--arena-coral);
-  background: linear-gradient(90deg, #240e2af5, #27162ab0 53%, #3e20392e), url('/portada/domo-2030.webp') 65% 13% / cover;
+  background: linear-gradient(90deg, #240e2af5, #27162ab0 53%, #3e20392e), var(--fondo-portada) var(--fondo-pos) / cover;
 }
 .panel-cabecera h2 { max-width: 760px; font-size: clamp(35px, 6.9vw, 86px); line-height: .95; }
 #panel-descripcion { margin: 9px 0 0; color: var(--arena-texto); font-size: clamp(13px, 1.5vw, 18px); }
@@ -118,7 +118,7 @@ button:disabled { opacity: .48; }
 #carga-duelo { background-image: linear-gradient(0deg, #241128fb 3%, #26112cb3 44%, #55274422), var(--imagen-carga, url('/portada/patio-sur.webp')); }
 #carga-detalle, #carga-estado { color: var(--arena-texto); }
 #intro-2030 { background: var(--arena-tinta); }
-.intro-fondo { background-image: radial-gradient(ellipse at center, #27152ad4, #3b18364f 70%), url('/portada/domo-2030.webp'); }
+.intro-fondo { background-image: radial-gradient(ellipse at center, #27152ad4, #3b18364f 70%), url('/portada/domo-atacama.webp'); }
 .arena-jugadores { list-style: none; padding: 0; display: grid; gap: 5px; max-width: 560px; }
 .arena-jugadores li { display: grid; gap: 2px; background: #2b1b31de; border-left: 3px solid var(--arena-coral); padding: 5px 10px; }
 .arena-jugadores small { color: var(--arena-secundario); }
@@ -326,7 +326,7 @@ button:disabled { opacity: .48; }
 #pantalla-cuenta.puerta {
   align-items: flex-start; justify-content: flex-start;
   padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: linear-gradient(90deg, #1b1323f5 0%, #1b1323d9 46%, #1b1323a6 100%), url('/portada/domo-2030.webp') 65% center / cover, var(--arena-fondo);
+  background: linear-gradient(90deg, #1b1323f5 0%, #1b1323d9 46%, #1b1323a6 100%), url('/portada/domo-atacama.webp') 70% 25% / cover, var(--arena-fondo);
 }
 #pantalla-cuenta.puerta .menu-cuenta {
   margin: auto; width: min(860px, 100%); max-height: none; overflow: visible; padding: 0;
