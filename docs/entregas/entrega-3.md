@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Mapa y arma dentro de la sala, e invitar amigos con «+» · 28 de diciembre de 2026
 
-**Sin publicar todavía.** Cambia la página y el servidor: hay que publicar en Vercel y reiniciar el servidor del PC juntos.
+**Publicado el 28 de diciembre de 2026** (`06beab1`) en https://dommo-three.vercel.app, con el servidor del PC reiniciado. En línea se comprobó una sala entre dos invitados sin cuenta: crear, unirse y ver al instante el cambio de mapa y arma. La invitación entre amigos se probó en el servidor local, no en línea, porque necesita dos cuentas.
 
 **La sala**
 
