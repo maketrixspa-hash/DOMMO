@@ -1,5 +1,5 @@
 // Menú de amigos: arriba la sala de espera (crearla, unirse con un código, ver quién está), y abajo los amigos y
-// las solicitudes. «Invitar» funciona siempre: si no hay sala, la crea y manda la invitación. La página pregunta al servidor cada 5 s
+// las solicitudes. «Invitar» funciona siempre: si no hay sala, la crea y manda la invitación. La página pregunta al servidor cada 3 s
 // mientras está abierta; con eso también avisa que sigues conectado. Las invitaciones llegan como aviso.
 import { api, cuentaActual, alCambiarCuenta, textoError } from './cuenta.js';
 import { regionChile } from '../../shared/regiones.js';
@@ -9,7 +9,7 @@ import { htmlMedalla, htmlPerfil } from './insignias.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const INTERVALO = 5_000;
+const INTERVALO = 3_000;
 const ESTADOS = {
   jugando: ['En un duelo', 'jugando'], en_sala: ['En una sala', 'sala'], buscando: ['Buscando rival', 'buscando'],
   conectado: ['Conectado', 'conectado'], desconectado: ['Desconectado', 'desconectado'],
@@ -66,10 +66,20 @@ export function conectarAmigos(conexion) {
       case 'quitar':
         if (confirm(`¿Quitar a ${alias} de tus amigos?`)) await accion('amigos/quitar', { alias }, `${alias} ya no está en tu lista.`);
         break;
-      case 'invitar': await invitar(alias, b); break;
+      case 'invitar': await invitar(alias, mensaje); break;
       case 'unirse': unirse(datos?.invitaciones.find((i) => i.de === alias)); break;
       case 'perfil': cerrarAmigos(); opcionesConexion?.verPerfil?.(alias); break;
     }
+  });
+  $('#abrir-lista-sala').onclick = () => { listaAbierta = !listaAbierta; pintarAmigosSala(); };
+  $('#amigos-sala').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mas]');
+    if (b) void invitar(b.dataset.mas, (texto, bien) => { if (!bien) opcionesConexion?.aviso?.(texto); });
+    else if (e.target.closest('[data-ver-amigos]')) { listaAbierta = false; pintarAmigosSala(); abrirAmigos(); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (listaAbierta && !e.target.closest('#amigos-sala')) { listaAbierta = false; pintarAmigosSala(); } });
+  $('#amigos-sala').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && listaAbierta) { e.stopPropagation(); listaAbierta = false; pintarAmigosSala(); $('#abrir-lista-sala').focus(); }
   });
   alCambiarCuenta((c) => {
     $('#abrir-amigos').hidden = !c;
@@ -89,6 +99,7 @@ export function abrirAmigos() {
   $('#pantalla-amigos').hidden = false;
   mensaje('');
   vista = datos?.recibidas.length && !datos.invitaciones.length ? 'agregar' : 'amigos';
+  formato = opcionesConexion?.formato?.() ?? formato;
   pintarFormato();
   pintarEscuadra();
   pintar();
@@ -100,6 +111,7 @@ export function cerrarAmigos() { $('#pantalla-amigos').hidden = true; }
 function recibirLista(lista) {
   const anterior = datos;
   datos = lista;
+  for (const i of [...lista.invitaciones, ...(lista.invitados ?? [])]) i.hasta = performance.now() + (i.resta ?? 0);
   const solicitud = lista.recibidas.some(alias => !anterior?.recibidas.includes(alias));
   const agregado = anterior && lista.amigos.some(a => !anterior.amigos.some(b => b.alias === a.alias));
   if (solicitud || agregado) opcionesConexion?.sonar?.('amistad');
@@ -114,6 +126,7 @@ async function actualizar() {
     recibirLista(lista);
   } catch { return; }
   pintarInsignia();
+  pintarAmigosSala();
   if (!$('#pantalla-amigos').hidden) { pintarEscuadra(); pintar(); }
 }
 
@@ -130,31 +143,82 @@ async function accion(ruta, cuerpo, ok) {
   } catch (e) { mensaje(error(e)); }
 }
 
-async function invitar(alias, boton) {
-  boton.disabled = true;
-  let codigo = opcionesConexion?.salaParaInvitar?.();
-  if (!codigo) {
-    const problema = opcionesConexion?.crearSala?.(formato === 2);
-    if (problema) { mensaje(problema); boton.disabled = false; return; }
-    mensaje('Creando la sala…', true);
-    for (let i = 0; i < 80 && !(codigo = opcionesConexion.salaParaInvitar()); i++) await new Promise((r) => setTimeout(r, 100));
-    if (!codigo) { mensaje('No se pudo crear la sala. Intenta de nuevo.'); boton.disabled = false; return; }
-  }
+async function invitar(alias, decir) {
+  if (invitando.has(alias)) return;
+  invitando.add(alias);
   try {
+    let codigo = opcionesConexion?.salaParaInvitar?.();
+    if (!codigo) {
+      const problema = opcionesConexion?.crearSala?.(formato === 2);
+      if (problema) { decir(problema); return; }
+      decir('Creando la sala…', true);
+      for (let i = 0; i < 80 && !(codigo = opcionesConexion.salaParaInvitar()); i++) await new Promise((r) => setTimeout(r, 100));
+      if (!codigo) { decir('No se pudo crear la sala. Intenta de nuevo.'); return; }
+    }
     const r = await api('amigos/invitar', { alias, codigo });
     opcionesConexion?.sonar?.('invitacion');
-    invitados.set(alias, { codigo, hasta: Date.now() + 8_000 }); // el servidor no acepta otra antes de 8 s
-    setTimeout(pintar, 8_100);
-    pintar();
-    mensaje(r.estado === 'desconectado' ? `Invitación enviada. ${alias} no está conectado: la verá si entra en los próximos 2 minutos.` : `Invitación enviada a ${alias}.`, true);
-  } catch (e) { mensaje(error(e)); boton.disabled = false; }
+    decir(r.estado === 'desconectado' ? `Invitación enviada. ${alias} no está conectado: la verá si entra en los próximos 2 minutos.` : `Invitación enviada a ${alias}.`, true);
+    await actualizar();
+  } catch (e) { decir(error(e)); } finally { invitando.delete(alias); }
 }
-const invitados = new Map(); // alias → última invitación enviada
+const invitando = new Set(); // evita invitar dos veces con un doble toque
+
+// Invitación mía a esta sala que sigue esperando (o que acaban de rechazar).
+function invitacionA(alias) {
+  const codigo = opcionesConexion?.salaParaInvitar?.();
+  return (codigo && datos?.invitados?.find((i) => i.alias === alias && i.codigo === codigo && i.hasta > performance.now())) || null;
+}
+
+// ------------------------------------------------------------------ segundos que quedan
+const quedan = (i) => Math.max(0, Math.ceil((i.hasta - performance.now()) / 1000));
+let segundero = null;
+function contar() {
+  if (segundero) return;
+  segundero = setInterval(() => {
+    const cuentas = document.querySelectorAll('[data-hasta]');
+    let vencio = false;
+    for (const c of cuentas) {
+      const s = quedan({ hasta: Number(c.dataset.hasta) });
+      if (c.textContent !== String(s)) c.textContent = s;
+      if (!s) { vencio = true; c.closest('.aviso-invitacion')?.remove(); c.removeAttribute('data-hasta'); }
+    }
+    if (vencio) void actualizar();
+    if (!cuentas.length) { clearInterval(segundero); segundero = null; }
+  }, 250);
+}
+
+// ------------------------------------------------------------------ amigos en la sala: arriba a la derecha, con «+»
+let listaAbierta = false, amigosSalaPintados = '';
+export function pintarAmigosSala() {
+  const caja = $('#amigos-sala');
+  if (caja.hidden || !datos) { if (caja.hidden) { listaAbierta = false; amigosSalaPintados = ''; } return; }
+  const adentro = opcionesConexion?.sala?.()?.jugadores.map((j) => j.nombre) ?? [];
+  const amigos = datos.amigos.map((a) => ({ ...a, inv: invitacionA(a.alias), adentro: adentro.includes(a.alias) }));
+  const clave = JSON.stringify([listaAbierta, amigos.map((a) => [a.alias, a.imagen, a.estado, a.adentro, a.inv?.rechazada, a.inv?.vista, a.inv?.codigo])]);
+  if (clave === amigosSalaPintados) return;
+  amigosSalaPintados = clave;
+  // «+» para invitar; después, los segundos que le quedan para aceptar, o la equis si dijo que no.
+  const marca = (a) => (a.adentro ? '✓' : !a.inv ? '+' : a.inv.rechazada ? '✕' : a.inv.vista ? `<span data-hasta="${a.inv.hasta}">${quedan(a.inv)}</span>` : '…');
+  const detalle = (a) => (a.adentro ? 'En tu sala' : !a.inv ? ESTADOS[a.estado]?.[0] ?? '' : a.inv.rechazada ? 'No aceptó' : a.inv.vista ? 'Esperando respuesta' : 'Invitación enviada');
+  const ocupado = (a) => a.adentro || !!a.inv || a.estado === 'jugando';
+  const mas = (a, dentro) => `<button type="button" data-mas="${esc(a.alias)}" class="${a.inv?.rechazada ? 'rechazo' : a.inv ? 'espera' : ''}" ${ocupado(a) ? 'disabled' : ''} aria-label="${a.inv || a.adentro ? `${esc(a.alias)}: ${detalle(a)}` : `Invitar a ${esc(a.alias)}`}" title="${esc(a.alias)} · ${detalle(a)}">${dentro}<i class="mas">${marca(a)}</i></button>`;
+  const enfocado = caja.contains(document.activeElement) ? document.activeElement.dataset.mas : null;
+  caja.querySelector('.amigos-rapidos').innerHTML = amigos.filter((a) => !a.adentro && (a.inv || ['conectado', 'en_sala', 'buscando'].includes(a.estado))).slice(0, 3)
+    .map((a) => mas(a, htmlPerfil(a.alias, a.imagen))).join('');
+  $('#abrir-lista-sala').setAttribute('aria-expanded', String(listaAbierta));
+  const lista = $('#lista-sala');
+  lista.hidden = !listaAbierta;
+  lista.innerHTML = listaAbierta ? `${amigos.length ? `<ul>${amigos.map((a) => `<li class="${a.estado}">${htmlPerfil(a.alias, a.imagen)}<span><b>${esc(a.alias)}</b><small><i class="punto-estado ${ESTADOS[a.estado]?.[1] ?? ''}" aria-hidden="true"></i>${detalle(a)}</small></span>${mas(a, '')}</li>`).join('')}</ul>`
+    : '<p class="ayuda">Todavía no tienes amigos en DOMO.</p>'}<button type="button" data-ver-amigos>Agregar amigos</button>` : '';
+  if (enfocado) [...caja.querySelectorAll('[data-mas]')].find((b) => b.dataset.mas === enfocado)?.focus({ preventScroll: true });
+  contar();
+}
 
 function unirse(inv) {
   if (!inv) return;
   const problema = opcionesConexion?.unirse?.(inv);
   if (problema) { mensaje(problema); avisoInvitacion(inv, problema); return; }
+  if (!inv.de) return;
   void api('amigos/descartar', { alias: inv.de }).catch(() => {});
   datos.invitaciones = datos.invitaciones.filter((i) => i !== inv);
   cerrarAmigos();
@@ -171,6 +235,7 @@ function pintarFormato() {
 
 // Sala de espera: un puesto por jugador, con los libres a la vista. La sala avisa cada cambio; solo se redibuja si cambió algo.
 export function pintarEscuadra() {
+  pintarAmigosSala();
   if ($('#pantalla-amigos').hidden) return;
   const sala = opcionesConexion?.sala?.() ?? null;
   if (sala && sala.jugadores.length >= sala.cupo) { cerrarAmigos(); return; } // completa: a elegir bando y personaje
@@ -211,6 +276,8 @@ function pintarInsignia() {
 }
 
 function avisarInvitaciones() {
+  // Se cancelaron o vencieron: el aviso se va con ellas.
+  for (const caja of document.querySelectorAll('.aviso-invitacion')) if (!datos?.invitaciones.some((i) => i.de === caja.dataset.de)) caja.remove();
   for (const inv of datos?.invitaciones ?? []) {
     const clave = `${inv.de}:${inv.codigo}:${inv.creada}`;
     if (vistas.has(clave)) continue;
@@ -220,7 +287,7 @@ function avisarInvitaciones() {
   }
 }
 
-// Aviso que se queda hasta que lo responden (o vence la invitación).
+// Aviso con los segundos que quedan para aceptar.
 function avisoInvitacion(inv, nota = '') {
   document.querySelector(`.aviso-invitacion[data-de="${CSS.escape(inv.de)}"]`)?.remove();
   const caja = document.createElement('div');
@@ -229,11 +296,12 @@ function avisoInvitacion(inv, nota = '') {
   caja.setAttribute('role', 'alert');
   caja.innerHTML = `<p><b>${esc(inv.de)}</b> te invita a su sala ${inv.equipos ? '2 vs 2' : '1 vs 1'} · ${esc(MAPAS[inv.mapa]?.nombre ?? '')} · ${esc(ARMAS[inv.arma]?.nombre ?? '')}</p>
     ${nota ? `<p class="nota">${esc(nota)}</p>` : ''}
-    <div class="acciones"><button type="button" class="primario" data-si>Unirme</button><button type="button" data-no>Ahora no</button></div>`;
+    <div class="barra-invitacion" aria-hidden="true"><i style="--desde:${Math.min(1, quedan(inv) / 30)};animation-duration:${quedan(inv)}s"></i></div>
+    <div class="acciones"><button type="button" class="primario" data-si>Unirme · <span data-hasta="${inv.hasta}">${quedan(inv)}</span> s</button><button type="button" data-no>Ahora no</button></div>`;
   caja.querySelector('[data-si]').onclick = () => { caja.remove(); unirse(inv); };
-  caja.querySelector('[data-no]').onclick = () => { caja.remove(); void api('amigos/descartar', { alias: inv.de }).catch(() => {}); };
+  caja.querySelector('[data-no]').onclick = () => { caja.remove(); void api('amigos/descartar', { alias: inv.de, rechaza: true }).catch(() => {}); };
   document.body.append(caja);
-  setTimeout(() => caja.remove(), Math.max(5000, 120_000 - (Date.now() - inv.creada)));
+  contar();
 }
 
 function pintar() {
@@ -249,6 +317,7 @@ function pintar() {
   if (!datos) { caja.innerHTML = '<p class="ayuda">Cargando…</p>'; return; }
   const enfocado = caja.contains(document.activeElement) ? document.activeElement.dataset : null; // la lista se redibuja cada 5 s
   caja.innerHTML = vista === 'agregar' ? htmlSolicitudes() : htmlLista();
+  contar();
   if (enfocado?.accion) caja.querySelector(`[data-accion="${enfocado.accion}"][data-alias="${CSS.escape(enfocado.alias)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -258,21 +327,20 @@ const boton = (accion, alias, texto, resto = '') => `<button type="button" data-
 function htmlInvitaciones() {
   if (!datos.invitaciones.length) return '';
   return `<h3>Te invitan a su sala</h3><ul class="lista-amigos">${datos.invitaciones.map((i) => fila(i.de, datos.amigos.find((a) => a.alias === i.de)?.imagen,
-      `${i.equipos ? '2 vs 2' : '1 vs 1'} · ${esc(MAPAS[i.mapa]?.nombre ?? '')} · ${esc(ARMAS[i.arma]?.nombre ?? '')}`, boton('unirse', i.de, 'Unirme', 'class="primario"'), 'invitacion')).join('')}</ul>`;
+      `${i.equipos ? '2 vs 2' : '1 vs 1'} · ${esc(MAPAS[i.mapa]?.nombre ?? '')} · ${esc(ARMAS[i.arma]?.nombre ?? '')}`, boton('unirse', i.de, `Unirme · <span data-hasta="${i.hasta}">${quedan(i)}</span> s`, 'class="primario"'), 'invitacion')).join('')}</ul>`;
 }
 
 function htmlLista() {
   const partes = [];
   if (!datos.amigos.length) partes.push('<p class="ayuda">Todavía no tienes amigos en DOMO. Toca «Agregar y solicitudes» y escribe su alias.</p>');
   else {
-    const codigo = opcionesConexion?.salaParaInvitar?.();
     const adentro = opcionesConexion?.sala?.()?.jugadores.map((j) => j.nombre) ?? [];
     partes.push(`<ul class="lista-amigos">${datos.amigos.map((a) => {
       const [texto, clase] = ESTADOS[a.estado] ?? ESTADOS.desconectado;
-      const inv = invitados.get(a.alias), recien = inv && inv.codigo === codigo && inv.hasta > Date.now();
+      const inv = invitacionA(a.alias);
       const region = regionChile(a.region)?.nombre;
       return fila(a.alias, a.imagen, `<i class="punto-estado ${clase}" aria-hidden="true"></i>${texto} · ${htmlMedalla(a.rango?.id)}${esc(a.rango?.nombre ?? '')}${region ? ` · ${esc(region)}` : ''}`,
-        `${adentro.includes(a.alias) ? '<small class="en-tu-sala">En tu sala ✓</small>' : boton('invitar', a.alias, recien ? 'Invitado ✓' : 'Invitar', `${a.estado === 'desconectado' ? '' : 'class="primario"'} ${recien ? 'disabled' : ''}`)}
+        `${adentro.includes(a.alias) ? '<small class="en-tu-sala">En tu sala ✓</small>' : boton('invitar', a.alias, !inv ? 'Invitar' : inv.rechazada ? 'No aceptó' : inv.vista ? `Invitado · <span data-hasta="${inv.hasta}">${quedan(inv)}</span> s` : 'Invitado ✓', `${a.estado === 'desconectado' ? '' : 'class="primario"'} ${inv ? 'disabled' : ''}`)}
         ${boton('perfil', a.alias, 'Perfil')}${boton('quitar', a.alias, '✕', `class="quitar-amigo" aria-label="Quitar a ${esc(a.alias)}"`)}`, clase);
     }).join('')}</ul>`);
   }

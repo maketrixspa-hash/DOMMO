@@ -194,7 +194,7 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
     'POST /api/amigos/aceptar': async (req, b) => social.aceptar(requerirCuenta(req), String(b.alias ?? '')),
     'POST /api/amigos/quitar': async (req, b) => social.quitar(requerirCuenta(req), String(b.alias ?? '')),
     'POST /api/amigos/invitar': async (req, b) => social.invitar(requerirCuenta(req), String(b.alias ?? ''), b.codigo),
-    'POST /api/amigos/descartar': async (req, b) => social.descartar(requerirCuenta(req), String(b.alias ?? '')),
+    'POST /api/amigos/descartar': async (req, b) => social.descartar(requerirCuenta(req), String(b.alias ?? ''), b.rechaza === true),
     'POST /api/perfil/imagen': async (req, b) => cuentas.fijarImagen(requerirCuenta(req), b.imagen),
     'POST /api/perfil/region': async (req, b) => social.fijarRegion(requerirCuenta(req), b.region ?? null),
     'GET /api/ranking/regiones': async () => social.regiones(),

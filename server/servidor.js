@@ -19,7 +19,7 @@ import { Torneos } from './torneos.js';
 import { Progreso } from './progreso.js';
 import { Social } from './social.js';
 import { Duelo, RED, limitarDatosRival } from '../shared/duelo.js';
-import { admiteEquipos } from '../shared/equipos.js';
+import { admiteEquipos, SEGUNDOS_ELECCION_PRIVADA } from '../shared/equipos.js';
 import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
 import { semanaDe } from '../shared/progreso.js';
 import { ARMA, esArma } from '../shared/constantes.js';
@@ -148,11 +148,12 @@ export function crearServidor({
     }
   }
 
-  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false, equipos = false, eleccion = false } = {}) {
+  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false, equipos = false, eleccion = false, segundosEleccion } = {}) {
     const codigo = nuevoCodigo();
+    const armaElegida = arma; // vuelve a usarse si la sala pasa de un mapa de francotirador a otro
     arma = MAPAS[mapa]?.soloArma ?? arma; // mapas de francotirador: el arma la fija el mapa
     const sala = {
-      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31), equipos, eleccion,
+      codigo, arma, armaElegida, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31), equipos, eleccion, segundosEleccion,
         aparicionesCercanas: aparicionesCercanas && !aporte && !publica }),
       conexiones: new Map(), tokens: new Map(), cuentas: new Map(), vaciaDesde: null, creada: Date.now(),
       apuesta: aporte ? { aporte, ...desglose(aporte), confirmados: new Set(), estado: 'pendiente' } : null,
@@ -166,6 +167,23 @@ export function crearServidor({
     return sala;
   }
 
+  // Mapa y arma se eligen dentro de la sala privada: decide quien la creó (o quien lleva más tiempo en ella).
+  // Con apuesta, solo mientras está solo: quien se une acepta la apuesta viendo el mapa y el arma.
+  function ajustarSala(sala, con, m) {
+    const d = sala.duelo;
+    if (sala.publica || sala.torneo || d.jugadores[0]?.id !== con.id || (sala.apuesta && d.jugadores.length > 1)) return;
+    const mapa = m.mapa ?? sala.mapa;
+    if (!mapasHabilitados().includes(mapa) || (d.equipos && !admiteEquipos(MAPAS[mapa]))) return;
+    const armaElegida = m.arma ?? sala.armaElegida;
+    if (!esArma(armaElegida)) return;
+    const arma = MAPAS[mapa].soloArma ?? armaElegida;
+    if (mapa === sala.mapa && arma === sala.arma) return;
+    const ahora = Date.now();
+    if (ahora - (con.ajusteDesde ?? 0) > 1000) { con.ajusteDesde = ahora; con.ajustes = 0; }
+    if (++con.ajustes > 10) return;
+    if (d.ajustar(con.id, { mapa: MAPAS[mapa], arma })) Object.assign(sala, { mapa, arma, armaElegida });
+  }
+
   const apuestaPublica = (sala) => sala.apuesta && {
     aporte: sala.apuesta.aporte, pozo: sala.apuesta.pozo, comision: sala.apuesta.comision, pago: sala.apuesta.pago,
     porcentaje: sala.apuesta.porcentaje, confirmados: sala.apuesta.confirmados.size, estado: sala.apuesta.estado,
@@ -176,7 +194,7 @@ export function crearServidor({
     const id = `j${siguienteId++}`;
     sala.duelo.agregar({ id, nombre: con.cuenta ? al.datos.cuentas[con.cuenta].alias : datos.nombre, personaje: datos.personaje,
       control: datos.control, arma: sala.arma, requiereCarga: datos.carga === true });
-    if (datos.eleccion !== true) sala.duelo.jugador(id).elegido = true; // versión sin pantalla de elección: no hace esperar al resto
+    if (datos.eleccion !== true) Object.assign(sala.duelo.jugador(id), { elegido: true, sinEleccion: true }); // versión sin pantalla de elección: no hace esperar al resto
     if (con.cuenta) sala.cuentas.set(id, con.cuenta);
     const token = randomBytes(18).toString('base64url');
     sala.tokens.set(token, id);
@@ -484,7 +502,7 @@ export function crearServidor({
           if (!aporteValido(aporte)) return con.enviar({ t: 'error', motivo: 'apuesta_monto' });
           if (billeteras.saldo(con.cuenta).disponible < aporte) return con.enviar({ t: 'error', motivo: 'saldo_insuficiente' });
         }
-        const s = crearSala(arma, { mapa, aporte, equipos, eleccion: m.eleccion === true, aparicionesCercanas: m.aparicionesCercanas === true });
+        const s = crearSala(arma, { mapa, aporte, equipos, eleccion: m.eleccion === true, segundosEleccion: SEGUNDOS_ELECCION_PRIVADA, aparicionesCercanas: m.aparicionesCercanas === true });
         if (s.apuesta) s.apuesta.confirmados.add(con.cuenta); // quien crea confirmó el desglose al crear
         entrarSala(s, con, m);
         break;
@@ -510,8 +528,8 @@ export function crearServidor({
         const s = salas.get(String(m.codigo || '').toUpperCase().trim());
         if (!s || s.publica || s.torneo) return con.enviar({ t: 'error', motivo: 'sala_inexistente' });
         if (s.duelo.completa) return con.enviar({ t: 'error', motivo: 'sala_llena' });
-        // En un mapa de solo francotirador se entra con el arma del mapa, sin pedir cambiarla.
-        if (s.arma !== arma && !MAPAS[s.mapa]?.soloArma) return con.enviar({ t: 'error', motivo: 'arma_distinta', arma: s.arma });
+        // Se juega con el arma de la sala. Solo la versión sin elección en la sala necesita traer la misma.
+        if (m.eleccion !== true && s.arma !== arma && !MAPAS[s.mapa]?.soloArma) return con.enviar({ t: 'error', motivo: 'arma_distinta', arma: s.arma });
         if (s.apuesta && !con.cuenta) return con.enviar({ t: 'error', motivo: 'apuesta_sin_cuenta' });
         if (con.cuenta && [...s.cuentas.values()].includes(con.cuenta)) return con.enviar({ t: 'error', motivo: 'misma_cuenta' });
         entrarSala(s, con, m);
@@ -536,6 +554,7 @@ export function crearServidor({
         if (sala && Array.isArray(m.e)) for (const e of m.e.slice(0, 20)) sala.duelo.entrada(con.id, e);
         break;
       case 'elegir': sala?.duelo.elegir(con.id, m); break; // bando, personaje y «Listo» en la sala
+      case 'ajustar': if (sala) ajustarSala(sala, con, m); break; // mapa y arma de la sala privada
       case 'iniciar': // sala privada 2 vs 2 que parte con tres
         if (sala && !sala.publica && !sala.torneo && sala.duelo.iniciarConTres(con.id)) registro(`[sala ${sala.codigo}] ${con.id} inicia con 3 jugadores`);
         break;

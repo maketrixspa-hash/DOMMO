@@ -8,7 +8,7 @@ import { resolverAtaque, direccionDisparo } from './impactos.js';
 import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
 import { GRANADAS, CUENTA_OBJETO, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
 import { zonaEn, puntoBomba } from './mapas/construir.js';
-import { aparicionEquipo, bandoDe, personajeDeBando, BANDOS, SEGUNDOS_ELECCION } from './equipos.js';
+import { aparicionEquipo, bandoDe, personajeDeBando, BANDOS, SEGUNDOS_ELECCION, SEGUNDOS_TRAS_CAMBIO } from './equipos.js';
 
 export const RED = {
   hz: 60, // pasos de simulación por segundo (iguales en cliente y servidor)
@@ -32,7 +32,7 @@ export const ANTITRAMPAS = { giroBrusco: 1.1, ticksEnganche: 2, enganchesParaMar
 const nuevasMarcas = () => ({ enganches: 0, impactosCabeza: 0, impactos: 0 });
 
 export class Duelo {
-  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false, equipos = false, eleccion = false }) {
+  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false, equipos = false, eleccion = false, segundosEleccion = SEGUNDOS_ELECCION }) {
     this.mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian por duelo
     this.puntoBomba = puntoBomba(mapa);
     this.equipos = equipos;
@@ -40,7 +40,8 @@ export class Duelo {
     // Con elección, la sala no carga la arena hasta que todos escogen bando y personaje (o se acaba el tiempo).
     this.eleccion = eleccion;
     this.eligiendo = eleccion;
-    this.tEleccion = SEGUNDOS_ELECCION;
+    this.segundosEleccion = segundosEleccion;
+    this.tEleccion = segundosEleccion;
     this.aparicionesCercanas = !equipos && aparicionesCercanas;
     this.azar = azarConSemilla(semilla);
     this.jugadores = [];
@@ -121,6 +122,22 @@ export class Duelo {
     this.acomodar();
     if (BANDOS[j.lado].personajes.includes(personaje)) j.personaje = personaje;
     if (typeof listo === 'boolean') j.elegido = listo;
+    return true;
+  }
+
+  // Quien creó la sala cambió el mapa o el arma: todos reaparecen y los demás confirman otra vez, con tiempo para verlo.
+  ajustar(id, { mapa, arma }) {
+    if (!this.eligiendo || this.fase !== 'espera') return false;
+    if (mapa.id !== this.mapa.id) {
+      this.mapa = clonarMundo(mapa);
+      this.puntoBomba = puntoBomba(mapa);
+    }
+    for (const j of this.jugadores) {
+      j.armaPrincipal = armaPorId(arma).id;
+      if (j.id !== id && !j.sinEleccion) j.elegido = false;
+      this.colocar(j);
+    }
+    this.tEleccion = Math.max(this.tEleccion, SEGUNDOS_TRAS_CAMBIO);
     return true;
   }
 
@@ -340,7 +357,7 @@ export class Duelo {
     this.tick++;
     if (this.fase === 'espera') {
       if (this.eligiendo) {
-        if (!this.completa || this.bloqueado) this.tEleccion = SEGUNDOS_ELECCION;
+        if (!this.completa || this.bloqueado) this.tEleccion = this.segundosEleccion;
         else if ((this.tEleccion -= PASO) <= 0 || this.jugadores.every(j => j.elegido)) {
           this.eligiendo = false;
           for (const j of this.jugadores) j.quiere = null;

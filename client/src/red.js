@@ -108,6 +108,8 @@ export class Red extends EventTarget {
   cruzado(valor) { return this.#enCola && this.#socket?.readyState === WebSocket.OPEN && this.#enviar({ t: 'cruzado', valor }); }
   // Sala: bando ('A' militares, 'B' terroristas), personaje y «Listo».
   elegir(cambio) { return this.conectado && this.#enviar({ t: 'elegir', ...cambio }); }
+  // Quien creó la sala privada: mapa y arma para todos.
+  ajustar(cambio) { return this.conectado && this.#enviar({ t: 'ajustar', ...cambio }); }
   iniciarConTres() { return this.conectado && this.#enviar({ t: 'iniciar' }); }
   listo(rival) { return this.conectado && this.#enviar({ t: 'listo', rival }); }
   informarCarga(rival, estado) { return this.conectado && this.#enviar({ t: 'carga_estado', rival, estado }); }

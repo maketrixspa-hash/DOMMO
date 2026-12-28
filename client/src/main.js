@@ -1,5 +1,5 @@
 // Menú, opciones guardadas y arranque del prototipo.
-import { admiteEquipos, BANDOS } from '../../shared/equipos.js';
+import { admiteEquipos, BANDOS, personajeDeBando } from '../../shared/equipos.js';
 import { MAPAS, rotacionCompetitiva, armaDelMapa } from '../../shared/mapas/index.js';
 import { semanaDe } from '../../shared/progreso.js';
 import { HORAS, CLIMAS, horaDeCodigo } from './render/ambiente.js';
@@ -31,7 +31,7 @@ import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
 import { historial } from './archivo.js';
 import { conectarRepeticion } from './repeticion.js';
 import { conectarTorneos } from './torneos.js';
-import { conectarAmigos, abrirAmigos, cerrarAmigos, pintarEscuadra, avisarAmigos } from './amigos.js';
+import { conectarAmigos, abrirAmigos, cerrarAmigos, pintarEscuadra, pintarAmigosSala, avisarAmigos } from './amigos.js';
 import { htmlMedalla } from './insignias.js';
 import { conectarRankingRegional } from './rankingRegional.js';
 import { conectarCartelEvento, eventoVigente } from './evento.js';
@@ -62,14 +62,16 @@ const calidadEnlace = params.get('calidad');
 const controlesEnlace = params.get('controles');
 const mapaEnlace = params.get('mapa');
 const personajeEnlace = params.get('personaje');
-if (esArma(armaEnlace)) opciones.arma = armaEnlace;
+// El enlace de una sala no cambia lo que uno tiene elegido: el mapa y el arma son los de la sala.
+const enlaceDeSala = params.has('sala');
+if (!enlaceDeSala && esArma(armaEnlace)) opciones.arma = armaEnlace;
 if (calidadEnlace === 'auto' || Object.hasOwn(CALIDADES, calidadEnlace)) opciones.calidad = calidadEnlace;
 if (['auto', 'pc', 'tactil'].includes(controlesEnlace)) opciones.controles = controlesEnlace;
-if (MAPAS[mapaEnlace]?.habilitado) opciones.mapa = mapaEnlace;
+if (!enlaceDeSala && MAPAS[mapaEnlace]?.habilitado) opciones.mapa = mapaEnlace;
 if (Object.hasOwn(PERFILES, personajeEnlace)) opciones.personaje = personajeEnlace;
 
 const panelArena = {
-  linea: ['Sala privada', '1 vs 1 · 2 vs 2', 'Elige el formato y comparte el código.', ['crear-sala', 'unirse-sala']],
+  linea: ['Sala privada', '1 vs 1 · 2 vs 2', 'Crea la sala y elige adentro el mapa, el arma y tu personaje.', ['crear-sala', 'unirse-sala']],
   competitiva: ['Entra al duelo', 'Competitivo · 1 vs. 1', 'Elige tu arma. Tu rival juega con la misma.', ['buscar-rival']],
   practica: ['Entrena en la arena', 'Academia', 'Practica una habilidad y compara tu próxima marca.', ['jugar', 'continuar']],
   minijuegos: ['Minijuegos', 'Academia', 'Prueba tu marca o invita a un rival.', ['minijuego-solo']],
@@ -83,6 +85,8 @@ for (const [, , , botones] of Object.values(panelArena)) for (const id of botone
 }
 
 // ----------------------------------------------------------------- menú
+const imagenArma = (id) => `${import.meta.env.BASE_URL}armas/${id}.webp`;
+const detalleArma = (a) => `${a.automatico ? 'Automática' : 'Semiautomática'} · ${RETROCESO[a.id].nombre}`;
 const imagenMapa = (id) => `${import.meta.env.BASE_URL}portada/${id === 'patio_ferroviario' ? 'patio-sur' : id === 'mapa_propio' ? 'torre-de-agua' : id.replaceAll('_', '-')}.webp`;
 function tarjetas(contenedor, items, clave) {
   contenedor.innerHTML = '';
@@ -102,7 +106,7 @@ if (!MAPAS[opciones.mapa]?.habilitado) opciones.mapa = 'patio_ferroviario';
 tarjetas($('#mapas'), Object.values(MAPAS).map((m) => ({ id: m.id, nombre: m.nombre, detalle: m.habilitado ? m.resumen : 'Próximamente', deshabilitado: !m.habilitado })), 'mapa');
 if (!esArma(opciones.arma)) opciones.arma = 'm4a1';
 if (!Object.hasOwn(PERFILES, opciones.personaje)) opciones.personaje = 'vega';
-tarjetas($('#armas'), Object.values(ARMAS).map((a) => ({ id: a.id, nombre: a.nombre, detalle: `${a.automatico ? 'Automática' : 'Semiautomática'} · ${RETROCESO[a.id].nombre}` })), 'arma');
+tarjetas($('#armas'), Object.values(ARMAS).map((a) => ({ id: a.id, nombre: a.nombre, detalle: detalleArma(a) })), 'arma');
 tarjetas($('#personajes'), Object.values(PERFILES).map((p) => ({ id: p.id, nombre: p.nombre, detalle: p.rol })), 'personaje');
 document.querySelectorAll('[data-lado]').forEach((b) => { b.onclick = () => { opciones.lado = b.dataset.lado; guardar(); marcar(); }; });
 document.querySelectorAll('[data-rival]').forEach((b) => { b.onclick = () => { opciones.rival = b.dataset.rival; guardar(); marcar(); }; });
@@ -116,12 +120,16 @@ function formatoPrivado(equipos) {
   $('#apariciones-cercanas').parentElement.hidden = equipos;
   marcar();
 }
-$('#sala-individual').onclick = () => formatoPrivado(false);
-$('#sala-equipos').onclick = () => formatoPrivado(true);
+function recordarFormato(equipos) { opciones.equipos = equipos; guardar(); formatoPrivado(equipos); }
+$('#sala-individual').onclick = () => recordarFormato(false);
+$('#sala-equipos').onclick = () => recordarFormato(true);
+// La sala parte con el último mapa usado en ese formato: el 2 vs 2 solo admite los grandes y recuerda el suyo.
+function mapaDeSala(equipos) {
+  if (!equipos) return opciones.mapa;
+  return [opciones.mapaEquipos, opciones.mapa].find((id) => admiteEquipos(MAPAS[id])) ?? Object.values(MAPAS).find(admiteEquipos).id;
+}
 function marcar() {
   const equipos = salaEnEquipos();
-  if (equipos && !admiteEquipos(MAPAS[opciones.mapa])) opciones.mapa = Object.values(MAPAS).find(admiteEquipos).id;
-  for (const b of document.querySelectorAll('#mapas [data-mapa]')) b.hidden = equipos && !admiteEquipos(MAPAS[b.dataset.mapa]);
   if (modo === 'linea') $('#crear-sala').textContent = equipos ? 'Crear sala 2 vs 2' : 'Crear sala 1 vs 1';
   for (const k of ['mapa', 'personaje', 'arma', 'lado', 'rival', 'minijuego']) document.querySelectorAll(`[data-${k}]`).forEach((b) => {
     const activo = b.dataset[k] === opciones[k];
@@ -129,15 +137,16 @@ function marcar() {
     b.setAttribute('aria-pressed', activo);
   });
   // En práctica y salas privadas, un mapa de solo francotirador fija el arma.
-  const arma = $('#mapas').hidden ? opciones.arma : armaDelMapa(MAPAS[opciones.mapa], opciones.arma);
+  const mapaElegido = modo === 'linea' ? mapaDeSala(equipos) : opciones.mapa;
+  const arma = $('#mapas').hidden ? opciones.arma : armaDelMapa(MAPAS[mapaElegido], opciones.arma);
   const equipo = `${PERFILES[opciones.personaje].nombre} · ${ARMAS[arma].nombre}`;
-  const mapa = $('#mapas').hidden ? '' : ` · ${MAPAS[opciones.mapa].nombre}`;
+  const mapa = $('#mapas').hidden ? '' : ` · ${MAPAS[mapaElegido].nombre}`;
   const { descansa, activos } = rotacionCompetitiva(semanaDe(Date.now()), opciones.arma);
   $('#rotacion-mapas').textContent = descansa
     ? `Rotación de esta semana: ${activos.length} mapas. Descansa ${MAPAS[descansa].nombre} hasta el lunes. Con francotirador se juegan los mapas largos.`
     : `Francotirador: se juega solo en los mapas largos (${activos.map((id) => MAPAS[id].nombre).join(' y ')}).`;
   $('#equipo-elegido').textContent = equipo + mapa;
-  $('#resumen-arena').textContent = `${equipo} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ lite: 'Lite', ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Ultra' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
+  $('#resumen-arena').textContent = `${equipo}${modo === 'linea' ? mapa : ''} · ${usaTactil() ? 'Celular' : 'PC'} · ${({ lite: 'Lite', ahorro: 'Ahorro', minima: 'Mínima', media: 'Media', completa: 'Ultra' })[nivelGrafico(opciones.calidad, usaTactil())]}`;
 }
 
 for (const id of ['sensibilidad', 'sensibilidadTactil', 'sensGiroscopio', 'zonaMuerta', 'volumen', 'volumenRadio', 'volumenEfectos', 'volumenMusica', 'volumenVoz']) {
@@ -296,7 +305,7 @@ conectarConfiguracion({
   alCerrar: () => { if (juego && document.body.classList.contains('controles-tactiles') && usaTactil()) montarEntrada(true, enLinea()); },
 });
 const controlAcademia = () => usaTactil() ? 'tactil' : 'pc';
-marcar();
+formatoPrivado(!!opciones.equipos);
 const enLinea = () => juego?.enLinea === true;
 const configuracionJuego = (movil) => ({ lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo: finDuelo });
 const controlesEjercicio = {
@@ -360,7 +369,7 @@ function elegirModo(nuevo) {
     b.classList.toggle('activo', activo);
     b.setAttribute('aria-pressed', activo);
   }
-  $('#selector-partida').hidden = mini;
+  $('#selector-partida').hidden = mini || privada; // en la sala privada se elige adentro
   $('#mapas').previousElementSibling.hidden = competitiva;
   $('#mapas').hidden = competitiva;
   marcar();
@@ -751,7 +760,8 @@ function actualizarEntradaOnline() {
 
 function mostrarInvitaciones() {
   $('#compartir-sala').hidden = !red.sala || red.sala.publica || Boolean(red.sala.torneo);
-  $('#invitar-amigo-sala').hidden = !cuentaActual() || $('#compartir-sala').hidden;
+  $('#amigos-sala').hidden = !cuentaActual() || $('#compartir-sala').hidden;
+  pintarAmigosSala();
 }
 
 function mostrarSala() {
@@ -767,6 +777,8 @@ function mostrarSala() {
   $('#enlace-sala').hidden = true;
   $('#compartir-sala').textContent = 'Copiar invitación';
   $('#entrenar-en-cola').hidden = !enColaCompetitiva;
+  $('#equipo-sala').hidden = true; // lo muestra pintarEquipo() con el primer estado
+  cerrarOpcionesSala();
   $('#listo-sala').hidden = $('#eleccion-sala').hidden = true;
   $('#jugadores-sala').hidden = false;
   $('#iniciar-sala').hidden = true; // lo muestra pintarIniciar() cuando llega el estado de la sala
@@ -783,6 +795,74 @@ $('#iniciar-sala').onclick = () => {
   if (!red.iniciarConTres()) $('#estado-sala').textContent = 'Recuperando la conexión…';
 };
 
+// Mapa y arma dentro de la sala. En la privada los cambia quien la creó y los demás lo ven al instante; en las otras
+// solo se muestran. Con apuesta se cambian mientras está solo: el otro acepta la apuesta viéndolos.
+let equipoPintado = '', opcionesAbiertas = null;
+function puedeAjustar(estado) {
+  return !!estado?.eligiendo && !red.sala.publica && !red.sala.torneo && estado.jugadores[0]?.id === red.sala.id
+    && (!red.sala.apuesta || estado.jugadores.length === 1);
+}
+function pintarEquipo(estado) {
+  const visible = estado.fase === 'espera' && !!MAPAS[red.sala.mapa];
+  $('#equipo-sala').hidden = !visible;
+  const puede = visible && puedeAjustar(estado);
+  if (!puede) cerrarOpcionesSala();
+  if (!visible) return;
+  const mapa = MAPAS[red.sala.mapa], arma = ARMAS[red.sala.arma] ?? ARMAS.m4a1, anfitrion = estado.jugadores[0];
+  const clave = [mapa.id, arma.id, puede, anfitrion?.nombre, estado.jugadores.length].join();
+  if (clave === equipoPintado) return;
+  equipoPintado = clave;
+  const fijo = red.sala.publica ? 'Igual para los dos' : red.sala.torneo ? 'Del torneo' : red.sala.apuesta ? 'Fijo por la apuesta'
+    : anfitrion?.id === red.sala.id ? '' : `Lo elige ${anfitrion?.nombre ?? 'quien creó la sala'}`;
+  for (const [tipo, elegido, imagen] of [['mapa', mapa, imagenMapa(mapa.id)], ['arma', arma, imagenArma(arma.id)]]) {
+    const b = $(`[data-cambiar=${tipo}]`), delMapa = tipo === 'arma' && !!mapa.soloArma;
+    b.disabled = !puede || delMapa;
+    b.querySelector('img').src = imagen;
+    b.querySelector('b').textContent = elegido.nombre;
+    b.querySelector('small').textContent = delMapa ? 'La fija el mapa' : puede ? 'Cambiar' : fijo;
+  }
+}
+function abrirOpcionesSala(tipo) {
+  if (!puedeAjustar(ultimoEstado)) return;
+  opcionesAbiertas = tipo;
+  const esMapa = tipo === 'mapa', actual = esMapa ? red.sala.mapa : red.sala.arma;
+  const lista = esMapa ? Object.values(MAPAS).filter((m) => m.habilitado && (!red.sala.equipos || admiteEquipos(m))) : Object.values(ARMAS);
+  $('#titulo-opciones-sala').textContent = esMapa ? 'Elige el mapa' : 'Elige el arma';
+  $('.lista-opciones-sala').className = `lista-opciones-sala de-${tipo}`;
+  $('.lista-opciones-sala').replaceChildren(...lista.map((it) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.opcionSala = it.id;
+    b.setAttribute('aria-pressed', String(it.id === actual));
+    b.append(Object.assign(document.createElement('img'), { src: esMapa ? imagenMapa(it.id) : imagenArma(it.id), alt: '', loading: 'lazy' }),
+      Object.assign(document.createElement('b'), { textContent: it.nombre }),
+      Object.assign(document.createElement('small'), { textContent: esMapa ? it.resumen : detalleArma(it) }));
+    b.onclick = () => {
+      if (!red.ajustar({ [tipo]: it.id })) { $('#estado-sala').textContent = 'Recuperando la conexión…'; return; }
+      opciones[esMapa && red.sala.equipos ? 'mapaEquipos' : tipo] = it.id; // la próxima sala parte igual
+      guardar();
+      marcar();
+      cerrarOpcionesSala();
+    };
+    return b;
+  }));
+  $('#opciones-sala').hidden = false;
+  $('.menu-sala').classList.add('eligiendo-equipo');
+  $('.menu-sala').scrollTop = 0;
+  ($('.lista-opciones-sala [aria-pressed=true]') ?? $('#cerrar-opciones-sala')).focus({ preventScroll: true });
+}
+function cerrarOpcionesSala() {
+  if (!opcionesAbiertas) return;
+  const boton = $(`[data-cambiar=${opcionesAbiertas}]`);
+  opcionesAbiertas = null;
+  $('#opciones-sala').hidden = true;
+  $('.menu-sala').classList.remove('eligiendo-equipo');
+  boton.focus({ preventScroll: true });
+}
+for (const b of document.querySelectorAll('[data-cambiar]')) b.onclick = () => abrirOpcionesSala(b.dataset.cambiar);
+$('#cerrar-opciones-sala').onclick = cerrarOpcionesSala;
+$('#sala').addEventListener('keydown', (e) => { if (e.key === 'Escape' && opcionesAbiertas) { e.stopPropagation(); cerrarOpcionesSala(); } });
+
 // Elección en la sala: bando (Militares o Terroristas), personaje y «Listo». La arena se carga cuando todos están
 // listos o se acaba el tiempo. Se redibuja solo si algo cambió: el estado llega muchas veces por segundo.
 let eleccionPintada = '';
@@ -793,7 +873,7 @@ function pintarEleccion(estado) {
   $('#jugadores-sala').hidden = visible;
   if (!visible) { eleccionPintada = ''; return; }
   const llena = estado.jugadores.length === estado.cupo;
-  if (llena) $('#invitar-amigo-sala').hidden = $('#compartir-sala').hidden = true;
+  if (llena) $('#amigos-sala').hidden = $('#compartir-sala').hidden = true;
   const clave = JSON.stringify([red.sala.codigo, estado.cupo, estado.jugadores.map((j) => [j.id, j.nombre, j.lado, j.personaje, j.elegido, j.quiere])]);
   if (clave === eleccionPintada) return;
   if (llena && !JSON.parse(eleccionPintada || '[0,0,[]]')[2].some((j) => j[0] === estado.jugadores.at(-1).id)) audio.aviso('inicio'); // llegó el que faltaba
@@ -833,12 +913,17 @@ function pintarEleccion(estado) {
 }
 for (const b of document.querySelectorAll('[data-bando]')) {
   // Tocar el bando propio cancela un cambio pedido.
-  b.onclick = () => red.elegir({ lado: b.dataset.bando });
+  b.onclick = () => {
+    red.elegir({ lado: b.dataset.bando });
+    opciones.personaje = personajeDeBando(b.dataset.bando, opciones.personaje); // la próxima sala parte en este bando
+    guardar();
+    marcar();
+  };
 }
 $('#listo-sala').onclick = () => red.elegir({ listo: $('#listo-sala').getAttribute('aria-pressed') !== 'true' });
 function mensajeEleccion(estado) {
   const faltan = estado.jugadores.filter((j) => !j.elegido).map((j) => (j.id === red.sala?.id ? 'tú' : j.nombre));
-  return `Elige tu bando y tu personaje · Parten en ${Math.ceil(estado.tEleccion)} s${faltan.length ? ` · Falta${faltan.length > 1 ? 'n' : ''}: ${faltan.join(', ')}` : ''}`;
+  return `Parten en ${Math.ceil(estado.tEleccion)} s${faltan.length ? ` · Falta${faltan.length > 1 ? 'n' : ''}: ${faltan.join(', ')}` : ''}`;
 }
 function mensajeEquipos(jugadores, cupo) {
   if (jugadores.length < 3) return `Sala 2 vs 2 · ${jugadores.length} de ${cupo} jugadores. Comparte el código. Con 3 ya se puede iniciar.`;
@@ -875,7 +960,7 @@ $('#compartir-sala').onclick = async () => {
   if (!sala || sala.publica) return;
   const url = new URL(location.pathname, location.origin);
   const retador = cuentaActual()?.cuenta?.perfil?.alias;
-  url.search = new URLSearchParams({ modo: 'linea', sala: sala.codigo, ...(sala.equipos ? { equipos: '2' } : {}), arma: sala.arma, mapa: sala.mapa, calidad: opciones.calidad, ...(retador ? { reto: retador } : {}) });
+  url.search = new URLSearchParams({ modo: 'linea', sala: sala.codigo, ...(sala.equipos ? { equipos: '2' } : {}), calidad: opciones.calidad, ...(retador ? { reto: retador } : {}) });
   // Desafío con texto listo para mandar por WhatsApp o redes.
   const formato = sala.equipos ? '2 vs 2' : '1 vs 1';
   const texto = `Juguemos ${formato} en ${MAPAS[sala.mapa]?.nombre ?? 'DOMMO'} · ${url.href}`;
@@ -932,7 +1017,7 @@ function solicitarSala(unirse, reintento = false) {
   mostrarSala();
   const jugador = { nombre, personaje: opciones.personaje, arma: opciones.arma, control: usaTactil() ? 'tactil' : 'pc', sesion: tokenCuenta() };
   if (unirse) red.unir(codigo, jugador);
-  else red.crear({ ...jugador, mapa: opciones.mapa, apuesta: apuestaPedida,
+  else red.crear({ ...jugador, mapa: mapaDeSala(salaEnEquipos()), apuesta: apuestaPedida,
     equipos: salaEnEquipos(), aparicionesCercanas: !salaEnEquipos() && $('#apariciones-cercanas').checked });
 }
 
@@ -1242,6 +1327,7 @@ conectarProgreso();
 const salaParaInvitar = () => (salaActiva && red.sala && !red.sala.publica && !red.sala.torneo && !enLinea()
   && !(ultimoEstado && ultimoEstado.jugadores?.length >= (ultimoEstado.cupo ?? 2)) ? red.sala.codigo : null);
 conectarAmigos({
+  formato: () => (opciones.equipos ? 2 : 1),
   sonar(tipo) { if (audio.ctx) audio.social(tipo); else sonidosPendientes.add(tipo); },
   salaParaInvitar,
   verPerfil: (alias) => abrirProgreso('perfil', alias),
@@ -1255,17 +1341,19 @@ conectarAmigos({
     if (salaActiva) return 'Ya estás en una sala o buscando partida.';
     $('#pantalla-progreso').hidden = true;
     elegirModo('linea');
-    formatoPrivado(equipos);
+    recordarFormato(equipos);
     apuestaPedida = null;
     solicitarSala(false);
     return null;
   },
+  aviso: avisoBreve,
   salirSala: () => volverAlMenu(),
   compartirSala: () => $('#compartir-sala').onclick(),
-  unirse: ({ codigo, arma }) => {
+  unirse: ({ codigo }) => {
     if (enLinea() || cargaActual || (juego && !juego.pausado)) return 'Termina tu partida para unirte (la invitación dura 2 minutos).';
+    // Solo en su propia sala de espera: la deja y entra a la del amigo.
+    if (salaActiva && salaParaInvitar() && ultimoEstado?.jugadores.length === 1) volverAlMenu();
     if (salaActiva) return 'Sal de la sala en la que estás para unirte.';
-    if (esArma(arma)) { opciones.arma = arma; guardar(); marcar(); }
     $('#pantalla-progreso').hidden = true;
     elegirModo('linea');
     $('#codigo').value = codigo;
@@ -1273,7 +1361,6 @@ conectarAmigos({
     return null;
   },
 });
-$('#invitar-amigo-sala').onclick = () => abrirAmigos();
 conectarRankingRegional();
 conectarInicio({
   abrirProgreso: (destino) => abrirProgreso(destino),
@@ -1346,8 +1433,9 @@ $('#aceptar-cruzado').onclick = () => {
 red.addEventListener('estado', ({ detail: estado }) => {
   if (!salaActiva) return;
   ultimoEstado = estado;
-  if (estado.mapa && MAPAS[estado.mapa] && red.sala && estado.mapa !== red.sala.mapa) {
-    red.sala.mapa = estado.mapa;
+  const mapaCambiado = !!estado.mapa && !!MAPAS[estado.mapa] && !!red.sala && estado.mapa !== red.sala.mapa;
+  if (mapaCambiado) red.sala.mapa = estado.mapa;
+  if (mapaCambiado && !estado.eligiendo) {
     liquidacion = null;
     mostrarRepeticion(null);
     eventosPendientes = [];
@@ -1357,7 +1445,10 @@ red.addEventListener('estado', ({ detail: estado }) => {
     $('#fin').hidden = true;
   }
   const mio = estado.jugadores.find((j) => j.id === red.sala?.id);
-  if (mio) Object.assign(red.sala, { lado: mio.lado, equipo: mio.lado, puesto: mio.puesto, bandos: estado.bandos }); // pudo cambiar de bando
+  if (mio && red.sala && estado.eligiendo && estado.jugadores[0].id !== mio.id && !red.sala.publica && (mapaCambiado || mio.armaPrincipal !== red.sala.arma)) {
+    avisoBreve(`${estado.jugadores[0].nombre} eligió ${MAPAS[estado.mapa]?.nombre} con ${ARMAS[mio.armaPrincipal]?.nombre}.`);
+  }
+  if (mio) Object.assign(red.sala, { arma: mio.armaPrincipal, lado: mio.lado, equipo: mio.lado, puesto: mio.puesto, bandos: estado.bandos }); // pudo cambiar de bando
   listarSala(estado.jugadores);
   if (estado.eligiendo && estado.jugadores.length === estado.cupo && entrenandoCola) regresarCola(); // llegó el rival: a elegir
   const cupo = estado.cupo ?? 2;
@@ -1395,6 +1486,7 @@ red.addEventListener('estado', ({ detail: estado }) => {
     : estado.eligiendo ? mensajeEleccion(estado) : 'Preparando el duelo…';
   if ($('#estado-sala').textContent !== mensaje) $('#estado-sala').textContent = mensaje;
   pintarIniciar(estado);
+  pintarEquipo(estado);
   pintarEleccion(estado);
   pintarEscuadra();
   if (estado.jugadores.length === cupo && !estado.eligiendo && (!cargaActual || entrenandoCola)) void entrarDuelo();
@@ -1624,7 +1716,7 @@ function arrancar() {
       if (params.get('equipos') === '2' && modo === 'linea') formatoPrivado(true);
       if (tieneCodigo) $('#codigo').value = invitacion;
       const reto = params.get('reto');
-      if (tieneCodigo && reto) avisoBreve(`${reto.slice(0, 16)} te invita a jugar ${salaEnEquipos() ? '2 vs 2' : '1 vs 1'}. ¡Únete a la sala!`);
+      if (tieneCodigo && reto) avisoBreve(`${reto.slice(0, 16)} te invita a jugar ${params.get('equipos') === '2' ? '2 vs 2' : '1 vs 1'}. ¡Únete a la sala!`);
       const torneo = params.get('torneo')?.toUpperCase();
       if (!tieneCodigo && /^[0-9A-F]{8}$/.test(torneo ?? '')) { elegirModo('torneos'); actualizarTorneo(torneo); }
       if (!tieneCodigo && !params.has('modo') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

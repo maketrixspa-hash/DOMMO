@@ -5,6 +5,30 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Mapa y arma dentro de la sala, e invitar amigos con «+» · 28 de diciembre de 2026
+
+**Sin publicar todavía.** Cambia la página y el servidor: hay que publicar en Vercel y reiniciar el servidor del PC juntos.
+
+**La sala**
+
+- El mapa y el arma se eligen adentro de la sala privada, con fotos, junto con el bando y el personaje. Los cambia quien creó la sala; los demás los ven al instante y reciben un aviso. Si esa persona se va, decide quien queda primero.
+- Al cambiar el mapa o el arma, los demás vuelven a marcar «Estoy listo» y quedan al menos 12 segundos. El plazo de la sala privada es de 60 segundos; el de competitivo y torneos sigue en 30.
+- En competitivo y torneos el mapa y el arma solo se muestran. Con apuesta de fichas se cambian mientras la persona está sola en la sala.
+- El 2 vs 2 ofrece solo los mapas que lo admiten. Los mapas de francotirador fijan el arma y, al salir de ellos, vuelve la que estaba elegida.
+- El juego recuerda el último mapa (por separado para 1 vs 1 y 2 vs 2), el arma, el personaje y el formato. Entrar a la sala de otra persona no cambia lo propio.
+- Para unirse ya no hace falta tener la misma arma. Las páginas abiertas con la versión anterior siguen recibiendo el aviso de arma distinta.
+- Fotos nuevas hechas con el propio juego: seis armas (`client/public/armas/`) y los siete mapas que no tenían (`client/public/portada/`).
+
+**Amigos en la sala**
+
+- Arriba a la derecha aparecen hasta tres amigos conectados con su foto y un «+», y un ícono de amigos que abre la lista completa. En celular vertical queda solo el ícono. Reemplaza al botón «Invitar a un amigo».
+- Al tocar «+», al amigo le llega un aviso con sonido, mapa, arma y **30 segundos para aceptar**, que corren desde que el aviso le llega. Si no está conectado, la invitación lo espera 2 minutos.
+- Quien invita ve la cuenta regresiva sobre la foto, una equis si no aceptó y un visto en la lista si ya entró. Al vencer vuelve el «+».
+- Si el amigo está solo en su propia sala, aceptar lo cambia de sala.
+- La página consulta las invitaciones cada 3 segundos (antes 5). El aviso aparece solo con el juego abierto: no llega como notificación del teléfono con la app cerrada.
+
+**Pruebas:** pruebas automáticas nuevas de las reglas de la sala, los segundos de la invitación, el rechazo y las fotos. Recorrido con tres jugadores en Chrome (PC, celular horizontal y vertical simulados): crear, cambiar mapa y arma, invitar, rechazar, aceptar desde otra sala, vencer a los 30 segundos, empezar el duelo y volver con lo recordado. Falta probar en teléfonos reales.
+
 ### Menús de guerra, menú de amigos con sala de espera, medallas, perfiles, tabla de jugadores y recarga automática · 27 de diciembre de 2026
 
 Pedidos del usuario: «cuando un arma queda en 0 balas que recargue automaticamente», «necesitamos saber cual es el nombre de tu amigo en el equipo, con una tabla…», «Al pasar por encima de el jugador que aparesca el nombre», «la invitacion de los amigos, agregar y todo que tenga su menu para agregar y unirse a una sala de espera en conjunto», «creemos imagenes de medallas de todos los rango en gemini», «que tengan imagenes predeterminadas de perfil» y «que los menus no sean cuadrados… mas de guerra».

@@ -168,7 +168,7 @@
           <button type="button" id="sala-individual" aria-pressed="true">1 vs 1</button>
           <button type="button" id="sala-equipos" aria-pressed="false">2 vs 2</button>
         </div>
-        <p class="ayuda" id="ayuda-equipos" hidden>Mapas grandes · Sin apuesta. En la sala cada uno elige bando y personaje. Si son tres, quien creó la sala toca Iniciar.</p>
+        <p class="ayuda" id="ayuda-equipos" hidden>Se juega en los mapas grandes y sin apuesta. Si son tres, quien creó la sala toca Iniciar.</p>
         <label class="opcion"><input type="checkbox" id="apariciones-cercanas" /> Probar apariciones 2 m más cerca en salas gratuitas</label>
         <details id="opcion-apuesta">
           <summary>Apuesta de prueba</summary>
@@ -275,10 +275,21 @@
 
   <div class="pantalla" id="sala" hidden>
     <div class="menu menu-sala">
+      <div id="amigos-sala" hidden>
+        <div class="amigos-rapidos"></div>
+        <button type="button" id="abrir-lista-sala" aria-expanded="false" aria-controls="lista-sala" aria-label="Invitar amigos" title="Invitar amigos"><svg aria-hidden="true"><use href="#ico-amigos"/></svg><i class="mas" aria-hidden="true">+</i></button>
+        <div id="lista-sala" role="group" aria-label="Amigos para invitar" hidden></div>
+      </div>
       <h2 id="titulo-sala">Sala privada</h2>
       <p id="codigo-sala" aria-label="Código de sala" hidden></p>
-      <ul id="jugadores-sala" class="arena-jugadores" aria-label="Jugadores en la sala"></ul>
       <p id="estado-sala" role="status">Conectando…</p>
+      <div class="tablero-sala">
+      <div id="equipo-sala" role="group" aria-label="Mapa y arma" hidden>
+        <button type="button" data-cambiar="mapa"><img alt="" width="1000" height="562" /><span>Mapa</span><b></b><small></small></button>
+        <button type="button" data-cambiar="arma"><img alt="" width="600" height="280" /><span>Arma</span><b></b><small></small></button>
+      </div>
+      <div class="gente-sala">
+      <ul id="jugadores-sala" class="arena-jugadores" aria-label="Jugadores en la sala"></ul>
       <div id="eleccion-sala" hidden>
         <div class="bandos-sala" role="group" aria-label="Elige tu bando">
           <button type="button" data-bando="A"></button>
@@ -287,12 +298,17 @@
         <div class="personajes-sala" role="group" aria-label="Elige tu personaje"></div>
         <p id="aviso-bando" class="ayuda" role="status" hidden></p>
       </div>
+      </div>
+      </div>
+      <section id="opciones-sala" aria-labelledby="titulo-opciones-sala" hidden>
+        <header><h3 id="titulo-opciones-sala"></h3><button type="button" id="cerrar-opciones-sala">Volver a la sala</button></header>
+        <div class="lista-opciones-sala"></div>
+      </section>
       <p id="info-cola" class="ayuda" hidden></p>
       <button id="aceptar-cruzado" type="button" hidden>Aceptar juego cruzado ahora</button>
       <div class="acciones">
         <button id="listo-sala" type="button" class="primario" aria-pressed="false" hidden>Estoy listo</button>
         <button id="iniciar-sala" type="button" class="primario" hidden disabled>Iniciar con 3 jugadores</button>
-        <button id="invitar-amigo-sala" type="button" class="primario" hidden>Invitar a un amigo</button>
         <button id="compartir-sala" type="button" hidden>Copiar invitación</button>
         <button id="compartir-espectador" type="button" hidden>Copiar enlace para espectadores</button>
         <button id="entrenar-en-cola" type="button" hidden>Entrenar durante la búsqueda</button>

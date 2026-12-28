@@ -483,9 +483,45 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
   .aviso-version button { min-height: 40px; padding: 0 10px; font-size: 12px; }
 }
 
-/* Elección de bando y personaje en la sala */
-#sala .menu-sala { width: min(620px, 94vw); }
-#eleccion-sala { display: grid; gap: 10px; margin: 10px 0; }
+/* La sala: mapa y arma a un lado; bando y personaje al otro */
+#sala .menu-sala { width: min(940px, 95vw); }
+.tablero-sala { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 14px; margin: 10px 0; }
+.tablero-sala:has(> #equipo-sala[hidden]) { grid-template-columns: minmax(0, 1fr); }
+#equipo-sala { display: grid; grid-template-rows: 1.5fr 1fr; gap: 10px; }
+.gente-sala { min-width: 0; }
+#jugadores-sala { max-width: none; }
+#eleccion-sala { display: grid; grid-template-rows: auto 1fr; gap: 10px; }
+.gente-sala, #eleccion-sala { height: 100%; }
+#sala #titulo-sala, #codigo-sala { display: inline-block; vertical-align: middle; margin: 0 18px 0 0; }
+#codigo-sala { font-size: 38px; }
+#sala #estado-sala { margin: 6px 0; padding-right: 60px; }
+#equipo-sala button { position: relative; display: block; min-height: 118px; padding: 0; overflow: hidden; text-align: left; text-transform: none; letter-spacing: 0; border: 2px solid var(--arena-borde); }
+#equipo-sala button:disabled { opacity: 1; cursor: default; }
+#equipo-sala img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#equipo-sala [data-cambiar=arma] img { inset: 8px 12px 34px; width: calc(100% - 24px); height: calc(100% - 42px); object-fit: contain; }
+#equipo-sala :is(span, b, small) { position: absolute; }
+#equipo-sala span { top: 8px; left: 12px; font-size: 12px; font-weight: 700; color: #f6d48f; text-shadow: 0 1px 3px #000; }
+#equipo-sala b { inset: auto 0 0; padding: 22px 12px 8px; font: 400 21px/1.1 var(--arena-titulos); letter-spacing: .02em; color: var(--arena-texto); background: linear-gradient(0deg, #14160ef2 35%, transparent); }
+#equipo-sala small { top: 8px; right: 22px; padding: 3px 9px; font-size: 12px; color: var(--arena-texto); background: #14160ed9; }
+#equipo-sala button:not(:disabled) small { font-weight: 700; color: #1d1808; background: var(--arena-coral); }
+.menu-sala.eligiendo-equipo > :not(#opciones-sala, #estado-sala) { display: none; }
+#opciones-sala header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+#opciones-sala h3 { margin: 0; }
+.lista-opciones-sala { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.lista-opciones-sala button { display: grid; align-content: start; gap: 2px; padding: 0 0 9px; overflow: hidden; text-align: left; text-transform: none; letter-spacing: 0; border: 2px solid var(--arena-borde); }
+.lista-opciones-sala button[aria-pressed=true] { border-color: var(--arena-coral); background: #55502a; }
+.lista-opciones-sala img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 5px; background: #14160e; }
+.lista-opciones-sala.de-arma img { aspect-ratio: 15 / 7; object-fit: contain; padding: 8px; box-sizing: border-box; background: radial-gradient(#7b8262, #454d34 75%); }
+.lista-opciones-sala :is(b, small) { padding-inline: 12px; }
+.lista-opciones-sala b { font: 400 18px/1.15 var(--arena-titulos); letter-spacing: .02em; }
+.lista-opciones-sala small { font-size: 12px; line-height: 1.3; color: var(--arena-secundario); }
+@media (max-width: 720px) and (orientation: portrait) {
+  .tablero-sala { grid-template-columns: minmax(0, 1fr); }
+  #equipo-sala { grid-template: none / 1fr 1fr; }
+  #sala .menu > .acciones { position: static; }
+  #codigo-sala { display: block; }
+  .lista-opciones-sala { grid-template-columns: 1fr 1fr; }
+}
 #eleccion-sala[hidden], #jugadores-sala[hidden] { display: none; }
 .bandos-sala, .personajes-sala { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #eleccion-sala button { display: grid; align-content: start; gap: 2px; padding: 10px 12px; text-align: left; background: var(--arena-control); border: 2px solid var(--arena-borde); }
@@ -497,6 +533,8 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
 .bandos-sala button { min-height: 86px; }
 #eleccion-sala .personajes-sala button { padding: 0; overflow: hidden; position: relative; }
 .personajes-sala img { display: block; width: 100%; height: 150px; object-fit: cover; object-position: 50% 20%; }
+#eleccion-sala .personajes-sala button { min-height: 150px; }
+#eleccion-sala .personajes-sala img { position: absolute; inset: 0; height: 100%; }
 .personajes-sala b { position: absolute; left: 0; bottom: 0; padding: 4px 12px; background: #1b1d14d9; font-size: 16px; }
 #aviso-bando { margin: 0; }
 .hud-camara-muerte.aliado { background: rgba(24, 84, 66, .82); text-transform: none; }
@@ -504,17 +542,28 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
 /* Sala en un celular horizontal: código junto al título y jugadores en dos columnas, para que se vean todos
    (y el aviso para iniciar con tres) sin que los tapen los botones. */
 @media (max-height: 500px) and (orientation: landscape) {
-  #eleccion-sala { grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+  .tablero-sala { grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr); gap: 8px; margin: 4px 0; }
+  #equipo-sala { grid-template-rows: 1fr 1fr; gap: 8px; }
+  #equipo-sala button { min-height: 76px; }
+  #equipo-sala b { font-size: 16px; padding: 14px 10px 5px; }
+  #equipo-sala :is(span, small) { top: 5px; font-size: 11px; }
+  #equipo-sala [data-cambiar=arma] img { inset: 6px 10px 18px; height: calc(100% - 24px); }
+  .lista-opciones-sala { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .lista-opciones-sala.de-arma { grid-template-columns: repeat(3, 1fr); }
+  .lista-opciones-sala.de-arma img { aspect-ratio: 3 / 1; }
+  #opciones-sala header { margin-bottom: 6px; }
+  #eleccion-sala { grid-template-columns: 1fr 1fr; gap: 8px; }
   #aviso-bando { grid-column: 1 / -1; }
   .bandos-sala button { min-height: 0; }
   #eleccion-sala .bandos-sala button { padding: 6px 9px; }
   .bandos-sala b { font-size: 14px; }
-  .personajes-sala img { height: 104px; }
-  #sala .menu { width: min(760px, 96vw); padding-block: 10px; }
+  #eleccion-sala { grid-template-rows: auto; }
+  #eleccion-sala .personajes-sala button { min-height: 104px; }
+  #sala .menu { width: min(820px, 97vw); padding-block: 8px; }
   #sala #titulo-sala { display: inline-block; margin: 0 18px 0 0; font-size: 18px; }
   #codigo-sala { display: inline-block; margin: 0; font-size: 28px; }
   #codigo-sala[hidden] { display: none; }
-  #jugadores-sala { grid-template-columns: 1fr 1fr; max-width: none; margin: 6px 0; }
+  #jugadores-sala { grid-template-columns: 1fr 1fr; margin: 0; }
   #estado-sala { margin: 4px 0; }
   #sala .menu > .acciones { margin-top: 4px; gap: 6px; }
   #sala .menu > .acciones button { padding: 8px 12px; min-height: 44px; }

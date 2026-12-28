@@ -6,7 +6,8 @@ import { REGIONES_CHILE, regionChile, CAMBIO_REGION_DIAS } from '../shared/regio
 import { semanaDe } from '../shared/progreso.js';
 
 const EN_LINEA_MS = 50_000; // la página pregunta cada 20 s mientras está abierta
-const INVITACION_MS = 120_000;
+const INVITACION_MS = 120_000; // lo que espera a quien todavía no la ve
+export const ACEPTAR_MS = 30_000; // desde que le aparece en pantalla
 const MAX_AMIGOS = 100;
 const MAX_PENDIENTES = 30;
 const ESPERA_INVITAR_MS = 8_000; // a la misma persona
@@ -22,7 +23,8 @@ export class Social {
     this.presencia = presencia;
     this.salaInvitable = salaInvitable;
     this.vistos = new Map(); // cuenta → última consulta
-    this.invitaciones = new Map(); // cuenta invitada → [{ de, codigo, arma, mapa, creada }]
+    this.invitaciones = new Map(); // cuenta invitada → [{ de, codigo, arma, mapa, creada, vista }]
+    this.rechazos = new Map(); // "de>para" → { codigo, cuando }
     this.ultimaInvitacion = new Map(); // "de>para" → ms
   }
   get d() { return this.al.datos; }
@@ -161,14 +163,14 @@ export class Social {
       const p = this.cuentas.publico(x);
       return { alias: p.alias, estado: this.estadoDe(x), rango: p.rango, region: this.d.cuentas[x].regionChile ?? null, imagen: p.imagen };
     }).sort((a, b) => orden[a.estado] - orden[b.estado] || a.alias.localeCompare(b.alias, 'es'));
-    const vivas = (this.invitaciones.get(id) ?? []).filter((i) => this.ahora() - i.creada < INVITACION_MS &&
-      r.amigos.includes(i.de) && (!i.equipos || this.salaInvitable(i.codigo, i.de)));
-    if (vivas.length) this.invitaciones.set(id, vivas); else this.invitaciones.delete(id);
+    const vivas = this.vigentes(id);
+    for (const v of vivas) v.vista ??= this.ahora(); // le acaba de llegar: empiezan a correr los segundos para aceptar
     const imagenes = Object.fromEntries([...r.recibidas, ...r.enviadas].filter((x) => this.d.cuentas[x]?.imagen).map((x) => [alias(x), this.d.cuentas[x].imagen]));
     return {
-      amigos, imagenes, recibidas: r.recibidas.map(alias), enviadas: r.enviadas.map(alias),
-      invitaciones: vivas.map((i) => ({ de: alias(i.de), codigo: i.codigo, arma: i.arma, mapa: i.mapa, creada: i.creada,
-        ...(i.equipos ? { equipos: true } : {}) })),
+      amigos, imagenes, invitados: this.enviadasASala(id, r.amigos), recibidas: r.recibidas.map(alias), enviadas: r.enviadas.map(alias),
+      // El mapa y el arma son los que la sala tiene ahora: se pueden cambiar después de invitar.
+      invitaciones: vivas.map((i) => ({ ...i, ...this.salaInvitable(i.codigo, i.de) })).map((i) => ({ de: alias(i.de), codigo: i.codigo,
+        arma: i.arma, mapa: i.mapa, creada: i.creada, resta: this.resta(i), ...(i.equipos ? { equipos: true } : {}) })),
     };
   }
 
@@ -180,15 +182,36 @@ export class Social {
     const clave = `${id}>${otro}`;
     if (this.ahora() - (this.ultimaInvitacion.get(clave) ?? 0) < ESPERA_INVITAR_MS) throw new ErrorCuenta('invitacion_seguida', 429);
     this.ultimaInvitacion.set(clave, this.ahora());
+    this.rechazos.delete(clave);
     const lista = (this.invitaciones.get(otro) ?? []).filter((i) => i.de !== id);
     lista.push({ de: id, ...sala, creada: this.ahora() });
     this.invitaciones.set(otro, lista.slice(-5));
     return { ok: true, estado: this.estadoDe(otro) };
   }
 
-  // Quien recibe la invitación la descarta (o ya entró).
-  descartar(id, alias) {
+  resta(i) { return i.vista === undefined ? i.creada + INVITACION_MS - this.ahora() : i.vista + ACEPTAR_MS - this.ahora(); }
+  // Invitaciones a una sala que siguen en pie; las demás se olvidan.
+  vigentes(id) {
+    const r = this.red(id);
+    const vivas = (this.invitaciones.get(id) ?? []).filter((i) => this.resta(i) > 0 && r.amigos.includes(i.de) && this.salaInvitable(i.codigo, i.de));
+    if (vivas.length) this.invitaciones.set(id, vivas); else this.invitaciones.delete(id);
+    return vivas;
+  }
+  // Lo que ve quien invitó: a quién espera, cuánto le queda y quién dijo que no.
+  enviadasASala(id, amigos) {
+    return amigos.flatMap((x) => {
+      const alias = this.d.cuentas[x]?.alias, i = this.vigentes(x).find((v) => v.de === id);
+      if (i) return [{ alias, codigo: i.codigo, vista: i.vista !== undefined, resta: this.resta(i) }];
+      const no = this.rechazos.get(`${id}>${x}`);
+      return no && this.ahora() - no.cuando < ESPERA_INVITAR_MS ? [{ alias, codigo: no.codigo, rechazada: true, resta: no.cuando + ESPERA_INVITAR_MS - this.ahora() }] : [];
+    });
+  }
+
+  // Quien recibe la invitación la descarta (o ya entró). Si dijo que no, quien invitó lo ve.
+  descartar(id, alias, rechaza = false) {
     const otro = this.otro(alias);
+    const suya = rechaza && this.vigentes(id).find((i) => i.de === otro);
+    if (suya) this.rechazos.set(`${otro}>${id}`, { codigo: suya.codigo, cuando: this.ahora() });
     const lista = (this.invitaciones.get(id) ?? []).filter((i) => i.de !== otro);
     if (lista.length) this.invitaciones.set(id, lista); else this.invitaciones.delete(id);
     return { ok: true };

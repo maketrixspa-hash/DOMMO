@@ -4,6 +4,8 @@ export const BANDOS = {
   B: { nombre: 'Terroristas', personajes: ['vega', 'risco'] },
 };
 export const SEGUNDOS_ELECCION = 30; // con la sala llena; quien no alcanza a elegir juega con lo que tiene puesto
+export const SEGUNDOS_ELECCION_PRIVADA = 60; // en la sala privada también se eligen el mapa y el arma
+export const SEGUNDOS_TRAS_CAMBIO = 12; // mínimo que queda si cambian el mapa o el arma a última hora
 
 export const bandoDe = (personaje) => (BANDOS.A.personajes.includes(personaje) ? 'A' : 'B');
 // El mismo personaje si es del bando; si no, su equivalente en el otro (Vega ↔ Andes, Risco ↔ Cóndor).
