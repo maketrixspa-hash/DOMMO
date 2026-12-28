@@ -205,8 +205,8 @@ test('vibración: cada sonido importante tiene su pulso; el disparo y los pasos 
   assert.equal(patronDeSonido('disparo', [0, 0, 'm4a1']), 'disparo');
   assert.equal(patronDeSonido('disparo', [12, 0.3, 'ak47']), null, 'disparo del rival');
   assert.equal(patronDeSonido('dolor', []), 'dano');
-  assert.equal(patronDeSonido('impacto', [true]), 'impactoCabeza');
-  assert.equal(patronDeSonido('aviso', ['headshot']), 'bajaCabeza');
+  assert.equal(patronDeSonido('headshot', [false]), 'impactoCabeza');
+  assert.equal(patronDeSonido('headshot', [true]), 'bajaCabeza');
   assert.equal(patronDeSonido('aviso', ['inicio']), null);
   assert.equal(patronDeSonido('paso', ['grava', 0, 0]), 'ruido');
   assert.equal(patronDeSonido('paso', ['grava', 8, 0.2]), null, 'pasos del rival');

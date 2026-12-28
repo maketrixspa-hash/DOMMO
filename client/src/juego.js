@@ -520,7 +520,6 @@ export class Juego {
       this.hud.centro(`Empate<small>${this.empates >= DUELO.empatesConsecutivosParaCerrar ? 'Dos empates seguidos: duelo cerrado sin ganador' : 'La ronda se repite'}</small>`);
     }
     this.humoEnRonda = false;
-    this.audio.aviso('fin');
   }
 
   // Lo que la práctica informa al servidor para misiones (con topes allá).
@@ -534,7 +533,6 @@ export class Juego {
     else if (this.empates >= DUELO.empatesConsecutivosParaCerrar) res = 'sin_ganador';
     if (res) {
       this.fase = 'duelo_fin';
-      if (res === 'victoria') this.audio.aviso('victoria');
       this.alTerminarDuelo?.({ resultado: res, puntos: [...this.puntos], escenario: this.escenarioBot?.nombre,
         situacion: this.escenarioBotId, segundos: Math.round(DUELO.duracionRonda - this.tiempo),
         practica: this.enLinea ? null : { victoria: res === 'victoria', mapa: this.mapa.id, ...this.practica } });
@@ -769,13 +767,14 @@ export class Juego {
       this.rival.recibioDano = true;
       this.modeloRival.recibirImpacto();
       this.sangre(imp.punto);
-      this.dolorAjeno(this.rival.estado);
+      const enCabeza = fusil && imp.zona === 'cabeza';
+      if (enCabeza) this.audio.headshot?.(this.rival.salud <= 0, arma);
+      this.dolorAjeno(this.rival.estado, undefined, undefined, enCabeza ? null : 'balazo');
 
       if (this.rival.salud <= 0 && this.rival.vivo) {
         this.rival.vivo = false;
         this.modeloRival.morir();
         this.audio.desplome?.(Math.hypot(this.rival.estado.x - this.yo.estado.x, this.rival.estado.z - this.yo.estado.z));
-        const enCabeza = fusil && imp.zona === 'cabeza';
         this.practica.bajas++;
         if (enCabeza) this.practica.cabeza++;
         this.terminarRonda('victoria');

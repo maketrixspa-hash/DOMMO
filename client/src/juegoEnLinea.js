@@ -535,7 +535,9 @@ export class JuegoEnLinea extends Juego {
             this.audio.dolor(this.idPersonaje, golpeDe(e));
           } else if (remoto) {
             remoto.modelo.recibirImpacto();
-            this.dolorAjeno(remoto.sim.estado, remoto.personaje, e.id, golpeDe(e));
+            const headshot = e.de === this.id && e.arma !== 'cuchillo' && e.zona === 'cabeza';
+            if (headshot) this.audio.headshot?.(e.salud <= 0, e.arma);
+            this.dolorAjeno(remoto.sim.estado, remoto.personaje, e.id, headshot ? null : golpeDe(e));
           }
           break;
         case 'muerte':
@@ -565,7 +567,6 @@ export class JuegoEnLinea extends Juego {
           this.fase = 'fin_ronda';
           this.puntos = [e.puntos[this.lado], e.puntos[otroLado(this.lado)]];
           this.hud.centro(e.resultado === 'empate' ? 'Empate' : e.resultado === this.lado ? 'Ronda ganada' : 'Ronda perdida');
-          this.audio.aviso('fin');
           break;
         case 'fin_duelo':
           this.finAutoritativo(e.resultado);
@@ -620,7 +621,6 @@ export class JuegoEnLinea extends Juego {
     this.lote.length = this.pendientes.length = 0;
     let resultado = fin.tipo;
     if (resultado === 'victoria' && fin.ganador !== this.lado) resultado = 'derrota';
-    if (fin.ganador === this.lado) this.audio.aviso('victoria');
     this.alTerminarDuelo?.({ resultado, puntos: [...this.puntos], ganador: fin.ganador, motivo: fin.motivo, resumen: fin.resumen,
       lado: this.lado, repeticion: this.ultimaRepeticion });
   }

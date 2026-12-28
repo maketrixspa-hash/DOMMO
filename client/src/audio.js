@@ -9,7 +9,7 @@ const ARCHIVOS = {
   disparo: 'm4a1.wav',
   sniper: 'francotirador.wav',
   inicio: 'radio-inicio.wav',
-  headshot: 'radio-headshot.wav',
+  headshot: 'headshot.wav',
 };
 
 const DISPAROS = {
@@ -45,7 +45,7 @@ export const ALCANCE = {
 
 // Volumen de las grabaciones (vienen niveladas), calibrado con los efectos que reemplazan.
 const NIVEL = { disparo: .9, sniper: 1, cerrojo: 1.3, casquillo: .12, cuchillo: .32, recarga: .34, vacio: .24, paso: .5, rebote: .35, rotura: .5, puerta: .22, humo: .3, estallido: 1.5,
-  explosion: 1.15, balazo: 1.1, quejido: 1.35, desplome: .4, silbido: 1 };
+  explosion: 1.15, balazo: 1.1, quejido: 1.35, desplome: .4, silbido: 1, headshot: .95 };
 const NIVEL_ARMA = { ak47: 1.12, pistola: .95, subfusil: .85, escopeta: 1.3 };
 // Cada piso conserva su carácter: el pasto y la tierra delatan menos que la grava, la chapa o el vidrio.
 const NIVEL_PASO = { tierra: .5, pasto: .48, nieve: .55, hormigon: .64, baldosa: .62, madera: .82, metro: .74, metal: .74, grava: .76, agua: .84, chapa: 1.4 };
@@ -436,11 +436,20 @@ export class Audio {
     } else this.rafaga(s, t, .085, { frec: 710 + Math.random() * 320, ganancia: .30, caida: .075 });
   }
 
-  impacto(cabeza = false) {
+  // Le diste en la cabeza: casco, crujido y golpe, siempre al frente y sin perder fuerza con la distancia, para que
+  // confirme el acierto. Llega un instante después del disparo propio, que si no lo taparía.
+  headshot(letal = false, arma = 'm4a1') {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, s = this.salida();
-    this.tono(s, t, { frec: cabeza ? 1800 : 1200, hasta: cabeza ? 900 : 700, dur: 0.08, ganancia: 0.35, tipo: 'triangle' });
-    if (cabeza) this.tono(s, t + 0.04, { frec: 2600, dur: 0.07, ganancia: 0.2 });
+    this.golpeCabeza({ ganancia: letal ? 1 : .75, demora: arma === 'sniper' ? .13 : .07 });
+  }
+
+  golpeCabeza({ ganancia = 1, demora = 0 } = {}) {
+    const t = this.ctx.currentTime;
+    if (t - (this.ultimoHeadshot ?? -1) < .08) return; // perdigones: un solo golpe
+    this.ultimoHeadshot = t;
+    const s = this.salida(), nivel = NIVEL.headshot * ganancia;
+    if (this.muestras.headshot) this.reproducir(this.muestras.headshot, s, { ganancia: nivel, velocidad: .97 + Math.random() * .06, demora });
+    else this.real('balazo_cabeza', s, { ganancia: nivel * 1.3, demora });
   }
 
   impactoPared(distancia = 0, pan = 0) {
@@ -556,7 +565,9 @@ export class Audio {
   // Recibir un balazo: golpe en el cuerpo, quejido y un golpe grave para sentirlo aunque haya ruido.
   dolor(personaje, golpe = 'balazo') {
     if (!this.ctx) return;
-    this.quejido(0, 0, false, personaje, 'propio', golpe);
+    const cabeza = golpe === 'balazo_cabeza';
+    if (cabeza) this.golpeCabeza({ ganancia: .8 });
+    this.quejido(0, 0, false, personaje, 'propio', cabeza ? null : golpe);
     this.tono(this.salida(), this.ctx.currentTime, { frec: 90, hasta: 50, dur: .13, ganancia: .44 });
   }
 
@@ -589,7 +600,7 @@ export class Audio {
 
   aviso(tipo = 'inicio') {
     if (!this.ctx) return;
-    if (tipo === 'inicio' || tipo === 'headshot') {
+    if (tipo === 'inicio') {
       const reproducirVoz = (muestra) => this.reproducir(muestra, this.radio, { ganancia: 0.9 });
       if (this.muestras[tipo]) reproducirVoz(this.muestras[tipo]);
       else {
@@ -601,7 +612,7 @@ export class Audio {
       return;
     }
     const t = this.ctx.currentTime, s = this.salida();
-    const notas = { fin: [880, 660, 440], tic: [1000], victoria: [523, 659, 784, 1046], compra: [740, 988] }[tipo] || [660];
+    const notas = { tic: [1000], victoria: [523, 659, 784, 1046], compra: [740, 988] }[tipo] || [660];
     notas.forEach((f, i) => this.tono(s, t + i * 0.13, { frec: f, dur: 0.12, ganancia: 0.25, tipo: 'square' }));
   }
 }

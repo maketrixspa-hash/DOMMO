@@ -1,13 +1,12 @@
 // Vibración en el celular: un pulso corto distinto para cada cosa que importa en el duelo. Se engancha a los
-// sonidos del juego (el mismo momento en que suena el disparo, el dolor o el aviso de la baja), así funciona
+// sonidos del juego (el mismo momento en que suena el disparo, el dolor o el headshot), así funciona
 // igual en la práctica y en línea sin tocar la lógica del duelo. Solo vibra con controles táctiles.
 // Ojo: Safari en iPhone no permite vibrar desde una página; ahí esto no hace nada.
 
 export const PATRONES = {
   disparo: 12,
   cuchillo: 18,
-  impacto: 22, // le diste al rival
-  impactoCabeza: [18, 30, 26],
+  impactoCabeza: [18, 30, 26], // le diste en la cabeza
   dano: 55, // te dieron
   bajaCabeza: [30, 40, 70],
   ruido: [10, 30, 10], // pisaste grava, vidrio o chapa
@@ -23,9 +22,8 @@ export function patronDeSonido(metodo, args) {
   switch (metodo) {
     case 'disparo': return args[0] === 0 && (args[1] ?? 0) === 0 ? 'disparo' : null; // distancia 0: el tuyo
     case 'cuchillo': return args.length === 0 ? 'cuchillo' : null;
-    case 'impacto': return args[0] ? 'impactoCabeza' : 'impacto';
+    case 'headshot': return args[0] ? 'bajaCabeza' : 'impactoCabeza';
     case 'dolor': return 'dano';
-    case 'aviso': return args[0] === 'headshot' ? 'bajaCabeza' : null;
     case 'paso': return (args[1] ?? 0) === 0 && SUPERFICIES_RUIDOSAS.has(args[0]) ? 'ruido' : null;
     case 'estallido': return (args[0] ?? 99) < 7 ? 'estallido' : null;
     default: return null;
@@ -36,7 +34,7 @@ export function patronDeSonido(metodo, args) {
 export function envolverConVibracion(audio, activo) {
   if (!puedeVibrar()) return audio;
   let ultimoDisparo = 0;
-  for (const metodo of ['disparo', 'cuchillo', 'impacto', 'dolor', 'aviso', 'paso', 'estallido']) {
+  for (const metodo of ['disparo', 'cuchillo', 'headshot', 'dolor', 'paso', 'estallido']) {
     const original = audio[metodo];
     if (typeof original !== 'function') continue;
     audio[metodo] = function (...args) {

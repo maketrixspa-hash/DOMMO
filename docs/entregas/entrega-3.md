@@ -5,6 +5,16 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Sonido de headshot y sin pitidos al matar · 28 de diciembre de 2026
+
+Publicado en Vercel (dommo-three.vercel.app) y en el servidor del PC.
+
+- **Headshot.** Darle en la cabeza al rival suena a casco, crujido y golpe (`headshot.wav`, mezcla de tres grabaciones CC0, 54 KB). Se oye al frente y no baja con la distancia; es más fuerte si el tiro mata. Llega 0,07 s después del disparo (0,13 s con el francotirador) para que el disparo no lo tape. También suena cuando te dan a ti en la cabeza. Antes, en práctica sonaba igual que un tiro al cuerpo, y en línea se perdía con la distancia.
+- **Sin ruido sintético al matar.** Se quitaron los pitidos generados que sonaban al terminar la ronda y al ganar el duelo, en práctica y en línea. Con la baja quedan solo grabaciones: impacto, quejido y caída del cuerpo.
+- **Vibración.** El celular vuelve a vibrar al dar en la cabeza, con un pulso más largo si mata.
+- **Comprobado** con 280 pruebas y en el navegador: tiros reales al cuerpo, a la cabeza y mortales en práctica, y los mismos avisos del servidor en línea; ningún sonido generado al matar y sin saturar (pico 0,83 junto al francotirador). Falta escucharlo con audífonos.
+- `radio-headshot.wav` (voz antigua) ya no se carga; el archivo sigue en el proyecto.
+
 ### Balas que pasan cerca, francotirador más potente y cerrojo · 28 de diciembre de 2026
 
 Publicado en Vercel (dommo-three.vercel.app). Cloudflare dio de baja la dirección anterior del túnel a las 12:38 UTC del 28 de diciembre y el juego en línea quedó sin conexión, así que se abrió uno nuevo (`algorithms-hydraulic-composition-accepted.trycloudflare.com`) y se actualizó `VITE_SERVIDOR`. Mientras el túnel sea gratuito y sin cuenta, esto puede repetirse.

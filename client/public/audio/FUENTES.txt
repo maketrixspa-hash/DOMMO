@@ -75,3 +75,8 @@ Freesound (versión MP3 pública)
 - https://freesound.org/s/804984/ · Alpaca_Audio · paso baldosa
 
 francotirador.wav: mezcla propia de Tikka W_29P y W_24P y Mosin Nagant M_26P (Free Firearm Sound Library, CC0).
+
+headshot.wav: mezcla propia de tres grabaciones CC0 de Freesound:
+- https://freesound.org/s/351371/ · wilhellboy · golpe metálico
+- https://freesound.org/s/511194/ · Pablobd · balazo cabeza
+- https://freesound.org/s/779805/ · modusmogulus · balazo cuerpo

@@ -1,7 +1,7 @@
 // Balas que pasan cerca y cerrojo del francotirador.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { balaCerca, RADIO_BALA } from '../client/src/balaCerca.js';
 import { CERROJO, poseCerrojo } from '../client/src/cerrojo.js';
 import { Audio, gananciaPorDistancia } from '../client/src/audio.js';
@@ -61,4 +61,20 @@ test('el francotirador se oye más lejos que las demás armas y su grabación es
   for (const d of [10, 40, 75]) assert.ok(gananciaPorDistancia('disparo_grande', d) > gananciaPorDistancia('disparo', d) * 1.2);
   const f = 'client/public/audio/francotirador.wav';
   assert.ok(existsSync(f) && statSync(f).size < 260 * 1024);
+});
+
+test('headshot: un solo golpe por tiro, más fuerte si mata, y sin pitidos al terminar la ronda', () => {
+  const a = new Audio(), golpes = [];
+  a.ctx = { currentTime: 1 };
+  a.salida = () => ({});
+  a.muestras = { headshot: {} };
+  a.reproducir = (m, s, o) => golpes.push(o);
+  a.headshot(false, 'escopeta');
+  a.headshot(false, 'escopeta'); // otro perdigón del mismo tiro
+  a.ctx.currentTime = 2;
+  a.headshot(true, 'sniper');
+  assert.equal(golpes.length, 2);
+  assert.ok(golpes[1].ganancia > golpes[0].ganancia && golpes[1].demora > golpes[0].demora);
+  for (const f of ['juego', 'juegoEnLinea']) assert.doesNotMatch(readFileSync(`client/src/${f}.js`, 'utf8'), /aviso\('(fin|victoria)'\)/);
+  assert.ok(statSync('client/public/audio/headshot.wav').size < 80 * 1024);
 });
