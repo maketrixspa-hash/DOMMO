@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Nadie enterrado en las lomas · 28 de diciembre de 2026
 
-Sin publicar todavía. Al publicar hay que reiniciar el servidor del PC (cambian las zonas de impacto) y poner en `VITE_SERVIDOR` la dirección nueva del túnel: la anterior se perdió al cerrarse la aplicación.
+Publicado en GitHub (`427d5a8`) y Vercel (`dpl_4gzoZDa2uVFQpu44wzPQFW1pR7jw`), con el servidor del PC reiniciado y `VITE_SERVIDOR` en la dirección nueva del túnel (`ireland-served-wind-assembly.trycloudflare.com`; la anterior se perdió al cerrarse la aplicación). En el sitio publicado: el rival recorrió Torres del Paine y Valle del Glaciar sin hundirse, y una partida en línea en Rapa Nui funcionó sin errores.
 
 - **Rival de práctica.** Caminaba en línea recta entre puntos lejanos de su ruta y atravesaba las lomas: se hundía hasta 1,7 m o flotaba hasta 1,1 m. Ahora pisa el suelo en cada paso (`seguirSuelo`, `shared/fisica.js`). En línea la altura ya era correcta.
 - **Pies.** En lomas de más de 0,37 m los pies se dibujaban hasta 0,36 m bajo el suelo, también en línea (`alturaApoyo`).
