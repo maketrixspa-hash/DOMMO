@@ -2,6 +2,7 @@
 // Una persona = una cuenta: correo y alias únicos. La verificación de edad e identidad queda detrás de un
 // proveedor (aquí uno simulado) y se aplica unicidad sobre la identidad verificada. El dinero real sigue
 // deshabilitado aunque la cuenta esté verificada: requiere revisión legal y autorización de pagos.
+import { esImagenPerfil } from '../shared/perfiles.js';
 import { scryptSync, randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto';
 import { HABILIDAD, rangoDe, actualizarPuntajes } from '../shared/habilidad.js';
 
@@ -175,13 +176,23 @@ export class Cuentas {
     return {
       alias: c.alias, rango: rangoDe(c.puntaje, c.progreso?.competitivas ?? e.competitivas), puntaje: c.puntaje,
       competitivas: e.competitivas, victorias: e.victorias, derrotas: e.derrotas, empates: e.empates, abandonos: e.abandonos,
-      privadas: e.privadas, desde: c.creada, region: c.regionChile ?? null,
+      privadas: e.privadas, desde: c.creada, region: c.regionChile ?? null, imagen: c.imagen ?? null,
     };
   }
 
   privado(id) {
     const c = this.d.cuentas[id];
     return c && { id, correo: c.correo, verificacion: c.verificacion.estado, perfil: this.publico(id), regionCambio: c.regionCambio ?? null };
+  }
+
+  // Imagen de perfil: una de las predeterminadas (no se suben archivos).
+  fijarImagen(id, imagen) {
+    const c = this.d.cuentas[id];
+    if (!c) throw new ErrorCuenta('cuenta', 404);
+    if (!esImagenPerfil(imagen)) throw new ErrorCuenta('imagen_invalida');
+    c.imagen = imagen;
+    this.al.guardar();
+    return { imagen };
   }
 
   porAlias(alias) { return this.d.indice.alias[normAlias(alias)] ?? null; }

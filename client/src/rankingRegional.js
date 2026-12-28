@@ -1,5 +1,6 @@
 // Ranking por región de Chile: cada jugador elige su región (opcional, una vez al mes), y se ven los mejores
 // puntajes de cada región, el campeón de la semana (más victorias competitivas) y la tabla de las 16 regiones.
+import { htmlMedalla, htmlPerfil } from './insignias.js';
 import { api, cuentaActual, alCambiarCuenta, refrescarCuenta, textoError } from './cuenta.js';
 import { REGIONES_CHILE, regionChile, CAMBIO_REGION_DIAS } from '../../shared/regiones.js';
 
@@ -56,7 +57,7 @@ async function pintarRegion(region) {
     const r = await api(`ranking/region?region=${encodeURIComponent(region)}`);
     const yo = cuentaActual()?.cuenta?.perfil?.alias;
     estado(`${r.nombre}: ${r.jugadores} jugador${r.jugadores === 1 ? '' : 'es'} con partidas competitivas.${r.campeon ? ` Campeón de la semana: ${r.campeon.alias} (${r.campeon.victorias} victoria${r.campeon.victorias === 1 ? '' : 's'}).` : ' Esta semana todavía no hay campeón.'}`);
-    tabla.innerHTML = r.tabla.length ? r.tabla.map((j) => `<li class="${j.alias === yo ? 'propio' : ''}"><b>${esc(j.alias)}</b> · ${esc(j.rango?.nombre ?? '')} · ${j.puntaje} pts${j.semana ? ` · ${j.semana} V esta semana` : ''}</li>`).join('')
+    tabla.innerHTML = r.tabla.length ? r.tabla.map((j) => `<li class="${j.alias === yo ? 'propio' : ''}">${htmlPerfil(j.alias, j.imagen)}<b>${esc(j.alias)}</b> ${htmlMedalla(j.rango?.id)}${esc(j.rango?.nombre ?? '')} · ${j.puntaje} pts${j.semana ? ` · ${j.semana} V esta semana` : ''}</li>`).join('')
       : '<li>Nadie de esta región ha jugado competitivo todavía. ¡Sé el primero!</li>';
   } catch (e) { tabla.innerHTML = `<li>${esc(textoError(e.message))}</li>`; }
 }

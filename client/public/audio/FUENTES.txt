@@ -1,0 +1,75 @@
+DOMO — Grabaciones reales de armas, pasos, golpes y ambientes
+Todas publicadas bajo CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
+Se recortaron, nivelaron y juntaron en banco.mp3 y en ambiente/*.mp3. El crédito no es obligatorio; se deja por gratitud.
+
+The Free Firearm Sound Library (Ben Jaszczak, Brian Nelson, Kevin Heras y Matthew Nanney)
+https://opengameart.org/content/the-free-firearm-sound-library
+- AR-15/D_32P.wav
+- AR-15/D_24P.wav
+- AK-47/C_28P.wav
+- AK-47/C_31P.wav
+- Walther PPQ/X_39P.wav
+- Walther PPQ/X_31P.wav
+- Carl Gustav M45/G_31P.wav
+- Carl Gustav M45/G_20P.wav
+- Nova/O_21P.wav
+- Nova/O_17P.wav
+- Tikka/W_29P.wav
+- Tikka/W_24P.wav
+
+BigSoundBank (Joseph Sardin) · https://bigsoundbank.com/licenses.html
+- 1355 · casquillo 9
+- 1356 · casquillo 9
+- 1361 · casquillo 5.56
+- 1362 · casquillo 5.56
+- 1367 · casquillo 7.62
+- 1368 · casquillo 7.62
+- 1446 · olas
+- 1986 · pistola amartillar
+- 1988 · cargador
+- 1989 · cargador
+- 2573 · puerto gaviotas
+- 3216 · paso grava
+- 3363 · paso nieve
+- 0514 · paso hormigón
+- 0165 · paso madera
+- 0148 · vidrio roto
+- 0387 · vidrio grande
+- 0336 · puerta corrediza
+- 0146 · viento fuerte
+- 0908 · viento pasto
+- 0527 · calle peatonal
+- 1253 · paso pasto
+- 2452 · caida
+- 2454 · caida
+
+Freesound (versión MP3 pública)
+- https://freesound.org/s/146325/ · themanitou · locomotoras
+- https://freesound.org/s/148840/ · cedarstudios · rebote
+- https://freesound.org/s/387190/ · awrmacd · corredera escopeta
+- https://freesound.org/s/389690/ · Shamewap · cuchillo
+- https://freesound.org/s/398937/ · SoftDistortionFX · paso metal
+- https://freesound.org/s/444519/ · nomadas · Dubai Mall
+- https://freesound.org/s/508747/ · AugustSandberg · cerrojo
+- https://freesound.org/s/510232/ · Singular_Estudio · río glaciar
+- https://freesound.org/s/511005/ · 3bagbrew · bazar El Cairo
+- https://freesound.org/s/551429/ · Themiwa100 · humo
+- https://freesound.org/s/593156/ · dannydandanshababaloo · loros Australia
+- https://freesound.org/s/616358/ · rozhkovkirill · Dubái ciudad
+- https://freesound.org/s/667376/ · AhmadAiuby · Nilo
+- https://freesound.org/s/668453/ · Rimmer · mañana Sídney
+- https://freesound.org/s/708199/ · RileyB711 · paso vidrio
+- https://freesound.org/s/752628/ · modusmogulus · aturdidora
+- https://freesound.org/s/836025/ · HarmonicMess · paso tierra
+- https://freesound.org/s/861369/ · ChristopherJngs · paso agua
+- https://freesound.org/s/861594/ · bassimat · plaza Italia
+- https://freesound.org/s/886465/ · harrisonlace · bala pasa/rebota
+- https://freesound.org/s/423301/ · u1769092 · balazo cuerpo
+- https://freesound.org/s/475296/ · hetsumani · quejido mujer
+- https://freesound.org/s/511194/ · Pablobd · balazo cabeza
+- https://freesound.org/s/547344/ · Legnalegna55 · quejido mujer
+- https://freesound.org/s/609797/ · Volvion · quejido hombre
+- https://freesound.org/s/673424/ · courtneyeck · caida
+- https://freesound.org/s/796094/ · Guinamun · quejido mujer
+- https://freesound.org/s/697881/ · alexdarek · paso tunel tren
+- https://freesound.org/s/804984/ · Alpaca_Audio · paso baldosa

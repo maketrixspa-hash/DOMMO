@@ -8,8 +8,8 @@
 }
 .solo-lectores { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #menu .menu-imagen {
-  background: linear-gradient(90deg, #160d1bce, #21112161 40%, transparent 74%),
-    linear-gradient(0deg, #140d17a3, transparent 35%),
+  background: linear-gradient(90deg, #14160fce, #191c1261 40%, transparent 74%),
+    linear-gradient(0deg, #12140da3, transparent 35%),
     var(--fondo-portada) var(--fondo-pos) / cover;
 }
 
@@ -19,14 +19,14 @@
   width: var(--riel); box-sizing: content-box;
   padding: max(10px, env(safe-area-inset-top, 0px)) 0 max(10px, env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
   display: flex; flex-direction: column; align-items: center; gap: 4px;
-  background: linear-gradient(180deg, #160c1bf7, #231229f2); border: 0; border-right: 1px solid var(--borde-vidrio);
+  background: linear-gradient(180deg, #14160ef7, #1e2116f2); border: 0; border-right: 1px solid var(--borde-vidrio);
   overflow-y: auto; scrollbar-width: none;
 }
 .riel-domo nav { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
 #menu .riel-domo button {
   position: relative; width: 46px; height: 46px; min-height: 0; padding: 0; flex: none;
   display: grid; place-items: center; border-radius: 10px;
-  background: transparent; color: #eadbe6; border: 1px solid transparent;
+  background: transparent; color: #dedfca; border: 1px solid transparent;
 }
 #menu .riel-domo button:hover, #menu .riel-domo button:focus-visible { background: #ffffff14; border-color: var(--borde-vidrio); color: #fff; }
 .riel-domo svg { width: 25px; height: 25px; }
@@ -34,12 +34,12 @@
 #menu .riel-domo .marca-domo { width: 50px; height: 40px; color: var(--arena-coral); }
 #menu .riel-domo .marca-domo svg { width: 34px; height: 28px; }
 #menu .riel-domo .riel-jugar { color: var(--arena-coral); }
-#menu .riel-domo .riel-jugar svg { width: 34px; height: 34px; filter: drop-shadow(0 0 10px #ff807766); }
+#menu .riel-domo .riel-jugar svg { width: 34px; height: 34px; filter: drop-shadow(0 0 10px #e8a93a66); }
 #menu .riel-domo .riel-cuenta { margin-top: auto; }
 .riel-domo .icono-pantalla-completa { font-size: 22px; }
 .riel-domo .insignia-amigos {
   position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
-  background: var(--arena-coral); color: #1b1323; font-size: 11px; line-height: 16px;
+  background: var(--arena-coral); color: #1b1e14; font-size: 11px; line-height: 16px;
 }
 
 /* Portada. La zona izquierda libre de la ilustración acomoda las acciones. */
@@ -60,21 +60,21 @@
 .perfil-inicio, .estado-inicio { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; }
 #menu .perfil-inicio button, #menu .atajos-inicio button {
   min-height: 44px; max-width: 100%; padding: 0; text-align: left;
-  border: 0; background: transparent; font: 600 14px/1.2 var(--fuente); color: #f3e7e6;
+  border: 0; background: transparent; font: 600 14px/1.2 var(--fuente); color: #f1eedd;
   text-transform: none; letter-spacing: 0;
 }
-#menu .perfil-inicio button:hover, #menu .atajos-inicio button:hover { color: #ffba99; }
+#menu .perfil-inicio button:hover, #menu .atajos-inicio button:hover { color: #f8cb74; }
 #perfil-inicio {
   display: grid; grid-template-columns: 44px minmax(0, auto); gap: 1px 12px;
   align-items: center;
 }
 .avatar-inicio {
   grid-row: span 2; height: 44px; display: grid; place-items: center; border-radius: 50%;
-  color: #ffccbd; background: #382533; border: 1px solid #ffad94ab;
+  color: #f6dca6; background: #2f3322; border: 1px solid #ffad94ab;
   font: 900 15px/1 var(--arena-titulos);
 }
 .nombre-inicio { font-size: 17px; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rango-inicio { color: #d5c5c7; font-size: 12px; font-weight: 400; }
+.rango-inicio { color: #cfcfb9; font-size: 12px; font-weight: 400; }
 #menu #amigos-inicio { font-size: 13px; }
 #amigos-inicio::before {
   display: inline-block; content: ''; margin-right: 8px; width: 7px; height: 7px;
@@ -89,11 +89,11 @@
 .accion-inicio .etiqueta-domo::before { content: ''; width: 38px; height: 2px; background: currentColor; }
 #menu .accion-inicio h1 {
   font-size: min(13.6vw, 115px); letter-spacing: -.055em; font-weight: 1000; color: #fff7ea;
-  margin: 11px 0 clamp(22px, 5vh, 56px) -.035em; line-height: .9; text-shadow: 0 4px 26px #10071247;
+  margin: 11px 0 clamp(22px, 5vh, 56px) -.035em; line-height: .9; text-shadow: 0 4px 26px #0d0e0947;
 }
 #menu .accion-inicio .buscar-rapido {
   width: 100%; margin: 0; padding: 15px 50px 15px 21px; border-radius: 5px;
-  animation: none; box-shadow: 0 10px 34px #10071c50; text-align: left;
+  animation: none; box-shadow: 0 10px 34px #12130d50; text-align: left;
 }
 .accion-inicio .buscar-rapido::before { content: none; }
 .accion-inicio .buscar-rapido-titulo { font-size: clamp(17px, 2.5vw, 22px); font-family: var(--arena-titulos); }
@@ -102,19 +102,19 @@
 #menu .accion-inicio .acciones-portada button {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 52px; padding: 8px; color: #fff7ed;
-  background: #211a24d6; border: 1px solid #f8ece950; border-radius: 5px;
+  background: #1f2217d6; border: 1px solid #f8ece950; border-radius: 5px;
   text-transform: none; font-size: 15px; letter-spacing: .005em;
 }
 .acciones-portada svg { width: 19px; height: 19px; flex: none; }
-#menu .accion-inicio .acciones-portada button:hover { border-color: #f6bd7d; background: #3c2931; }
+#menu .accion-inicio .acciones-portada button:hover { border-color: #f6bd7d; background: #333825; }
 .atajos-inicio { display: flex; gap: 23px; margin-top: 7px; }
 #menu .atajos-inicio button { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 #menu .atajos-inicio button::after { content: '›'; color: #f6bd7d; font-size: 22px; font-weight: 400; }
 .estado-inicio { min-height: 28px; }
-.estado-inicio .actividad-portada { margin: 0; color: #e5dcde; }
+.estado-inicio .actividad-portada { margin: 0; color: #e0dfcd; }
 #menu .estado-inicio .cartel-evento {
   margin: 0; max-width: 460px; min-height: 40px; padding: 6px 10px; color: #ffe4c1;
-  background: #1d131ccd; line-height: 1.4; text-align: left; font-size: 12px;
+  background: #181a12cd; line-height: 1.4; text-align: left; font-size: 12px;
 }
 #menu .panel-domo.menu { width: min(1240px, calc(100% - 24px)); }
 
@@ -135,8 +135,8 @@
   #menu .riel-domo button { width: 42px; height: 44px; }
   #menu .portada-domo { --margen: 14px; gap: 12px; padding-right: max(14px, env(safe-area-inset-right, 0px)); }
   #menu .menu-imagen {
-    background: linear-gradient(0deg, #110c19f2 0%, #190c1ba8 42%, transparent 72%),
-      linear-gradient(115deg, #0e0918a8, transparent 40%),
+    background: linear-gradient(0deg, #13140ef2 0%, #14160ea8 42%, transparent 72%),
+      linear-gradient(115deg, #11120ca8, transparent 40%),
       var(--fondo-portada) var(--fondo-pos-vertical) / cover;
   }
   .perfil-inicio { flex-direction: column; align-items: flex-start; gap: 0; }

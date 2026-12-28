@@ -89,7 +89,7 @@ export class Social {
     const victorias = this.victoriasSemana();
     const tabla = jugadores.sort((a, b) => b.puntaje - a.puntaje || a.creada - b.creada).slice(0, TOP_REGION).map((c) => {
       const p = this.cuentas.publico(c.id);
-      return { alias: c.alias, puntaje: c.puntaje, rango: p.rango, victorias: c.estadisticas.victorias, semana: victorias.get(c.id) ?? 0 };
+      return { alias: c.alias, puntaje: c.puntaje, rango: p.rango, imagen: p.imagen, victorias: c.estadisticas.victorias, semana: victorias.get(c.id) ?? 0 };
     });
     return { region, nombre: regionChile(region).nombre, jugadores: jugadores.length, tabla, campeon: this.campeonDe(jugadores, victorias), semana: semanaDe(this.ahora()) };
   }
@@ -159,13 +159,14 @@ export class Social {
     const orden = { jugando: 0, en_sala: 1, buscando: 2, conectado: 3, desconectado: 4 };
     const amigos = r.amigos.filter((x) => this.d.cuentas[x]).map((x) => {
       const p = this.cuentas.publico(x);
-      return { alias: p.alias, estado: this.estadoDe(x), rango: p.rango, region: this.d.cuentas[x].regionChile ?? null };
+      return { alias: p.alias, estado: this.estadoDe(x), rango: p.rango, region: this.d.cuentas[x].regionChile ?? null, imagen: p.imagen };
     }).sort((a, b) => orden[a.estado] - orden[b.estado] || a.alias.localeCompare(b.alias, 'es'));
     const vivas = (this.invitaciones.get(id) ?? []).filter((i) => this.ahora() - i.creada < INVITACION_MS &&
       r.amigos.includes(i.de) && (!i.equipos || this.salaInvitable(i.codigo, i.de)));
     if (vivas.length) this.invitaciones.set(id, vivas); else this.invitaciones.delete(id);
+    const imagenes = Object.fromEntries([...r.recibidas, ...r.enviadas].filter((x) => this.d.cuentas[x]?.imagen).map((x) => [alias(x), this.d.cuentas[x].imagen]));
     return {
-      amigos, recibidas: r.recibidas.map(alias), enviadas: r.enviadas.map(alias),
+      amigos, imagenes, recibidas: r.recibidas.map(alias), enviadas: r.enviadas.map(alias),
       invitaciones: vivas.map((i) => ({ de: alias(i.de), codigo: i.codigo, arma: i.arma, mapa: i.mapa, creada: i.creada,
         ...(i.equipos ? { equipos: true } : {}) })),
     };

@@ -134,7 +134,7 @@ export const torresDelPaine = arena({
 });
 
 export const rapaNui = arena({
-  id: 'rapa_nui', nombre: 'Rapa Nui · Costa de los Moáis', resumen: 'Pradera costera y roca volcánica', ambiente: 'rapanui',
+  id: 'rapa_nui', nombre: 'Rapa Nui · Costa de los Moáis', resumen: 'Pradera costera y roca volcánica', ambiente: 'rapanui', superficie: 'pasto',
   extremos: ['Senda Sur', 'Senda Norte'],
 }, {
   ancho: 44, largo: 52, base: 22,
@@ -171,7 +171,7 @@ export const calleVolcada = arena({
 });
 
 export const mall = arena({
-  id: 'mall', nombre: 'Mall · Plaza Central', resumen: 'Atrio, vitrinas y galerías laterales', ambiente: 'mall', superficie: 'hormigon',
+  id: 'mall', nombre: 'Mall · Plaza Central', resumen: 'Atrio, vitrinas y galerías laterales', ambiente: 'mall', superficie: 'baldosa',
   extremos: ['Acceso Sur', 'Acceso Norte'],
 }, {
   ancho: 42, largo: 52, base: 22,
@@ -190,7 +190,7 @@ export const mall = arena({
 });
 
 export const entreDosCasas = arena({
-  id: 'entre_dos_casas', nombre: 'Entre Dos Casas', resumen: 'Patios, cierres de tabla y pasaje vecinal', ambiente: 'casas',
+  id: 'entre_dos_casas', nombre: 'Entre Dos Casas', resumen: 'Patios, cierres de tabla y pasaje vecinal', ambiente: 'casas', superficie: 'pasto',
   extremos: ['Patio Sur', 'Patio Norte'],
 }, {
   ancho: 32, largo: 42, base: 17.5,
@@ -236,7 +236,7 @@ export const torreDeAgua = arena({
 export const muelleDeVidrio = {
   ...arena({
     id: 'muelle_de_vidrio', nombre: 'Muelle de Vidrio', resumen: 'Orillas con agua y vitrinas que no paran las balas', ambiente: 'muelle',
-    extremos: ['Embarcadero Sur', 'Embarcadero Norte'], superficie: 'hormigon',
+    extremos: ['Embarcadero Sur', 'Embarcadero Norte'], superficie: 'madera',
   }, {
     ancho: 36, largo: 50, base: 21,
     bordes: perimetro(18, 25, 'muro_vecinal', 2.6, .6),
@@ -278,7 +278,7 @@ export const valleDelGlaciar = arena({
 });
 
 export const costaLarga = arena({
-  id: 'costa_larga', nombre: 'Costa Larga · Rapa Nui', resumen: 'Solo francotirador · pradera costera de punta a punta', ambiente: 'rapanui',
+  id: 'costa_larga', nombre: 'Costa Larga · Rapa Nui', resumen: 'Solo francotirador · pradera costera de punta a punta', ambiente: 'rapanui', superficie: 'pasto',
   extremos: ['Caleta Sur', 'Caleta Norte'], ...soloFrancotirador,
 }, {
   ancho: 44, largo: 120, base: 55,

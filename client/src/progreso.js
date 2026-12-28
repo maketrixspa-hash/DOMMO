@@ -1,11 +1,14 @@
 // Pantalla de progreso: misiones del día y la semana, pase de temporada gratis, tienda de aspectos y perfil
 // público con estadísticas y rivalidad. El servidor decide todo; aquí solo se muestra y se piden acciones.
-import { api, cuentaActual, alCambiarCuenta, textoError } from './cuenta.js';
+import { api, cuentaActual, alCambiarCuenta, refrescarCuenta, textoError } from './cuenta.js';
 import { CATALOGO, PAQUETES } from '../../shared/progreso.js';
 import { ARMAS } from '../../shared/constantes.js';
 import { MAPAS } from '../../shared/mapas/index.js';
 import { regionChile } from '../../shared/regiones.js';
 import { htmlVitrina, conectarVitrina } from './placas.js';
+import { htmlMedalla, htmlPerfil } from './insignias.js';
+import { IMAGENES_PERFIL, imagenDe } from '../../shared/perfiles.js';
+import { RANGOS } from '../../shared/habilidad.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -143,10 +146,16 @@ async function pintarPerfil(alias) {
     const enlace = `${location.origin}${location.pathname}?perfil=${encodeURIComponent(p.alias)}`;
     caja.innerHTML = `
       <div class="tarjeta-perfil" ${fondo ? `style="background:${fondo}"` : ''}>
-        <h3>${esc(p.alias)}</h3>
+        ${htmlPerfil(p.alias, p.imagen, 'grande')}
+        <div><h3>${esc(p.alias)}</h3>
         ${(g.insignias ?? []).slice(-4).map(i=>`<span class="rango">◆ T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')} ${titulo ? `<p class="titulo-perfil">${esc(titulo)}</p>` : ''}
-        <p><span class="rango rango-${p.rango.id}">${esc(p.rango.nombre)}</span> · Nivel ${g.nivel ?? 0} · Racha ${g.racha ?? 0}</p>
+        <p><span class="rango rango-${p.rango.id}">${esc(p.rango.nombre)}</span> · Nivel ${g.nivel ?? 0} · Racha ${g.racha ?? 0}</p></div>
+        ${htmlMedalla(p.rango.id, 'grande')}
       </div>
+      ${alias === yo ? `<details class="elegir-imagen"><summary>Cambiar imagen de perfil</summary><div class="imagenes-perfil" role="group" aria-label="Imagen de perfil">${IMAGENES_PERFIL.map((x) =>
+        `<button type="button" data-imagen="${x.id}" aria-label="${esc(x.nombre)}" aria-pressed="${x.id === imagenDe(p.alias, p.imagen).id}">${htmlPerfil('', x.id)}</button>`).join('')}</div></details>` : ''}
+      <ul class="escala-rangos" aria-label="Rangos">${[{ id: 'calibrando', nombre: 'Calibrando', desde: null }, ...RANGOS].map((r) =>
+        `<li class="${r.id === p.rango.id ? 'actual' : ''}"${r.id === p.rango.id ? ' aria-current="true"' : ''}>${htmlMedalla(r.id)}<b>${esc(r.nombre)}</b><small>${r.desde === null ? '5 duelos' : r.desde > 0 ? `desde ${r.desde}` : `hasta ${RANGOS[1].desde - 1}`}</small></li>`).join('')}</ul>
       <dl class="datos-perfil">
         <div><dt>Competitivas</dt><dd>${p.competitivas} (${p.victorias} V · ${p.derrotas} D)</dd></div>
         <div><dt>Precisión</dt><dd>${g.precision ?? '—'}${g.precision !== null && g.precision !== undefined ? ' %' : ''}</dd></div>
@@ -198,6 +207,13 @@ export function conectarProgreso() {
     const b = e.target.closest('button');
     if (!b) return;
     try {
+      if (b.dataset.imagen) {
+        await api('perfil/imagen', { imagen: b.dataset.imagen });
+        for (const x of $('.imagenes-perfil').children) x.setAttribute('aria-pressed', String(x === b));
+        $('.tarjeta-perfil .foto-perfil').src = b.querySelector('img').src;
+        void refrescarCuenta(); // actualiza la portada
+        return;
+      }
       if (b.dataset.comprar) { estado = await api('tienda/comprar', { articulo: b.dataset.comprar }); aviso(`Compraste ${CATALOGO[b.dataset.comprar].nombre}`); }
       else if (b.dataset.equipar) estado = await api('tienda/equipar', { tipo: b.dataset.equipar, articulo: b.dataset.articulo || null });
       else return;

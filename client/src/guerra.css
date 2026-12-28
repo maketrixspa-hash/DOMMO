@@ -1,0 +1,207 @@
+/* Estilo de guerra de los menús: placas de blindaje con esquinas cortadas, camuflaje de fondo, cinta de peligro y
+   títulos condensados. Va al final para ajustar la forma de todo sin repetir reglas en cada pantalla.
+   Las esquinas usan corner-shape: bevel; donde no existe (iPhone), @supports de más abajo las recorta con clip-path. */
+:root {
+  --arena-titulos: Impact, Haettenschweiler, 'DIN Condensed', 'Roboto Condensed', 'Arial Narrow Bold', 'sans-serif-condensed', sans-serif;
+  --ambar: #e8a93a;
+  --cinta: repeating-linear-gradient(118deg, var(--ambar) 0 12px, #14160e 12px 24px);
+  --verde: #a3cf6d;
+}
+.pantalla { background: radial-gradient(ellipse at 70% 0%, #3b412b99, #0d0f0af2 78%), url('/portada/camuflaje.svg') center / 480px 360px, #14160e; }
+#menu.panel-abierto .menu-imagen { background: radial-gradient(ellipse at 70% 0%, #3b412b99, #0d0f0ae6 78%), url('/portada/camuflaje.svg') center / 480px 360px, #14160e; }
+
+/* ---------- títulos ---------- */
+.marca-domo, .intro-titulo b, .portada-domo h1, .panel-cabecera h2, .menu h1, .menu h2, .carga-contenido h2, .logo,
+#menu .accion-inicio h1, .puerta-marca b { font-weight: 400; letter-spacing: .015em; }
+.accion-inicio .buscar-rapido-titulo { font-weight: 400; letter-spacing: .03em; font-size: clamp(21px, 2.9vw, 28px); }
+.menu h2 { font-size: 30px; line-height: 1.05; }
+/* Corte de plantilla de estarcido, como la pintura de una caja de munición. */
+#menu .accion-inicio h1, .puerta-marca b {
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 48% no-repeat, linear-gradient(#000 0 0) bottom / 100% 49.5% no-repeat;
+  mask: linear-gradient(#000 0 0) top / 100% 48% no-repeat, linear-gradient(#000 0 0) bottom / 100% 49.5% no-repeat;
+}
+.panel-domo .panel-cabecera h2 { font-size: clamp(34px, 6.6vw, 84px); line-height: 1; }
+.menu h3 { display: flex; align-items: center; gap: 9px; letter-spacing: .06em; }
+.menu h3::before { content: ''; flex: none; width: 15px; height: 11px; background: repeating-linear-gradient(118deg, var(--ambar) 0 4px, transparent 4px 7px); }
+.tarjeta-perfil h3, .placa h3 { display: block; }
+.tarjeta-perfil h3::before { content: none; }
+.etiqueta-domo, .portada-mapa span, .accion-inicio .etiqueta-domo { color: #f0c673; }
+
+/* ---------- placas: paneles, tarjetas y botones con esquinas cortadas ---------- */
+.pantalla .menu, .panel-domo.menu, .aviso-version, .aviso-invitacion, .aviso-progreso, .placa-modal-cuerpo {
+  border-radius: 0 26px; corner-shape: bevel;
+}
+.pantalla .menu:not(.panel-domo) { position: relative; border: 1px solid var(--arena-borde); background: linear-gradient(180deg, #2a2f1ff7, #1c2015f7); box-shadow: 0 24px 70px #000b, inset 0 1px 0 #ffffff14; }
+.pantalla .menu:not(.panel-domo)::before { content: ''; display: block; width: min(190px, 46%); height: 7px; margin-bottom: 12px; background: var(--cinta); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.panel-domo.menu { border-top: 0; background: #20251af5; }
+.panel-cabecera { border-bottom: 0; position: relative; }
+.panel-domo > .panel-cabecera { border-radius: 0 26px 0 0; corner-shape: bevel; }
+.panel-domo > .panel-cabecera::after { content: ''; position: absolute; inset: auto 0 0; height: 8px; background: var(--cinta); }
+
+.menu button, .pantalla button, .barra button, #capturar-puntero, .aviso-version button, .aviso-invitacion button,
+.menu input:not([type='checkbox'], [type='radio'], [type='range']), .menu select, .menu textarea,
+#selector-partida > summary, .academia-domo, .arena-ajustes, .config-sesion, .sesion-cuenta, .arena-pie,
+.lista-misiones li, .tienda li, .pase li, .datos-perfil div, .tarjeta-perfil, .rivalidad, .arena-jugadores li, #estado-pantalla-completa {
+  border-radius: 0 11px; corner-shape: bevel;
+}
+.menu button, .pantalla button { background: linear-gradient(180deg, #3a412c, #272c1d); }
+.menu button:hover:not(:disabled), .pantalla button:hover:not(:disabled) { background: linear-gradient(180deg, #4b5439, #343b27); border-color: #97a273; }
+.pantalla button.primario, #menu .acciones-portada .primario, #menu .panel-domo button.primario, #carga-duelo button.primario, #capturar-puntero, .aviso-invitacion .primario, .aviso-version .primario {
+  border-radius: 0 14px; corner-shape: bevel; color: #1d1808; border-color: #f6cf7c;
+  background: linear-gradient(180deg, #f3bd55, #d18f24); box-shadow: inset 0 -3px 0 #0000002e;
+}
+.pantalla button.primario:hover:not(:disabled), #menu .panel-domo button.primario:hover:not(:disabled), #carga-duelo button.primario:hover:not(:disabled) { background: linear-gradient(180deg, #ffd27a, #e2a236); color: #1d1808; filter: none; }
+
+/* Pestañas en diagonal, como galones: el contorno del foco va por dentro porque el recorte se lo comería. */
+.panel-domo .modos-domo, .config-pestanas, .pestanas-cuenta, .pestanas-amigos, .formato-sala { gap: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+.panel-domo .modos-domo .tarjeta, .config-pestanas button, .pestanas-cuenta button, .pestanas-amigos button, .formato-sala button, .menu-progreso [data-pestana-progreso] {
+  --corte: 14px;
+  margin-inline: -4px; padding-inline: 22px; min-height: 46px; border: 0; border-radius: 0; text-align: center; color: #dfe0cb; background: #343b28;
+  clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+}
+.panel-domo .modos-domo > :first-child, .config-pestanas > :first-child, .pestanas-cuenta > :first-child, .pestanas-amigos > :first-child, .formato-sala > :first-child { margin-left: 0; }
+:is(.modos-domo .tarjeta, .config-pestanas button, .pestanas-cuenta button, .pestanas-amigos button, .formato-sala button, [data-pestana-progreso]):focus-visible { outline: 2px solid #fff3c4; outline-offset: -5px; }
+.panel-domo .modos-domo .tarjeta:hover, .config-pestanas button:hover:not(:disabled), .pestanas-amigos button:hover:not(:disabled), .formato-sala button:hover:not(:disabled), .menu-progreso [data-pestana-progreso]:hover:not(:disabled) { background: #4b5439; }
+.panel-domo .modos-domo .tarjeta.activo, .config-pestanas button.activo, .pestanas-cuenta button.activo, .pestanas-amigos button[aria-pressed='true'], .formato-sala button[aria-pressed='true'], .menu-progreso [data-pestana-progreso][aria-pressed='true'],
+.config-pestanas button.activo:hover:not(:disabled), .pestanas-amigos button[aria-pressed='true']:hover:not(:disabled), .formato-sala button[aria-pressed='true']:hover:not(:disabled) {
+  color: #1d1808; background: var(--ambar); border-radius: 0;
+}
+.formato-sala { max-width: 340px; }
+
+.menu .tarjeta, .panel-domo .tarjeta { border-radius: 0 16px; corner-shape: bevel; background-color: #2f3624; }
+.menu .tarjeta.activo, .panel-domo .tarjeta.activo { border: 2px solid var(--ambar); background-color: #4a4a2a; }
+.panel-domo .modos-domo .tarjeta.activo { border: 0; }
+.panel-domo #mapas .tarjeta { background-image: linear-gradient(90deg, #171a11f0, #171a1155), var(--imagen-mapa, none); }
+#eleccion-sala button { border-radius: 0 18px; corner-shape: bevel; background: #2f3624; }
+#eleccion-sala button[aria-pressed='true'] { background: #55502a; border-color: var(--ambar); }
+.bandos-sala b { font: 400 21px/1.1 var(--arena-titulos); letter-spacing: .02em; }
+.personajes-sala b { background: #14160ee0; }
+#codigo-sala { font-family: var(--arena-titulos); letter-spacing: .12em; color: #f6d48f; }
+.arena-jugadores li { border-left: 0; background: linear-gradient(90deg, #4a5236, #262a1c 60%); }
+
+/* La barra de abajo se centra en el espacio del menú, sin meterse debajo del riel. */
+#menu .arena-pie { left: calc(50% + (var(--riel) + env(safe-area-inset-left, 0px)) / 2); width: min(1240px, calc(100% - var(--riel) - env(safe-area-inset-left, 0px) - 24px)); border-radius: 18px 18px 0 0; corner-shape: bevel; background: #1c2015fa; }
+
+@media (max-width: 650px), (max-width: 960px) and (max-height: 540px), (pointer: coarse) and (max-height: 600px) {
+  #menu .arena-pie { left: calc(var(--riel) + env(safe-area-inset-left, 0px)); right: 0; width: auto; border-radius: 14px 14px 0 0; }
+}
+
+/* ---------- riel y portada ---------- */
+#menu .riel-domo button { border-radius: 0 10px; corner-shape: bevel; }
+#menu .cabecera-domo.riel-domo { background: linear-gradient(180deg, #14160ef7, #22261af2); border-right: 0; box-shadow: inset -1px 0 0 #66704a99; }
+#menu .accion-inicio .buscar-rapido { border-radius: 0 20px; corner-shape: bevel; }
+#menu .accion-inicio .acciones-portada button { border-radius: 0 13px; corner-shape: bevel; background: #22271ae0; border-color: #a6ad8480; }
+#menu .accion-inicio .acciones-portada button:hover { background: #3b432c; border-color: var(--ambar); }
+#menu .estado-inicio .cartel-evento { border-radius: 0 12px; corner-shape: bevel; background: #1b1f14e0; }
+
+#pantalla-amigos:not([hidden]) ~ .aviso-invitacion { display: none; } /* ya está arriba del menú de amigos */
+.aviso-invitacion button { min-height: 44px; text-transform: none; letter-spacing: 0; font-weight: 700; background: linear-gradient(180deg, #3a412c, #272c1d); }
+.aviso-progreso { width: max-content; }
+.aviso-invitacion { background: #1c2015fa; border-color: var(--ambar); }
+.menu-progreso .panel-cabecera { min-height: 0; margin: 0 0 10px; padding: 0 0 12px; background: none; }
+.menu-progreso .fichas { display: block; width: auto; height: auto; padding: 0; }
+.menu-progreso .modos-domo { flex-wrap: nowrap; padding-right: 4px; }
+.menu-progreso .modos-domo [data-pestana-progreso] { flex: 1 1 0; min-width: 0; padding-inline: 12px; }
+.menu-progreso .modos-domo b { font-size: clamp(12px, 3.4vw, 16px); }
+.menu-progreso .panel-cabecera h2 { font-size: clamp(30px, 5vw, 46px); }
+.menu [hidden], .pantalla[hidden] { display: none !important; }
+
+/* ---------- medallas y fotos de perfil ---------- */
+.foto-perfil { width: 38px; height: 38px; flex: none; object-fit: cover; object-position: 50% 18%; background: #343b28; clip-path: polygon(26% 0, 100% 0, 100% 74%, 74% 100%, 0 100%, 0 26%); }
+.foto-perfil.grande { width: 92px; height: 92px; }
+.medalla-rango { width: 22px; height: 22px; flex: none; vertical-align: -6px; margin-right: 4px; }
+.medalla-rango.grande { width: 104px; height: 104px; margin: 0 0 0 auto; }
+.avatar-inicio { border: 0; border-radius: 0; background: none; height: 50px; }
+.avatar-inicio .foto-perfil { width: 50px; height: 50px; }
+#perfil-inicio { grid-template-columns: 50px minmax(0, auto); }
+.con-medalla { display: flex; align-items: center; gap: 10px; }
+.con-medalla .medalla-rango { width: 46px; height: 46px; }
+#tabla-region .foto-perfil { width: 26px; height: 26px; vertical-align: -8px; margin-right: 8px; }
+#tabla-region .medalla-rango { margin-left: 8px; }
+.tarjeta-perfil { display: flex; align-items: center; gap: 16px; background-color: #333a27; }
+.tarjeta-perfil > div { min-width: 0; }
+.tarjeta-perfil h3 { overflow-wrap: anywhere; font: 400 30px/1.1 var(--arena-titulos); letter-spacing: .02em; color: #fff; text-transform: none; }
+.elegir-imagen { margin: 10px 0; }
+.elegir-imagen summary { cursor: pointer; min-height: 44px; display: list-item; padding-block: 11px; font-weight: 700; color: #f0c673; }
+.imagenes-perfil { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; }
+.imagenes-perfil button { padding: 5px; aspect-ratio: 1; display: grid; place-items: stretch; }
+.imagenes-perfil .foto-perfil { width: 100%; height: 100%; min-height: 0; }
+.imagenes-perfil button[aria-pressed='true'] { border: 2px solid var(--ambar); background: #55502a; }
+.escala-rangos { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; padding: 0; text-align: center; }
+.escala-rangos li { display: grid; justify-items: center; padding: 8px 2px; opacity: .72; font-size: 13px; }
+.escala-rangos .medalla-rango { width: min(64px, 100%); height: auto; margin: 0; }
+.escala-rangos small { color: var(--arena-secundario); }
+.escala-rangos .actual { opacity: 1; background: #3f4630; border-radius: 0 12px; corner-shape: bevel; }
+
+/* ---------- menú de amigos ---------- */
+.menu-amigos { width: min(680px, 94vw); max-height: none; overflow: visible; }
+.escuadra { margin: 12px 0; padding: 12px 16px 14px; background: #14160e99; border: 1px solid var(--arena-borde); border-radius: 0 16px; corner-shape: bevel; }
+.escuadra h3 { margin: 0 0 10px; }
+.codigo-escuadra { font: 400 24px/1 var(--arena-titulos); letter-spacing: .1em; color: #fff; user-select: text; -webkit-user-select: text; }
+#escuadra-sin-sala { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 22px; }
+#escuadra-sin-sala[hidden], #escuadra-con-sala[hidden], #form-amigo[hidden] { display: none; }
+.escuadra-crear { display: grid; gap: 8px; }
+.escuadra-crear .formato-sala { margin: 0; max-width: none; }
+.escuadra-codigo { display: grid; gap: 8px; }
+.menu .escuadra-codigo input { text-transform: uppercase; letter-spacing: .08em; padding: 8px 12px; min-width: 0; font-size: 16px; }
+.menu .escuadra-codigo input::placeholder { text-transform: none; letter-spacing: 0; }
+#escuadra-puestos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+#escuadra-puestos li { display: grid; justify-items: center; gap: 6px; padding: 10px 4px; text-align: center; background: #3a412c; border-radius: 0 14px; corner-shape: bevel; }
+#escuadra-puestos b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#escuadra-puestos .foto-perfil, .hueco { width: 58px; height: 58px; }
+.hueco { display: grid; place-items: center; font-size: 26px; color: #a6ad84; background: #1c2015; clip-path: polygon(26% 0, 100% 0, 100% 74%, 74% 100%, 0 100%, 0 26%); }
+#escuadra-puestos .libre { background: #262b1c; color: #b9bf9c; }
+#escuadra-con-sala .acciones { margin-top: 12px; }
+.pestanas-amigos { display: flex; margin-top: 6px; }
+.pestanas-amigos button { flex: 1; }
+.menu-amigos #form-amigo { margin-top: 12px; }
+.menu-amigos #form-amigo input { min-height: 46px; font-size: 16px; }
+#contenido-amigos { margin-top: 12px; }
+.lista-amigos li { flex-wrap: nowrap; background: linear-gradient(90deg, #343b28, #23281a); border: 0; border-radius: 0 13px; corner-shape: bevel; }
+.lista-amigos li.desconectado .foto-perfil { filter: grayscale(.9) brightness(.75); }
+.lista-amigos li.invitacion { background: linear-gradient(90deg, #6b5520, #2c2b1a); }
+.lista-amigos li > span { display: block; }
+.lista-amigos li > span b { display: block; overflow: hidden; text-overflow: ellipsis; }
+.lista-amigos li > span small { display: block; line-height: 1.5; }
+.lista-amigos .punto-estado { margin-right: 6px; }
+.lista-amigos button { flex: none; }
+.en-tu-sala { color: var(--verde); font-weight: 700; }
+.pantalla .quitar-amigo { min-width: 44px; background: none; border-color: transparent; }
+@media (max-width: 560px) {
+  .panel-domo .modos-domo { row-gap: 5px; }
+  .menu-progreso .panel-cabecera { flex-wrap: wrap; align-items: baseline; }
+  .menu-progreso .modos-domo [data-pestana-progreso] { --corte: 8px; padding-inline: 7px; flex: 1 1 auto; margin-inline: -2px; }
+  #escuadra-sin-sala { grid-template-columns: 1fr; }
+  .lista-amigos li:has(.quitar-amigo) { flex-wrap: wrap; }
+  .lista-amigos li:has(.quitar-amigo) > span { flex-basis: calc(100% - 60px); }
+  .tarjeta-perfil { flex-wrap: wrap; gap: 10px; }
+  .medalla-rango.grande { width: 70px; height: 70px; margin-left: 0; }
+  .foto-perfil.grande { width: 70px; height: 70px; }
+  .escala-rangos small { font-size: 11px; }
+  .config-pestanas button { padding-inline: 18px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .menu h2 { font-size: 24px; }
+  .panel-domo .panel-cabecera h2 { font-size: 46px; }
+  .pantalla .menu:not(.panel-domo)::before { margin-bottom: 6px; height: 5px; }
+  .escuadra { margin: 8px 0; padding: 8px 14px 10px; }
+  .escuadra h3 { margin-bottom: 6px; }
+  #escuadra-puestos li { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; padding: 6px 10px; }
+  #escuadra-puestos .foto-perfil, .hueco { width: 38px; height: 38px; }
+}
+
+/* Sin corner-shape (Safari y Firefox): las mismas esquinas, recortadas. */
+@supports not (corner-shape: bevel) {
+  .pantalla .menu, .panel-domo.menu, .pantalla button.primario, .menu button, .pantalla button, .menu .tarjeta, .panel-domo .tarjeta, .escuadra, .lista-amigos li,
+  #eleccion-sala button, #escuadra-puestos li, #menu .accion-inicio .buscar-rapido, #menu .accion-inicio .acciones-portada button {
+    --c: 11px; border-radius: 0; clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)));
+  }
+  .pantalla .menu { --c: 24px; }
+  /* La barra fija y el riel llevan cosas que sobresalen: no se recortan. */
+  .panel-domo.menu, #menu .riel-domo button { clip-path: none; }
+  .panel-domo.menu { border-radius: 0 18px; }
+  .panel-domo .modos-domo .tarjeta, .config-pestanas button, .pestanas-cuenta button, .pestanas-amigos button, .formato-sala button, .menu-progreso [data-pestana-progreso] {
+    clip-path: polygon(var(--corte) 0, 100% 0, calc(100% - var(--corte)) 100%, 0 100%);
+  }
+  :is(.menu, .pantalla) button:focus-visible { outline-offset: -4px; }
+}

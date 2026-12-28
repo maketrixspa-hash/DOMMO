@@ -68,8 +68,8 @@ test('teclas del PC: lo elegido manda y lo que choca se descarta', () => {
 test('teclas del PC: el formato viejo (cinco acciones) se respeta y las reservadas no se aceptan', () => {
   const t = teclasConfiguradas({ teclas: { recargar: 'KeyY' } });
   assert.equal(t.recargar[0], 'KeyY');
-  for (const c of ['Escape', 'KeyK', 'F8', 'Tab', 'cualquiera']) assert.equal(teclaValida(c), false, c);
-  for (const c of ['KeyY', 'Mouse4', 'Digit3', 'ShiftLeft', 'Semicolon']) assert.equal(teclaValida(c), true, c);
+  for (const c of ['Escape', 'KeyK', 'F8', 'cualquiera']) assert.equal(teclaValida(c), false, c);
+  for (const c of ['KeyY', 'Tab', 'Mouse4', 'Digit3', 'ShiftLeft', 'Semicolon']) assert.equal(teclaValida(c), true, c);
   assert.equal(teclasConfiguradas({ teclasPC: { saltar: ['Escape', null] } }).saltar[0], null);
 });
 

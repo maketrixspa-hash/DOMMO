@@ -21,6 +21,7 @@ export const CONTROLES_PC = [
   { accion: 'humo', nombre: 'Granada de humo', tipo: 'pulso', teclas: ['KeyG'] },
   { accion: 'cegadora', nombre: 'Cegadora', tipo: 'pulso', teclas: ['KeyH'] },
   { accion: 'usar', nombre: 'Abrir y cerrar puertas', tipo: 'pulso', teclas: ['KeyE'] },
+  { accion: 'tabla', nombre: 'Ver la tabla de jugadores (en línea)', tipo: 'hold', teclas: ['Tab'] },
   { accion: 'medir', nombre: 'Medición (práctica)', tipo: 'pulso', teclas: ['KeyM'] },
   { accion: 'vista', nombre: 'Vista de plano (práctica)', tipo: 'pulso', teclas: ['KeyV'] },
   { accion: 'estilo', nombre: 'Bloqueo y estilo (práctica)', tipo: 'pulso', teclas: ['KeyT'] },
@@ -30,8 +31,8 @@ export const CONTROLES_PC = [
 
 // Fijas: Esc (pausa), K (micrófono en línea), F8 (clip) y las del navegador o el sistema.
 export const TECLA_VOZ = 'KeyK';
-export const TECLAS_RESERVADAS = ['Escape', TECLA_VOZ, 'F8', 'F5', 'F11', 'F12', 'Tab', 'MetaLeft', 'MetaRight', 'Backspace', 'ContextMenu'];
-const VALIDA = /^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|F\d{1,2}|Space|Enter|(Shift|Control|Alt)(Left|Right)|Mouse[0-4]|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlBackslash|CapsLock|Insert|Delete|Home|End|Page(Up|Down))$/;
+export const TECLAS_RESERVADAS = ['Escape', TECLA_VOZ, 'F8', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', 'Backspace', 'ContextMenu'];
+const VALIDA = /^(Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|F\d{1,2}|Space|Tab|Enter|(Shift|Control|Alt)(Left|Right)|Mouse[0-4]|Backquote|Minus|Equal|Bracket(Left|Right)|Backslash|Semicolon|Quote|Comma|Period|Slash|IntlBackslash|CapsLock|Insert|Delete|Home|End|Page(Up|Down))$/;
 export const teclaValida = (c) => typeof c === 'string' && VALIDA.test(c) && !TECLAS_RESERVADAS.includes(c);
 
 // El editor guarda el teclado completo aunque solo se cambie una tecla.
@@ -121,6 +122,7 @@ export function conectarTeclado(entrada, lienzo, opciones, { alSoltarPuntero } =
   };
   const abajo = (e) => {
     if (e.target?.matches?.('input, select, textarea, [contenteditable="true"]') || e.target?.closest?.('.editor-teclas')) return;
+    if (e.code === 'Tab' && document.pointerLockElement !== lienzo) return; // en los menús, Tab recorre los botones
     if (apretar(e.code, e.repeat)) e.preventDefault();
   };
   const arriba = (e) => soltar(e.code);

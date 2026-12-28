@@ -31,7 +31,8 @@ import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
 import { historial } from './archivo.js';
 import { conectarRepeticion } from './repeticion.js';
 import { conectarTorneos } from './torneos.js';
-import { conectarAmigos, abrirAmigos } from './amigos.js';
+import { conectarAmigos, abrirAmigos, cerrarAmigos, pintarEscuadra, avisarAmigos } from './amigos.js';
+import { htmlMedalla } from './insignias.js';
 import { conectarRankingRegional } from './rankingRegional.js';
 import { conectarCartelEvento, eventoVigente } from './evento.js';
 import { conectarInstalable } from './instalable.js';
@@ -40,6 +41,7 @@ import { conectarPantallaCompleta } from './pantallaCompleta.js';
 import { conectarInicio } from './inicio.js';
 import { cambiarFondo } from './fondos.js';
 import { conectarActualizaciones } from './actualizaciones.js';
+import { gruposTabla, pintarTabla } from './tablaJugadores.js';
 
 const $ = (s) => document.querySelector(s);
 const CLAVE = 'dommo.opciones.v1';
@@ -163,7 +165,7 @@ function pintarAyudaTeclas() {
     + `${k('saltar')} saltar · ${k('agachar')} agacharse · ${k('arrastrarse')} barrida al correr · en reposo, arrastrarse o levantarse · `
     + `${k('caminar')} caminar en silencio · ${k('asomarIzq')}/${k('asomarDer')} asomarse a la izquierda/derecha (mantener) · `
     + `${k('humo')} granada de humo · ${k('cegadora')} cegadora (comprar por $10 o seleccionar) · Mantén ${k('disparar')} para activar y suelta para lanzar. La cuenta dura 3 s en total · `
-    + `${k('usar')} abrir y cerrar puertas · ${k('medir')} medición · ${k('vista')} vista de plano · ${k('estilo')} bloqueo/estilo · `
+    + `${k('usar')} abrir y cerrar puertas · ${k('tabla')} tabla de jugadores en línea (mantener) · ${k('medir')} medición · ${k('vista')} vista de plano · ${k('estilo')} bloqueo/estilo · `
     + `${k('reiniciarRonda')} reiniciar duelo · <kbd>Esc</kbd> pausa · <kbd>K</kbd> micrófono (en línea). Todas se cambian en <b>Teclas</b>, arriba.`;
 }
 fijarTeclas(opciones);
@@ -204,7 +206,7 @@ const pantallasConMusica = ['#intro-2030', '#menu', '#carga-duelo', '#sala'].map
 const actualizarMusica = () => audio.musicaDeEspera(!document.hidden && pantallasConMusica.some((panel) => !panel.hidden));
 const observarMusica = new MutationObserver(actualizarMusica);
 for (const panel of pantallasConMusica) observarMusica.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-document.addEventListener('visibilitychange', actualizarMusica);
+document.addEventListener('visibilitychange', () => { actualizarMusica(); audio.nivelarFondo(); });
 const sonidosPendientes = new Set();
 function habilitarMusica(e) {
   if (!e.isTrusted) return;
@@ -308,9 +310,10 @@ const controlesEjercicio = {
 
 function pintarRango() {
   const perfil = cuentaActual()?.cuenta.perfil;
-  $('#estado-rango').textContent = perfil?.rango?.nombre
+  $('#estado-rango').innerHTML = perfil?.rango ? htmlMedalla(perfil.rango.id) : '';
+  $('#estado-rango').append(perfil?.rango?.nombre
     ? `${perfil.rango.nombre} · ${perfil.puntaje} puntos. Las cinco primeras partidas con rango ajustan tu puntuación más rápido.`
-    : 'Como invitado puedes competir. Con una cuenta, tus cinco primeros duelos con resultado calibran tu rango.';
+    : 'Como invitado puedes competir. Con una cuenta, tus cinco primeros duelos con resultado calibran tu rango.');
 }
 
 let consultaLiga = 0;
@@ -661,6 +664,9 @@ function finDuelo({ resultado, puntos, ganador, motivo, resumen, lado, repeticio
   const estadisticas = resumen?.jugadores[lado];
   const indicadores = $('#fin-resumen');
   indicadores.hidden = !estadisticas;
+  const jugadores = juego?.instantanea?.jugadores, tablaFinal = $('#fin-tabla');
+  tablaFinal.hidden = !jugadores;
+  if (jugadores) pintarTabla(tablaFinal, gruposTabla(jugadores, juego.id, { bandos: juego.instantanea.bandos }), { caidos: false });
   mostrarRepeticion(repeticion);
   const archivo = juego?.archivo;
   const abrir = $('#ver-historial');
@@ -904,7 +910,9 @@ function listarSala(jugadores) {
   }
 }
 
-function solicitarSala(unirse) {
+let reintentoArma = false; // al unirse a una sala con otra arma, se cambia sola una vez
+function solicitarSala(unirse, reintento = false) {
+  reintentoArma = reintento;
   const alias = $('#alias');
   const nombre = alias.value.trim() || cuentaActual()?.cuenta.perfil.alias || 'Invitado';
   const codigo = $('#codigo').value.trim().toUpperCase();
@@ -1053,6 +1061,7 @@ async function entrarDuelo() {
   const rival = estado?.jugadores.find(j => j.lado !== propio?.lado);
   if (estado?.eligiendo || (estado?.equipos && estado.jugadores.length < estado.cupo)) return;
   if (!propio || !rival || red.sala?.apuesta?.estado === 'pendiente') return;
+  cerrarAmigos();
   const mapa = MAPAS[red.sala.mapa] ?? MAPAS.patio_ferroviario;
   const arma = propio.armaPrincipal ?? red.sala.arma;
   enColaCompetitiva = false;
@@ -1122,6 +1131,7 @@ function volverAlMenu() {
   liberarJuego();
   if (document.pointerLockElement === lienzo) document.exitPointerLock();
   for (const id of ['sala', 'fin', 'opciones-duelo', 'capturar-puntero', 'confirmar-apuesta']) $(`#${id}`).hidden = true;
+  pintarEscuadra();
   $('#fin-cuenta').hidden = true;
   $('#fin-estadisticas').hidden = true;
   mostrarRepeticion(null);
@@ -1235,6 +1245,23 @@ conectarAmigos({
   sonar(tipo) { if (audio.ctx) audio.social(tipo); else sonidosPendientes.add(tipo); },
   salaParaInvitar,
   verPerfil: (alias) => abrirProgreso('perfil', alias),
+  // Sala de espera del menú de amigos: quién está en la sala privada propia.
+  sala: () => (!salaActiva || !red.sala || red.sala.publica || red.sala.torneo || enLinea() ? null : {
+    codigo: red.sala.codigo, equipos: !!red.sala.equipos, cupo: ultimoEstado?.cupo ?? (red.sala.equipos ? 4 : 2), yo: red.sala.id,
+    jugadores: (ultimoEstado?.jugadores ?? []).map(({ id, nombre, lado }) => ({ id, nombre, lado })),
+  }),
+  crearSala(equipos) {
+    if (enLinea() || cargaActual || (juego && !juego.pausado)) return 'Termina tu partida para crear una sala.';
+    if (salaActiva) return 'Ya estás en una sala o buscando partida.';
+    $('#pantalla-progreso').hidden = true;
+    elegirModo('linea');
+    formatoPrivado(equipos);
+    apuestaPedida = null;
+    solicitarSala(false);
+    return null;
+  },
+  salirSala: () => volverAlMenu(),
+  compartirSala: () => $('#compartir-sala').onclick(),
   unirse: ({ codigo, arma }) => {
     if (enLinea() || cargaActual || (juego && !juego.pausado)) return 'Termina tu partida para unirte (la invitación dura 2 minutos).';
     if (salaActiva) return 'Sal de la sala en la que estás para unirte.';
@@ -1277,6 +1304,7 @@ red.addEventListener('sala', () => {
   enColaCompetitiva = false;
   if (red.sala?.torneo) { modo = 'torneos'; $('#codigo-torneo').value = red.sala.torneo.codigo; }
   if (salaActiva && !enLinea()) { if (!entrenandoCola) mostrarSala(); revisarApuesta(); }
+  pintarEscuadra();
 });
 red.addEventListener('apuesta', ({ detail: a }) => {
   if (!salaActiva || enLinea()) return;
@@ -1368,6 +1396,7 @@ red.addEventListener('estado', ({ detail: estado }) => {
   if ($('#estado-sala').textContent !== mensaje) $('#estado-sala').textContent = mensaje;
   pintarIniciar(estado);
   pintarEleccion(estado);
+  pintarEscuadra();
   if (estado.jugadores.length === cupo && !estado.eligiendo && (!cargaActual || entrenandoCola)) void entrarDuelo();
 });
 red.addEventListener('eventos', ({ detail }) => {
@@ -1383,6 +1412,7 @@ red.addEventListener('conexion', ({ detail }) => {
 red.addEventListener('error', ({ detail }) => {
   if (!salaActiva) return;
   volverAlMenu();
+  avisarAmigos(detail.mensaje);
   $(modo === 'torneos' ? '#estado-torneo' : '#error-sala').textContent = detail.mensaje;
   // La sala usa otra arma: se elige esa para que baste con volver a unirse.
   // Un servidor desactualizado no conoce un arma nueva: se dice cuál, para no culpar a la elección.
@@ -1391,6 +1421,11 @@ red.addEventListener('error', ({ detail }) => {
   }
   if (detail.motivo === 'arma_distinta' && esArma(detail.arma)) {
     opciones.arma = detail.arma; guardar(); marcar();
+    if (modo === 'linea' && !reintentoArma) {
+      avisoBreve(`La sala usa ${ARMAS[detail.arma].nombre}: la elegimos por ti.`);
+      solicitarSala(true, true);
+      return;
+    }
     $('#error-sala').textContent = `La sala usa ${ARMAS[detail.arma].nombre}: la elegimos por ti, vuelve a unirte.`;
   }
 });

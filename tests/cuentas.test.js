@@ -69,7 +69,8 @@ test('perfil público: solo alias y datos competitivos; antigüedad y partidas c
   const id = c.registrar({ alias: 'Ana', correo: 'a@correo.cl', clave: 'secreta123' }).cuenta.id;
   const p = c.publico(id);
   // region: la región de Chile que el jugador elige mostrar para el ranking regional (opcional, null si no eligió).
-  assert.deepEqual(Object.keys(p).sort(), ['abandonos', 'alias', 'competitivas', 'derrotas', 'desde', 'empates', 'privadas', 'puntaje', 'rango', 'region', 'victorias']);
+  // imagen: una de las imágenes de perfil predeterminadas (null si no eligió).
+  assert.deepEqual(Object.keys(p).sort(), ['abandonos', 'alias', 'competitivas', 'derrotas', 'desde', 'empates', 'imagen', 'privadas', 'puntaje', 'rango', 'region', 'victorias']);
   assert.equal(p.region, null);
   assert.equal(p.rango.id, 'calibrando');
   assert.ok(!JSON.stringify(p).includes('a@correo.cl'));

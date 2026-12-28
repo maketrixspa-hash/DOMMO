@@ -145,7 +145,9 @@ export function pasoArma(j, ent, dt, ctx) {
     }
   }
   const puedeRecargar = () => j.recarga <= 0 && j.cargador < arma.cargador && j.reserva > 0;
-  if (ent.recargar && puedeRecargar()) { j.recarga = arma.tiempoRecarga; r.recargo = true; }
+  // Con el cargador vacío la recarga parte sola, apenas termina el último disparo (o de sacar el arma).
+  const vacia = j.cargador === 0 && j.cadencia <= 0;
+  if ((ent.recargar || vacia) && puedeRecargar()) { j.recarga = arma.tiempoRecarga; r.recargo = true; }
 
   if (puedeAtacar && j.recarga <= 0 && (arma.automatico || nuevoPulso)) {
     if (j.cargador > 0) {
@@ -154,9 +156,8 @@ export function pasoArma(j, ent, dt, ctx) {
       j.cadencia = arma.intervalo;
       j.rafaga = Math.min(3, j.rafaga + 0.5);
     } else {
-      j.cadencia = 0.3;
+      j.cadencia = 0.3; // sin reserva: solo el clic en vacío
       r.vacio = true;
-      if (puedeRecargar()) { j.recarga = arma.tiempoRecarga; r.recargo = true; }
     }
   }
   r.apuntando = !!ent.apuntar && puedeApuntar(j);

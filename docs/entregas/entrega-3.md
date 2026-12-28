@@ -5,6 +5,47 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Menús de guerra, menú de amigos con sala de espera, medallas, perfiles, tabla de jugadores y recarga automática · 27 de diciembre de 2026
+
+Pedidos del usuario: «cuando un arma queda en 0 balas que recargue automaticamente», «necesitamos saber cual es el nombre de tu amigo en el equipo, con una tabla…», «Al pasar por encima de el jugador que aparesca el nombre», «la invitacion de los amigos, agregar y todo que tenga su menu para agregar y unirse a una sala de espera en conjunto», «creemos imagenes de medallas de todos los rango en gemini», «que tengan imagenes predeterminadas de perfil» y «que los menus no sean cuadrados… mas de guerra».
+
+- **Recarga automática:** con el cargador en 0 y balas de reserva, el arma recarga sola al terminar el disparo (`shared/jugador.js`, igual en práctica y en línea). El clic en seco suena solo si no queda reserva.
+- **Tabla de jugadores:** los dos equipos con nombre, bajas, asistencias y muertes, y la fila propia marcada. En PC se mantiene `Tab` (tecla editable); en el celular hay un botón. También sale al final de cada ronda y del duelo. Una asistencia es haber herido en esa ronda al rival que mató el compañero. El conteo lo lleva el servidor.
+- **Nombre al apuntar:** al pasar la mira por un jugador aparece su nombre en pequeño, verde si es amigo y naranja si es rival. No aparece a través de muros ni humo.
+- **Menú de amigos** (`client/src/amigos.js`): arriba la sala de espera (crear 1 vs 1 o 2 vs 2, unirse con código, ver los puestos ocupados y libres); abajo, «Mis amigos» y «Agregar y solicitudes». «Invitar» está siempre disponible: si no hay sala, la crea y manda la invitación. Las invitaciones recibidas salen primero. Cuando la sala se completa, pasa sola a elegir bando y personaje.
+- **Unirse con otra arma:** si la sala usa un arma distinta, se cambia y se entra sola; antes había que volver a tocar «Unirse».
+- **Medallas:** Calibrando, Bronce, Plata, Oro y Élite (`client/public/rangos/*.svg`). Se ven en la portada, el perfil (con la escala completa), los amigos, Competitivo y el ranking por región.
+- **Imágenes de perfil:** 12 para elegir en Progreso → Perfil: los 4 personajes y 8 dibujos. Quien no elige recibe siempre la misma según su alias. Se guarda en la cuenta (`POST /api/perfil/imagen`, solo acepta las de la lista). En la sala de espera se ve la imagen elegida de tus amigos; de quien no es tu amigo se ve la de su alias.
+- **Menús** (`client/src/guerra.css`): esquinas cortadas, pestañas en diagonal, camuflaje, cinta de peligro, títulos condensados y colores oliva y ámbar en vez de morado y coral. En iPhone, que no tiene `corner-shape`, las esquinas se recortan con `clip-path`. La barra inferior ya no queda debajo del riel.
+
+**Gemini:** no se pudo usar. Al abrirlo con la sesión del usuario (dos veces, la segunda después de que avisó que funcionaba), Google redirige a la página de la cuenta; la primera vez decía que el servicio está restringido desde el 25 de diciembre. Medallas, perfiles y camuflaje son dibujos propios hechos con `tools/dibujarInsignias.js`; se pueden reemplazar dejando otro archivo en el mismo lugar.
+
+**Comprobado:** pasan las 271 pruebas. Con el juego compilado y sin errores: dos jugadores se agregaron, se invitaron sin sala previa, se vieron en la sala de espera, salieron, probaron un código malo y entraron a un 1 vs 1; una partida de tres con tabla, nombres y pantalla final; y fotos de las pantallas en PC, celular horizontal y vertical, y con las esquinas alternativas de iPhone.
+
+**Límites:** no se probó en teléfonos reales ni con cuatro personas en 2 vs 2. Las esquinas de iPhone se revisaron en Chrome, no en Safari.
+
+**Al publicar:** hay que subir la página y reiniciar el servidor del PC juntos; la recarga automática, la tabla y las imágenes de perfil dependen de los dos.
+
+**Sin publicar todavía.**
+
+### Sonidos reales de armas, pasos, balazos y ambientes · 27 de diciembre de 2026
+
+Pedidos del usuario: «necesitamos sonidos reales de armas para integrar tambien, sonidos reales de pasos, de ciudades etc.», «tambien descarga sonido de cuando uno recibe un balazo» y «sonidos de pasos en tierra, casa, metro, pasto, etc».
+
+- **Origen:** grabaciones publicadas en CC0 (uso comercial libre, sin crédito obligatorio) de The Free Firearm Sound Library, BigSoundBank y Freesound. La lista exacta está en `client/public/audio/FUENTES.txt`. La descarga la autorizó el usuario.
+- **Armas:** AR-15 (familia de la M4) para la M4A1, AK-47, Walther PPQ de 9 mm para la pistola, Carl Gustav M45 de 9 mm para el subfusil, Benelli Nova de corredera para la escopeta y Tikka T3 .30-06 de cerrojo para el francotirador. Se suman recarga, corredera, cerrojo y casquillos al caer.
+- **Pasos:** tierra, pasto, hormigón, madera, baldosa, andén de metro, metal, chapa, grava, nieve, vidrio y agua. Son nuevos pasto (Rapa Nui, Costa Larga, Entre Dos Casas), baldosa (Mall y casas de Italia, Dubái y Gharb Soheil) y andén (Patio Ferroviario). El Muelle de Vidrio pasa a madera, como se ve su piso.
+- **Balazos:** golpe en el cuerpo y quejido grabados, golpe distinto si es en la cabeza, cuerpo que cae y silbido de la bala que pasa cerca sin dar (este último solo en línea).
+- **Ambientes:** 12 fondos en bucle, uno por tipo de mapa; bajo techo se oyen apagados. Van a bajo volumen para no tapar los pasos del rival y siguen el control de efectos.
+- **Peso:** `banco.mp3` (1 MB, todos los sonidos cortos) y 279 KB por ambiente; se baja solo el del mapa que se juega. Si algo no carga, queda el efecto sintetizado de antes.
+- **Volumen:** cada sonido se midió en Chrome contra el que reemplaza. Los disparos quedan a menos de 3 dB de los anteriores; los pasos en tierra, pasto y baldosa se oyen algo más que antes. Las distancias a las que se oye cada cosa no cambian, salvo vidrios, puertas y humo, que conservan los agudos y se oyen hasta 42 m (antes 35 m).
+
+**Comprobado:** pasan las 255 pruebas (5 nuevas en `tests/sonidos.test.js`). Con el juego compilado, en seis mapas de práctica y en una partida en línea con dos navegadores, cada acción tocó su grabación, el ambiente correcto cargó y se apagó al salir, sin errores.
+
+**Límites:** los recortes se eligieron midiendo la onda, no escuchándolos; falta que el usuario los apruebe de oído. El fondo de Calle Volcada es una calle de Francia y el de Italia es una plaza de Puglia, no la costa amalfitana. Falta probar en celulares reales.
+
+**Sin publicar todavía.**
+
 ### Elegir bando y personaje en la sala, y cámara del compañero al morir · 27 de diciembre de 2026
 
 Pedido del usuario: «necesito que cuando se ingrese a una partida se cree un sala para escoger el bando y el personaje. Tambien cuando uno muere que se quede viendo la cama de el amigo vivo».

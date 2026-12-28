@@ -94,6 +94,7 @@ export class Duelo {
       conectado: true, tDesconexion: 0, revancha: false,
       requiereCarga, listo: !requiereCarga, cargaEstado: requiereCarga ? 'esperando' : 'listo',
       dinero: ECONOMIA.inicial, chaleco: false, granadas: sinGranadas(),
+      cuenta: [0, 0, 0], // bajas, asistencias y muertes del duelo
     };
     this.colocar(j);
     this.jugadores.push(j);
@@ -105,6 +106,7 @@ export class Duelo {
     const ap = this.equipos ? aparicionEquipo(this.mapa, j.lado, j.puesto) : this.mapa.apariciones[j.lado];
     const z = this.aparicionesCercanas ? ap.z - Math.sign(ap.z) * 2 : ap.z;
     j.sim = crearJugadorSim(ap.x, 0, z, ap.yaw, j.armaPrincipal);
+    j.danadoPor = new Set(); // quiénes lo hirieron en esta ronda (asistencias)
   }
 
   // ------------------------------------------------------------------ elección de bando y personaje
@@ -259,7 +261,7 @@ export class Duelo {
     this.resumenRondas = [];
     this.estadisticas = { A: nuevasEstadisticas(), B: nuevasEstadisticas() };
     this.marcas = {};
-    for (const j of this.jugadores) { j.revancha = false; j.cambiarMapa = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); j.derrotasSeguidas = 0; }
+    for (const j of this.jugadores) { j.revancha = false; j.cambiarMapa = false; j.dinero = ECONOMIA.inicial; j.chaleco = false; j.granadas = sinGranadas(); j.derrotasSeguidas = 0; j.cuenta = [0, 0, 0]; }
     this.emitir({ tipo: 'inicio_duelo' });
     this.nuevaRonda();
   }
@@ -420,6 +422,7 @@ export class Duelo {
       this.emitir({ tipo: 'dano', causa: 'caida', id: j.id, dano, salud: j.sim.salud });
       if (!j.sim.salud) {
         j.sim.vivo = false;
+        j.cuenta[2]++;
         j.apuntando = false;
         this.emitir({ tipo: 'muerte', causa: 'caida', id: j.id, victima: posicion(j.sim) });
         if (!this.jugadores.some(o => o.lado === j.lado && o.sim.vivo)) this.finRonda(otroLado(j.lado));
@@ -546,11 +549,16 @@ export class Duelo {
     estadisticas.dano[imp.zona] += efectivo;
     rival.sim.salud = Math.max(0, rival.sim.salud - dano);
     frenarPorImpacto(rival.sim);
+    rival.danadoPor.add(j.id);
     this.emitir({ tipo: 'dano', id: rival.id, de: j.id, arma, zona: imp.zona, dano,
       ...(imp.atravesadas?.length ? { madera: true } : {}), chaleco: dano !== base, salud: rival.sim.salud });
     if (rival.sim.salud <= 0 && rival.sim.vivo) {
       rival.sim.vivo = false;
       estadisticas.bajas++;
+      j.cuenta[0]++;
+      rival.cuenta[2]++;
+      // Asistencia: el compañero que hirió en esta ronda a quien cayó.
+      for (const o of this.jugadores) if (o !== j && o.lado === j.lado && rival.danadoPor.has(o.id)) o.cuenta[1]++;
       if (imp.zona === 'cabeza' && arma !== 'cuchillo') estadisticas.cabeza++;
       this.emitir({ tipo: 'muerte', id: rival.id, de: j.id, zona: imp.zona, arma, autor: posicion(j.sim), victima });
       if (!this.jugadores.some(o => o.lado === rival.lado && o.sim.vivo)) this.finRonda(j.lado);
@@ -589,7 +597,7 @@ export class Duelo {
         conectado: j.conectado, listo: j.listo, cargaEstado: j.cargaEstado, revancha: j.revancha, cambiarMapa: !!j.cambiarMapa, ultimaEnt: j.ultimaEnt, apuntando: j.apuntando,
         estado: { ...j.sim.estado }, arma: j.sim.arma, armaPrincipal: j.armaPrincipal, gatillo: j.sim.gatillo, gancho: j.sim.gancho, golpePendiente: j.sim.golpePendiente,
         salud: j.sim.salud, cargador: j.sim.cargador, reserva: j.sim.reserva, recarga: j.sim.recarga,
-        cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco,
+        cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco, cuenta: [...j.cuenta],
         granadas: { ...j.granadas }, preparacion: j.preparacion ? { ...j.preparacion } : null,
         ...(eligiendo ? { elegido: j.elegido, quiere: j.quiere } : {}),
       })),

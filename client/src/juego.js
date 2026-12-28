@@ -264,6 +264,7 @@ export class Juego {
   }
 
   detener() {
+    this.audio.ambiente?.(null);
     this.corriendo = false;
     cancelAnimationFrame(this.frame);
     this.renderer.clear();
@@ -609,7 +610,7 @@ export class Juego {
     const caida = this.fase === 'jugando' && yo.vivo ? danoCaida(s, vy) : 0;
     if (caida) {
       yo.salud = Math.max(0, yo.salud - caida);
-      this.audio.dolor(this.idPersonaje);
+      this.audio.dolor(this.idPersonaje, 'desplome');
       this.hud.dano();
       this.hud.aviso('Caída −' + caida + ' de salud', 1.6);
       if (!yo.salud) {
@@ -657,7 +658,7 @@ export class Juego {
   efectoRecarga() {
     const { tiempoRecarga } = armaPorId(this.yo.armaPrincipal);
     this.brazos.recargar(tiempoRecarga);
-    this.audio.recarga(tiempoRecarga);
+    this.audio.recarga(tiempoRecarga, 0, 0, false, this.yo.armaPrincipal);
   }
 
   dispersionActual(apuntando = this.apuntando) {
@@ -679,9 +680,11 @@ export class Juego {
     const enAgua = this.mapa.agua?.some((a) => Math.abs(x - a.x) <= a.hw && Math.abs(z - a.z) <= a.hd && y < .3);
     const ruido = y < .3 && zonaRuidosa(this.mapa, x, z);
     const charco = y < .2 && this.vidaBarrio?.charcos?.some(c => ((x-c.x)/c.w)**2+((z-c.z)/c.d)**2 < 1);
+    const enCasa = this.mapa.estiloBarrio && this.vidaBarrio?.casas?.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2);
     const superficie = ruido ? ruido : enAgua || charco ? 'agua' : metal ? 'metal' : soporte?.material === 'madera' ? 'madera'
+      : soporte?.tipo === 'anden' ? 'metro' // andén de la estación: piso duro con eco de túnel
       : soporte || /Bodega|Casa de Máquinas|Sala de Turbinas/.test(zona) ? 'hormigon'
-        : this.mapa.estiloBarrio === 'kirribilli' && this.vidaBarrio.casas.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2) ? 'madera'
+        : enCasa ? (this.mapa.estiloBarrio === 'kirribilli' ? 'madera' : 'baldosa')
         : this.mapa.estiloBarrio ? 'hormigon' : this.mapa.superficie ?? (this.mapa.id === 'central_invernal' ? 'nieve' : 'tierra');
     const pan = rival ? ((x - propio.x) * Math.cos(propio.yaw) - (z - propio.z) * Math.sin(propio.yaw)) / Math.max(1, distancia) : 0;
     this.audio.paso(superficie, distancia, pan, rival && this.audioTapado(x, y + .55, z));
@@ -765,6 +768,7 @@ export class Juego {
       if (this.rival.salud <= 0 && this.rival.vivo) {
         this.rival.vivo = false;
         this.modeloRival.morir();
+        this.audio.desplome?.(Math.hypot(this.rival.estado.x - this.yo.estado.x, this.rival.estado.z - this.yo.estado.z));
         const enCabeza = fusil && imp.zona === 'cabeza';
         this.practica.bajas++;
         if (enCabeza) this.practica.cabeza++;
@@ -918,7 +922,7 @@ export class Juego {
         const dano = danoConChaleco(golpe.dano,golpe.zona,this.cuenta.chaleco);
         this.yo.salud = Math.max(0,this.yo.salud - dano);
         frenarPorImpacto(this.yo);
-        this.audio.dolor(this.idPersonaje); this.hud.dano(true); this.hud.danoDesde(s.x, s.z);
+        this.audio.dolor(this.idPersonaje, golpe.zona === 'cabeza' ? 'balazo_cabeza' : 'balazo'); this.hud.dano(true); this.hud.danoDesde(s.x, s.z);
         if (!this.yo.salud) {
           this.datosMuerte = { de: 'bot', arma: r.arma, autor: { ...s }, victima: { ...objetivo } };
           this.yo.vivo = false;
@@ -930,12 +934,12 @@ export class Juego {
   }
 
   // ------------------------------------------------------------------ efectos
-  dolorAjeno({ x, y, z }, personaje = this.idRival, id = personaje) {
+  dolorAjeno({ x, y, z }, personaje = this.idRival, id = personaje, golpe = 'balazo') {
     const s = this.yo.estado;
     const d = Math.hypot(x - s.x, y - s.y, z - s.z);
     if (d >= ALCANCE.dolor.max) return;
     const pan = ((x - s.x) * Math.cos(s.yaw) - (z - s.z) * Math.sin(s.yaw)) / Math.max(1, d);
-    this.audio.quejido?.(d, pan, this.audioTapado(x, y + .9, z), personaje, id);
+    this.audio.quejido?.(d, pan, this.audioTapado(x, y + .9, z), personaje, id, golpe);
   }
 
   sangre(p) {

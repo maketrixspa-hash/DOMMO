@@ -17,6 +17,7 @@ export const BOTONES_POR_DEFECTO = {
   agachar: { x: 0.83, y: 0.9, tam: 52, texto: 'Agachar', tipo: 'alternar' },
   arrastrarse: { x: 0.705, y: 0.64, tam: 54, texto: 'Arrastrarse', tipo: 'alternar' },
   usar: { x: 0.6, y: 0.62, tam: 50, texto: 'Usar', tipo: 'pulso' }, // visible solo junto a una puerta
+  tabla: { x: 0.22, y: 0.1, tam: 44, texto: 'Tabla', tipo: 'alternar' }, // solo en línea
   medir: { x: 0.06, y: 0.12, tam: 44, texto: 'Medir', tipo: 'pulso' },
   vista: { x: 0.14, y: 0.12, tam: 44, texto: 'Plano', tipo: 'pulso' },
 };
@@ -55,6 +56,7 @@ export function conectarTactil(entrada, contenedor, opciones, { alPausar, enLine
   for (const [accion, b] of Object.entries(botones)) {
     if (acciones && !acciones.includes(accion)) continue;
     if (enLinea && (accion === 'medir' || accion === 'vista')) continue;
+    if (!enLinea && accion === 'tabla') continue;
     const el = document.createElement('button');
     el.type = 'button';
     el.className = `boton-tactil ${accion}`;

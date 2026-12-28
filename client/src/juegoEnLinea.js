@@ -8,6 +8,8 @@ import { alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { copiarSim, crearJugadorSim, pasoSim, puedeApuntar } from '../../shared/jugador.js';
 import { motivoRechazo } from '../../shared/economia.js';
 import { BANDOS } from '../../shared/equipos.js';
+import { gruposTabla } from './tablaJugadores.js';
+import { jugadorEnMira } from './nombreEnMira.js';
 import { sinGranadas } from '../../shared/granadas.js';
 import { aplicarEstadoDinamicos } from '../../shared/dinamicos.js';
 import { zonaRuidosa } from '../../shared/mapas/construir.js';
@@ -18,6 +20,7 @@ const RETARDO_RIVAL = Math.round(0.1 * RED.hz);
 const CAMPOS_INTERPOLADOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch', 'inclinacion'];
 const ESPERA_COMPANERO = 1200; // ms viendo la propia caída antes de pasar a la cámara del compañero
 const limitarPitch = (pitch) => Math.max(-1.45, Math.min(1.45, pitch));
+const golpeDe = (e) => (e.causa === 'caida' ? 'desplome' : e.zona === 'cabeza' ? 'balazo_cabeza' : 'balazo');
 const otroLado = (lado) => (lado === 'A' ? 'B' : 'A');
 
 export class JuegoEnLinea extends Juego {
@@ -254,6 +257,21 @@ export class JuegoEnLinea extends Juego {
       }
     }
     super.dibujar(dt);
+    this.dibujarNombres();
+  }
+
+  // Tabla: mientras se mantiene la tecla (o el botón del celular) y al cerrar cada ronda. Nombre: a quien se apunta.
+  dibujarNombres() {
+    const e = this.instantanea, repeticion = !!this.camaraMuerte;
+    const ver = e && (this.entrada.mantener.tabla || (this.fase === 'fin_ronda' && !repeticion));
+    this.hud.tablaJugadores(ver ? gruposTabla(e.jugadores, this.id, { bandos: e.bandos }) : null);
+    if (repeticion || ver || this.hud.tCiego > 0 || !['previa', 'jugando'].includes(this.fase)) return this.hud.nombreEnMira(null);
+    const vistos = [];
+    for (const r of this.remotos.values()) {
+      if (r.sim.vivo && r !== this.viendo) vistos.push({ nombre: r.nombre, aliado: r.aliado, estado: r.sim.estado });
+    }
+    const dir = this.camara.getWorldDirection(this.dirNombre ??= new THREE.Vector3());
+    this.hud.nombreEnMira(jugadorEnMira(this.camara.position.toArray(), dir.toArray(), vistos, this.mapa.cajas, e?.nubes));
   }
 
   // ------------------------------------------------------------------ cámara del compañero (2 vs 2)
@@ -470,7 +488,7 @@ export class JuegoEnLinea extends Juego {
             if (remoto === this.viendo) this.vistaCompanero.brazos.recargar(armaPorId(e.arma).tiempoRecarga);
             // De cerca se oye al rival recargar: información para entrar.
             const { x, y, z } = remoto.sim.estado;
-            this.audio.recarga(armaPorId(e.arma).tiempoRecarga, ...this.posicionAudio(x, z, y), this.audioTapado(x, y + 1.4, z));
+            this.audio.recarga(armaPorId(e.arma).tiempoRecarga, ...this.posicionAudio(x, z, y), this.audioTapado(x, y + 1.4, z), e.arma);
           }
           break;
         case 'golpe':
@@ -514,10 +532,10 @@ export class JuegoEnLinea extends Juego {
             this.hud.dano(!!e.arma);
             const origen = this.remotos.get(e.de)?.sim.estado;
             if (origen) this.hud.danoDesde(origen.x, origen.z);
-            this.audio.dolor(this.idPersonaje);
+            this.audio.dolor(this.idPersonaje, golpeDe(e));
           } else if (remoto) {
             remoto.modelo.recibirImpacto();
-            this.dolorAjeno(remoto.sim.estado, remoto.personaje, e.id);
+            this.dolorAjeno(remoto.sim.estado, remoto.personaje, e.id, golpeDe(e));
           }
           break;
         case 'muerte':
@@ -539,6 +557,8 @@ export class JuegoEnLinea extends Juego {
           } else if (remoto) {
             remoto.sim.vivo = false;
             remoto.modelo.morir();
+            const { x, y, z } = remoto.sim.estado;
+            this.audio.desplome?.(...this.posicionAudio(x, z, y), this.audioTapado(x, y + .5, z));
           }
           break;
         case 'fin_ronda':
@@ -578,6 +598,7 @@ export class JuegoEnLinea extends Juego {
       const fin = impacto?.punto ?? origen.map((v, i) => v + dir[i] * armaPorId(arma).alcance);
       const desde = id === this.id || (this.viendo && remoto === this.viendo) ? this.bocaPropia() : new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...dir), 0.7);
       this.trazadora(desde, fin);
+      if (remoto && !remoto.aliado && !perdigon) this.balaCerca(origen, fin);
     }
     if (!impacto) return;
     this.impactarMadera(impacto);
@@ -587,6 +608,15 @@ export class JuegoEnLinea extends Juego {
       this.impactoMundo(impacto.punto, impacto.n, impacto.caja);
       this.audio.impactoPared(...this.posicionAudio(impacto.punto[0], impacto.punto[2]));
     }
+  }
+
+  // Un tiro rival que pasa a menos de 1,6 m de la cabeza sin dar se oye silbar.
+  balaCerca(origen, fin) {
+    const o = puntoOjos(this.oyente()), d = fin.map((v, i) => v - origen[i]), largo2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+    const k = largo2 ? ((o[0] - origen[0]) * d[0] + (o[1] - origen[1]) * d[1] + (o[2] - origen[2]) * d[2]) / largo2 : 0;
+    if (k <= 0 || k >= 1 || k * k * largo2 < 36) return; // detrás, no llegó hasta aquí o disparó muy cerca
+    const p = origen.map((v, i) => v + d[i] * k);
+    if (Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) < 1.6) this.audio.silbido?.(this.posicionAudio(p[0], p[2])[1]);
   }
 
   finAutoritativo(fin) {

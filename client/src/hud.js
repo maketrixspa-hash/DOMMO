@@ -1,5 +1,6 @@
 // Interfaz en partida: salud, munición, tiempo, marcador, mira, avisos y panel de medición.
 import { teclaDe } from './entrada/teclado.js';
+import { pintarTabla } from './tablaJugadores.js';
 export class Hud {
   constructor(raiz) {
     this.raiz = raiz;
@@ -15,6 +16,8 @@ export class Hud {
       <div class="hud-telescopica" data-r="telescopica" hidden><div class="lente"><i class="h"></i><i class="v"></i><b></b></div></div>
       <div class="hud-mira" data-r="mira"><i></i><i></i><i></i><i></i></div>
       <div class="hud-golpe" data-r="golpe"></div>
+      <div class="hud-nombre" data-r="nombreMira" hidden></div>
+      <div class="hud-tabla" data-r="tabla" hidden></div>
       <div class="hud-direccion" data-r="direccion" aria-hidden="true"><i></i></div>
       <div class="hud-centro" data-r="centro"></div>
       <div class="hud-centro" data-r="pausaRed" role="status" hidden></div>
@@ -55,6 +58,23 @@ export class Hud {
     const variacionMs = Math.round(variacion ?? 0);
     this.poner('red', `${Math.round(latencia)} ms · var. ${variacionMs}`);
     this.r.red.title = `Latencia de ida y vuelta. Variación estimada ${variacionMs} ms.`;
+  }
+
+  // Nombre de quien está bajo la mira (null: nadie).
+  nombreEnMira(j) {
+    this.r.nombreMira.hidden = !j;
+    if (!j) return;
+    this.poner('nombreMira', j.nombre);
+    this.r.nombreMira.classList.toggle('aliado', !!j.aliado);
+  }
+
+  // Tabla de jugadores (null: oculta). Solo se rehace cuando cambia algo.
+  tablaJugadores(grupos) {
+    this.r.tabla.hidden = !grupos;
+    const clave = grupos && JSON.stringify(grupos);
+    if (!grupos || clave === this.claveTabla) return;
+    this.claveTabla = clave;
+    pintarTabla(this.r.tabla, grupos);
   }
 
   // Tras la bomba: sin reloj, la primera baja gana la ronda.
