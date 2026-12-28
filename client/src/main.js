@@ -39,6 +39,7 @@ import { medirRendimiento, mostrarRendimiento } from './rendimiento.js';
 import { conectarPantallaCompleta } from './pantallaCompleta.js';
 import { conectarInicio } from './inicio.js';
 import { cambiarFondo } from './fondos.js';
+import { conectarActualizaciones } from './actualizaciones.js';
 
 const $ = (s) => document.querySelector(s);
 const CLAVE = 'dommo.opciones.v1';
@@ -1172,6 +1173,11 @@ conectarInicio({
   abrirCuenta: () => $('#abrir-cuenta').click(),
 });
 conectarInstalable({ aviso: avisoBreve });
+conectarActualizaciones({
+  aviso: avisoBreve,
+  libre: () => (!$('#menu').hidden || !$('#pantalla-cuenta').hidden) && !document.body.classList.contains('en-partida')
+    && !salaActiva && !enColaCompetitiva && $('#carga-duelo').hidden && $('#intro-2030').hidden && !$('#editor-mapas'),
+});
 // Cartel del evento: abre sus misiones (con cuenta) o deja elegida la Calle Volcada para practicar.
 conectarCartelEvento($('#cartel-evento'), () => {
   const ev = eventoVigente();

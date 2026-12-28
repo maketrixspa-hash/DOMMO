@@ -5,6 +5,19 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Actualizar la app con un toque y fondo corregido en Vercel · 27 de diciembre de 2026
+
+Pedido del usuario: que el juego se actualice solo y pida permiso, para no tener que eliminar la app con cada cambio.
+
+- **Causa:** al volver a la app instalada, el teléfono sigue con la página que tenía en memoria y nada avisaba que había otra versión.
+- **Aviso:** `client/src/actualizaciones.js` compara su número de versión con `version.json` al abrir, al volver a la app, al recuperar internet y cada 5 minutos. Si hay una nueva, muestra «Hay una versión nueva de DOMO» con **Actualizar** y **Más tarde** (vuelve a preguntar a los 30 minutos). Al terminar dice «DOMO quedó actualizado».
+- **Sin interrumpir:** no aparece durante una partida, una sala, una búsqueda, la carga ni el editor de mapas. El service worker (`tools/vite-sw.js`) espera ese permiso antes de borrar el código anterior.
+- **Imágenes, modelos y sonidos:** la primera vez en cada versión se consultan a la red, así un archivo cambiado con el mismo nombre se ve de inmediato. Sin conexión o con internet lento se usa lo guardado.
+- **Fondo del inicio:** en la versión compilada `arena.css` queda después de `inicio.css` y le ganaba, por lo que Vercel seguía mostrando `domo-2030.webp`. La regla ahora es `#menu .menu-imagen`.
+- **Primera vez:** quien ya tiene la app instalada debe cerrarla por completo y abrirla de nuevo una vez para recibir el aviso en adelante. No hace falta eliminarla.
+
+**Comprobado en un navegador con dos versiones compiladas:** avisa en el menú, se calla durante una partida, respeta «Más tarde», actualiza con un toque, trae una imagen cambiada y abre sin conexión. Los estilos compilados del menú se compararon con los de desarrollo en PC y celular: solo difiere el margen de un título. Pasan las 236 pruebas. No se probó en un teléfono real.
+
 ### Portada nueva con fondos que van cambiando · 27 de diciembre de 2026
 
 Pedido del usuario: una imagen como su referencia (soldado con parche de Chile, domo y cordillera al atardecer) de fondo en el inicio, y dos más hechas en Gemini para ir variando al cambiar de pantalla.

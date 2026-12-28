@@ -463,3 +463,22 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
 .formato-sala button { flex:1; border:0; border-radius:6px; background:transparent; color:#d4ded5; font-size:1rem; min-height:40px; font-weight:700; }
 .formato-sala button[aria-pressed="true"] { color:#102419; background:#9ce9bc; }
 #mapas .tarjeta[hidden], #entrada-privada [hidden] { display:none !important; }
+
+/* Versión nueva: pide permiso para actualizar (actualizaciones.js). */
+.aviso-version { position: fixed; z-index: 96; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); box-sizing: border-box;
+  width: min(600px, calc(100vw - 28px)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 13px 16px;
+  color: #fff7ed; background: #211626fa; border: 1px solid #efb548; border-radius: 10px; box-shadow: 0 14px 40px #0009; }
+.aviso-version > div:first-child { flex: 1 1 250px; }
+.aviso-version b { font-size: 16px; }
+.aviso-version p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; color: #e5dcde; }
+.aviso-version-acciones { display: flex; gap: 8px; }
+.aviso-version button { min-height: 44px; margin: 0; padding: 0 16px; font-size: 14px; }
+.aviso-version button:disabled { opacity: .6; }
+/* En el celular va arriba y compacto, para no tapar los botones de jugar o entrar. */
+@media (max-height: 535px), (max-width: 680px) {
+  .aviso-version { top: max(6px, env(safe-area-inset-top, 0px)); bottom: auto; flex-wrap: nowrap; padding: 5px 6px 5px 12px; gap: 8px; width: min(480px, calc(100vw - 16px)); }
+  .aviso-version > div:first-child { flex: 1 1 0; }
+  .aviso-version b { font-size: 14px; line-height: 1.2; display: block; }
+  .aviso-version p { display: none; }
+  .aviso-version button { min-height: 40px; padding: 0 10px; font-size: 12px; }
+}

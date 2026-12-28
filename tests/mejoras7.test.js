@@ -209,6 +209,9 @@ test('service worker: precarga la versión, no toca la API ni el WebSocket y gua
   assert.match(sw, /"index\.html","assets\/a\.js"/);
   assert.match(sw, /\(api\|ws\|salud\)/);
   assert.match(sw, /domo-recursos-v1/);
+  assert.match(sw, /version\.json/, 'el número de versión nunca sale de la caché');
+  assert.match(sw, /=== 'actualizar'\) self\.skipWaiting\(\)/, 'se activa solo con permiso');
+  assert.equal(sw.match(/skipWaiting/g).length, 1);
   assert.doesNotThrow(() => new Function(sw), 'el código generado es JavaScript válido');
 });
 

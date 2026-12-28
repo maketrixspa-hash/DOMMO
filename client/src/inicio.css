@@ -7,7 +7,7 @@
   padding-left: calc(var(--riel) + env(safe-area-inset-left, 0px));
 }
 .solo-lectores { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.menu-imagen {
+#menu .menu-imagen {
   background: linear-gradient(90deg, #160d1bce, #21112161 40%, transparent 74%),
     linear-gradient(0deg, #140d17a3, transparent 35%),
     var(--fondo-portada) var(--fondo-pos) / cover;
@@ -134,7 +134,7 @@
   #menu { --riel: 48px; }
   #menu .riel-domo button { width: 42px; height: 44px; }
   #menu .portada-domo { --margen: 14px; gap: 12px; padding-right: max(14px, env(safe-area-inset-right, 0px)); }
-  .menu-imagen {
+  #menu .menu-imagen {
     background: linear-gradient(0deg, #110c19f2 0%, #190c1ba8 42%, transparent 72%),
       linear-gradient(115deg, #0e0918a8, transparent 40%),
       var(--fondo-portada) var(--fondo-pos-vertical) / cover;
