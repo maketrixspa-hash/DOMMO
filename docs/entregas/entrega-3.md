@@ -21,7 +21,7 @@ Pedido del usuario: «necesito que cuando se ingrese a una partida se cree un sa
 
 **Sin probar en navegador:** elección en torneos y con apuesta, un 2 vs 2 con cuatro personas y celulares reales.
 
-**Sin publicar todavía:** necesita reiniciar el servidor del PC (el túnel mantiene la dirección).
+**Publicado** el 27 de diciembre de 2026: confirmación `cc1f400`, despliegue `dpl_F13Bf1dFqqrM9WKLr4UdNzsoFpW9` en https://dommo-three.vercel.app y servidor del PC reiniciado sin nadie jugando, con la misma dirección del túnel. En el servidor real se creó una sala de prueba y se cambió de bando y personaje; no se jugó una partida completa ahí.
 
 ### Sala 2 vs 2 con tres jugadores y botón Iniciar · 27 de diciembre de 2026
 
@@ -35,7 +35,7 @@ Pedidos del usuario: «cuando sea una sala privada que tenga un boton de iniciar
 
 **Comprobado:** pasan las 243 pruebas. Con tres navegadores y tres cuentas en un servidor de prueba, los tres entraron al duelo 2 vs 1, vieron el resultado y partió la revancha. No se ha probado con tres equipos reales.
 
-**Sin publicar todavía:** necesita reiniciar el servidor del PC (el túnel mantiene la dirección).
+**Publicado** junto con la elección de bando y personaje (sección anterior).
 
 ### La app agregada al inicio del iPhone recuerda la cuenta · 27 de diciembre de 2026
 
