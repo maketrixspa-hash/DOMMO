@@ -26,7 +26,7 @@ Pedidos del usuario: «cuando un arma queda en 0 balas que recargue automaticame
 
 **Al publicar:** hay que subir la página y reiniciar el servidor del PC juntos; la recarga automática, la tabla y las imágenes de perfil dependen de los dos.
 
-**Sin publicar todavía.**
+**Publicado** el 27 de diciembre de 2026 en https://dommo-three.vercel.app (commit `a92416c`), con el servidor del PC reiniciado en la misma dirección y sin nadie jugando.
 
 ### Sonidos reales de armas, pasos, balazos y ambientes · 27 de diciembre de 2026
 
@@ -44,7 +44,7 @@ Pedidos del usuario: «necesitamos sonidos reales de armas para integrar tambien
 
 **Límites:** los recortes se eligieron midiendo la onda, no escuchándolos; falta que el usuario los apruebe de oído. El fondo de Calle Volcada es una calle de Francia y el de Italia es una plaza de Puglia, no la costa amalfitana. Falta probar en celulares reales.
 
-**Sin publicar todavía.**
+**Publicado** el 27 de diciembre de 2026 en https://dommo-three.vercel.app (commit `a92416c`), con el servidor del PC reiniciado en la misma dirección y sin nadie jugando.
 
 ### Elegir bando y personaje en la sala, y cámara del compañero al morir · 27 de diciembre de 2026
 
