@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Mapas con superficies y cielos de Gemini, terreno con lomas y voz real de headshot · 28 de diciembre de 2026
 
-Sin publicar todavía. Al publicar hay que reiniciar el servidor del PC: el relieve cambia la física que comparten cliente y servidor.
+Publicado (`f7c67ed`) en Vercel (dommo-three.vercel.app), con el servidor del PC reiniciado porque el relieve cambia la física que comparten cliente y servidor. En el sitio publicado se jugó una partida entre dos invitados en Valle del Glaciar: uno corrió por las lomas (hasta 1,76 m) y el otro lo vio a la altura correcta (diferencia máxima 4 mm), sin errores.
 
 - **Superficies y cielos.** Ocho superficies (granito, pasto, madera, hormigón, bloques, tierra, nieve y estuco) y dos panorámicas (Torres del Paine y Rapa Nui) creadas en Gemini con la cuenta del dueño, solo con descripciones escritas. `tools/superficies-mapas.js` les quita la costura y saca su relieve. Se usan en los once mapas básicos (el mall solo cambia sus muros) junto con el asfalto y el ladrillo de Poly Haven que ya estaban. Los perfiles livianos bajan una versión de 512 puntos. Mientras la foto carga, o si falla, se ve el dibujo anterior (`client/src/render/fotos.js`).
 - **Cielos.** La panorámica se tiñe al atardecer y de noche, y con lluvia o neblina se cubre con un velo. Se refleja a cada lado para que los dos bandos vean lo mismo.
