@@ -5,6 +5,18 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Juego en línea encendido otra vez · 27 de diciembre de 2026
+
+Pedido del usuario: «Sí, enciéndelo». El servidor del PC y el túnel anterior estaban apagados.
+
+- **Servidor y túnel:** encendidos por este asistente con `tools/tunel.js`, en el puerto 8790 y con las cuentas de siempre (`datos/tunel.json`). La dirección es `reno-lions-violin-travesti.trycloudflare.com` y el registro queda en `datos/tunel-20261227.log`.
+- **Recuperación de clave:** ahora corre con `NODE_ENV=production`. En modo prueba, el servidor le mostraba el código a cualquiera que escribiera el correo de otra persona, y con eso podía cambiarle la clave. Ahora el código sale solo en el registro del servidor, porque no hay envío de correos.
+- **Vercel:** `VITE_SERVIDOR` apunta al túnel nuevo. Despliegue `dpl_BudVaL4G1DGP5j456wd8RrCMMZRL`.
+
+**Comprobado:** la página publicada llega al servidor y abre la conexión de partidas; dos invitados entran a una sala privada por el túnel, con 56 ms de ida y vuelta desde este mismo PC; la cuenta de prueba entra y sale; el código de recuperación ya no viaja en la respuesta.
+
+**Límites:** funciona mientras el PC y la aplicación de Claude sigan abiertos. Si el túnel se cierra, la dirección cambia y hay que actualizar la variable y volver a publicar.
+
 ### Luz de borde, rugosidad en los barrios y resplandor en Ultra · 27 de diciembre de 2026
 
 Pedido del usuario: «sí, agrega las tres y súbelo a vercel», después de revisar qué efectos de imagen tenía el juego.
@@ -19,7 +31,7 @@ Pedido del usuario: «sí, agrega las tres y súbelo a vercel», después de rev
 - Costo del resplandor en este PC, a 1280 × 960 y en Kirribilli de noche: 64 y 68 ms por cuadro con él, 65 y 62 ms sin él. La diferencia es parecida a la variación de la medida.
 
 **Pendiente:**
-- El juego en línea no funciona: el 27 de diciembre no respondía el servidor del PC (puerto 8790) ni el túnel que usa Vercel. Entrenar sin conexión sí funciona.
+- El juego en línea estaba apagado al publicar esto; se encendió el mismo día (sección de arriba).
 - Sin probar: teléfonos y FPS reales durante un duelo.
 
 **Vercel:** commit `349ea95`, despliegue `dpl_BKcATRtanV1aXSymvDE7cgvGcC5S` en dommo-three.vercel.app. El código publicado contiene los tres efectos.
