@@ -1,6 +1,7 @@
 // Rejilla de navegación 2,5D y búsqueda A*. Se usa para medir rutas y para el rival de práctica.
 import { JUGADOR } from './constantes.js';
 import { puntoDentroHuella, huellaToca } from './geometria.js';
+import { alturaTerreno } from './terreno.js';
 
 export function construirRejilla(mapa, celda = 0.25) {
   const { minX, maxX, minZ, maxZ } = mapa.limites;
@@ -14,7 +15,7 @@ export function construirRejilla(mapa, celda = 0.25) {
     const z = minZ + (iz + 0.5) * celda;
     for (let ix = 0; ix < nx; ix++) {
       const x = minX + (ix + 0.5) * celda;
-      let suelo = 0;
+      let suelo = alturaTerreno(mapa.cajas.terreno, x, z);
       for (const b of cajas) {
         if (b.tipo === 'mobiliario') continue;
         if (b.y1 <= 2.5 && b.y1 > suelo && puntoDentroHuella(b, x, z)) suelo = b.y1;

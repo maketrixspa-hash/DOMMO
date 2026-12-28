@@ -1,5 +1,6 @@
 // Granadas de humo y cegadora (mismo código en el servidor y en la práctica). Se compran con la plata de la ronda,
 // una de cada tipo como máximo, y se pierden al morir. El vuelo es determinista: el cliente lo repite para dibujarlo.
+import { alturaTerreno } from './terreno.js';
 import { huellaToca, hayLineaDeVision } from './geometria.js';
 import { puntoOjos } from './fisica.js';
 import { direccionDisparo } from './impactos.js';
@@ -46,7 +47,9 @@ export function pasoGranada(g, dt, mundo) {
     const n = Math.max(1, Math.ceil(Math.hypot(g.vx, g.vy, g.vz) * dt / .08));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
-      const apoyada = g.y <= R + 1e-3 || dentro(cajas, g.x, g.y - .03, g.z);
+      const piso = alturaTerreno(cajas.terreno, g.x, g.z) + R;
+      if (g.y < piso) g.y = piso; // rodando loma arriba
+      const apoyada = g.y <= piso + 1e-3 || dentro(cajas, g.x, g.y - .03, g.z);
       if (apoyada && Math.abs(g.vy) < 1) {
         g.vy = 0;
         const k = Math.max(0, 1 - 4 * h); // rueda y se frena
@@ -57,12 +60,12 @@ export function pasoGranada(g, dt, mundo) {
       const nz = g.z + g.vz * h;
       if (dentro(cajas, g.x, g.y, nz)) g.vz = -g.vz * LANZAMIENTO.rebote; else g.z = nz;
       const ny = g.y + g.vy * h;
-      if (ny < R || dentro(cajas, g.x, ny, g.z)) {
-        if (g.vy < 0) { g.vx *= LANZAMIENTO.roce; g.vz *= LANZAMIENTO.roce; if (ny < R) g.y = R; }
+      if (ny < piso || dentro(cajas, g.x, ny, g.z)) {
+        if (g.vy < 0) { g.vx *= LANZAMIENTO.roce; g.vz *= LANZAMIENTO.roce; if (ny < piso) g.y = piso; }
         g.vy = -g.vy * LANZAMIENTO.rebote;
       } else g.y = ny;
     }
-    if (Math.hypot(g.vx, g.vy, g.vz) < .2 && (g.y <= R + 1e-3 || dentro(cajas, g.x, g.y - .03, g.z))) {
+    if (Math.hypot(g.vx, g.vy, g.vz) < .2 && (g.y <= alturaTerreno(cajas.terreno, g.x, g.z) + R + .02 || dentro(cajas, g.x, g.y - .03, g.z))) {
       g.quieta = true;
       g.vx = g.vy = g.vz = 0;
     }

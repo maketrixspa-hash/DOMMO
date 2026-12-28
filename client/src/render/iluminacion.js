@@ -56,7 +56,7 @@ function crearCieloFisico(nieve = false) {
 export function crearLuzTarde({ sombras = true, nieve = false, ligero = false, ambiente = null } = {}) {
   const q = calidadActual();
   const grupo = new THREE.Group();
-  const cielo = ligero || ambiente ? new THREE.Mesh(new THREE.SphereGeometry(470, 18, 10), new THREE.MeshBasicMaterial({
+  const cielo = ligero || ambiente ? new THREE.Mesh(new THREE.SphereGeometry(470, ambiente?.panorama ? 48 : 18, ambiente?.panorama ? 32 : 10), new THREE.MeshBasicMaterial({
     color: ambiente?.cielo ?? (nieve ? 0xb1c3d6 : 0xa9a6b3), side: THREE.BackSide, fog: false,
   })) : crearCieloFisico(nieve);
   if (ambiente?.horizonte) {
@@ -73,6 +73,7 @@ export function crearLuzTarde({ sombras = true, nieve = false, ligero = false, a
     cielo.material.color.set(0xffffff);
     cielo.material.vertexColors = true;
   }
+  cielo.name = 'cielo';
   cielo.material.depthWrite = false;
   cielo.renderOrder = -1;
   cielo.frustumCulled = false;

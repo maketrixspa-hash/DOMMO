@@ -64,6 +64,7 @@ export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = 
 // Partículas de lluvia o nieve en una caja que sigue a la cámara; la neblina acerca la niebla.
 export class Clima {
   constructor(escena, tipo, { ligero = false } = {}) {
+    if (tipo === 'neblina' || tipo === 'lluvia') escena.getObjectByName('cielo')?.userData.enturbiar?.(tipo === 'neblina' ? .92 : .8);
     this.tipo = tipo;
     this.escena = escena;
     this.objeto = null;

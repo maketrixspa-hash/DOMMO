@@ -5,6 +5,6 @@ Se recortó un disparo y se ajustaron ganancia y fundidos para el juego.
 https://www.dvidshub.net/video/970205/slow-fire
 https://www.dvidshub.net/about/copyright
 
-radio-inicio.wav, radio-headshot.wav y voz-headshot.wav (esta última, hecha a partir de radio-headshot.wav: más grave, con más fuerza y eco corto)
+radio-inicio.wav y radio-headshot.wav
 Voces generadas para DOMO con Flite (voz RMS) y mezcla de radio.
 https://github.com/festvox/flite

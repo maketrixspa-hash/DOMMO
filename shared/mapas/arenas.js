@@ -119,7 +119,7 @@ function perimetro(x, z, visual, h, w = .65) {
 
 export const torresDelPaine = arena({
   id: 'torres_del_paine', nombre: 'Torres del Paine', resumen: 'Macizo de granito y senderos patagónicos', ambiente: 'paine',
-  extremos: ['Refugio Sur', 'Refugio Norte'],
+  extremos: ['Refugio Sur', 'Refugio Norte'], relieve: { alto: 1.5, largo: 15, fase: .5 },
 }, {
   ancho: 43, largo: 56, base: 24,
   bordes: perimetro(21.5, 28, 'murete_piedra', 1.57, 1.0),
@@ -135,7 +135,7 @@ export const torresDelPaine = arena({
 
 export const rapaNui = arena({
   id: 'rapa_nui', nombre: 'Rapa Nui · Costa de los Moáis', resumen: 'Pradera costera y roca volcánica', ambiente: 'rapanui', superficie: 'pasto',
-  extremos: ['Senda Sur', 'Senda Norte'],
+  extremos: ['Senda Sur', 'Senda Norte'], relieve: { alto: 1.4, largo: 17, fase: 1.1 },
 }, {
   ancho: 44, largo: 52, base: 22,
   bordes: perimetro(22, 26, 'murete_volcanico', 1.57, .95),
@@ -263,7 +263,7 @@ const soloFrancotirador = { soloArma: 'sniper', francotirador: true };
 
 export const valleDelGlaciar = arena({
   id: 'valle_del_glaciar', nombre: 'Valle del Glaciar', resumen: 'Solo francotirador · valle largo con morrenas', ambiente: 'paine',
-  extremos: ['Campamento Sur', 'Campamento Norte'], ...soloFrancotirador,
+  extremos: ['Campamento Sur', 'Campamento Norte'], relieve: { alto: 1.8, largo: 21, fase: .35 }, ...soloFrancotirador,
 }, {
   ancho: 40, largo: 110, base: 50,
   bordes: perimetro(20, 55, 'murete_piedra', 1.57, 1.0),
@@ -279,7 +279,7 @@ export const valleDelGlaciar = arena({
 
 export const costaLarga = arena({
   id: 'costa_larga', nombre: 'Costa Larga · Rapa Nui', resumen: 'Solo francotirador · pradera costera de punta a punta', ambiente: 'rapanui', superficie: 'pasto',
-  extremos: ['Caleta Sur', 'Caleta Norte'], ...soloFrancotirador,
+  extremos: ['Caleta Sur', 'Caleta Norte'], relieve: { alto: 1.6, largo: 24, fase: .9 }, ...soloFrancotirador,
 }, {
   ancho: 44, largo: 120, base: 55,
   bordes: perimetro(22, 60, 'murete_volcanico', 1.57, .95),

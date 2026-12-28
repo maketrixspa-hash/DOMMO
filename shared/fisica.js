@@ -1,6 +1,7 @@
 // Movimiento determinista del jugador. El cliente lo usa para predecir y el servidor (entrega 2) para decidir.
 import { JUGADOR } from './constantes.js';
 import { circuloVsCaja, huellaToca } from './geometria.js';
+import { alturaTerreno } from './terreno.js';
 
 const EPS = 1e-4;
 
@@ -123,7 +124,7 @@ function resolverHorizontal(s, cajas, cuerpos) {
 }
 
 function alturaSuelo(s, cajas, yRef, margenSubida) {
-  let suelo = 0;
+  let suelo = alturaTerreno(cajas.terreno, s.x, s.z);
   for (const b of cajas) {
     if (!b.colision) continue;
     if (b.y1 > yRef + (b.tipo === 'mobiliario' ? 0 : margenSubida) + EPS) continue;

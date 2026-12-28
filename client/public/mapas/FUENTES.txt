@@ -1,0 +1,9 @@
+DOMMO — Superficies y cielos de los mapas básicos
+Imágenes creadas en Gemini con la cuenta del dueño del proyecto (28 de diciembre de 2026), solo con descripciones
+escritas: no se subió ninguna imagen de referencia ni se copió ningún juego.
+
+granito, pasto, madera, hormigon, bloques, tierra, nieve, estuco: textura de color y normales sacadas del brillo.
+cielo_paine: horizonte de Torres del Paine. cielo_rapanui: nubes, cerros bajos y mar.
+
+Preparadas con tools/superficies-mapas.js (bordes fundidos para que se repitan sin costura). Las versiones de 512
+puntos para celulares están en client/public/ahorro/.

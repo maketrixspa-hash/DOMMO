@@ -16,6 +16,7 @@ export function clonarMundo(mapa) {
     if (c.puerta && c.abiertaInicial) fijarPuerta(c, true);
     return c;
   });
+  if (mapa.cajas.terreno) cajas.terreno = mapa.cajas.terreno;
   return { ...mapa, cajas, copiaDinamica: true };
 }
 

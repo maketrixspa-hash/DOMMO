@@ -3,6 +3,7 @@
 // rot sigue la convención de three.js (rotation.y): mundo = R(rot) * local.
 // visual: modelo que dibuja el cliente ("ninguno" = pieza de colisión que ya cubre otro modelo).
 // Puertas: puerta = se abre con Usar; abiertaInicial = empieza abierta cada ronda; subir = cortina que sube en vez de correr.
+import { rayoTerreno } from './terreno.js';
 export function caja({ id, tipo, x, z, w, d, h, y0 = 0, rot = 0, colision = true, opaca = true, nombre, visual, material, abierta, vida, puerta, abiertaInicial, subir }) {
   return {
     id, tipo, nombre, visual, ...(material ? { material } : {}), ...(abierta ? { abierta: true } : {}),
@@ -96,7 +97,9 @@ export function rayoVsCaja(b, ox, oy, oz, dx, dy, dz, tMax = Infinity) {
   return { t: tMin, n };
 }
 
-// Rayo contra todas las cajas del mundo. filtro(b) decide cuáles cuentan.
+const SUELO = Object.freeze({ id: null, tipo: 'suelo' });
+// Rayo contra todas las cajas del mundo y el relieve del suelo, si el mapa tiene (cajas.terreno).
+// filtro(b) decide qué cajas cuentan.
 export function rayoMundo(cajas, ox, oy, oz, dx, dy, dz, tMax = Infinity, filtro = (b) => b.opaca) {
   let mejor = null;
   for (const b of cajas) {
@@ -104,6 +107,8 @@ export function rayoMundo(cajas, ox, oy, oz, dx, dy, dz, tMax = Infinity, filtro
     const r = rayoVsCaja(b, ox, oy, oz, dx, dy, dz, mejor ? mejor.t : tMax);
     if (r && r.t <= (mejor ? mejor.t : tMax)) mejor = { ...r, caja: b };
   }
+  const suelo = cajas.terreno && rayoTerreno(cajas.terreno, ox, oy, oz, dx, dy, dz, mejor ? mejor.t : tMax);
+  if (suelo) mejor = { ...suelo, caja: SUELO };
   return mejor;
 }
 

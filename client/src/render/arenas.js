@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { calidadActual, liso, material } from './materiales.js';
 import { conResplandor } from './sombreado.js';
+import { conFoto } from './fotos.js';
+import { alturaTerreno, normalTerreno } from '../../../shared/terreno.js';
+import { huellaToca } from '../../../shared/geometria.js';
 
 const cache = new WeakMap();
 function materiales() {
@@ -18,20 +21,44 @@ function materiales() {
     pasto: suelo('pasto', 0x91a35e, 3.2), tierra: suelo('tierra', 0xd4bd93, 3.0),
     asfalto: suelo('hormigon', 0x5e6067, 3.2), cemento: suelo('hormigon', 0xa7a39a, 2.2),
     pisoMall: suelo('hormigon', 0xbfc3ca, 1.1, .58),
-    ladrillo: suelo('bloques', 0xa7846f, 1.28), estuco: suelo('hormigon', 0xcdb084, 2.5),
-    estucoFrio: suelo('hormigon', 0x9fadb2, 2.5), madera: suelo('madera', 0xa48967, 2.65),
+    ladrillo: suelo('bloques', 0xa7846f, 1.28), bloque: suelo('bloques', 0xa7846f, 1.2), estuco: suelo('hormigon', 0xcdb084, 2.5),
+    estucoFrio: suelo('hormigon', 0x9fadb2, 2.5), madera: suelo('madera', 0xa48967, 1.4), tablon: suelo('madera', 0xa48967, 1.4),
     vidrio: liso(0x495c68, { rugosidad: .27, metalico: .25 }), chapa: mate(0x5c6164),
     pintura: mate(0xd5ccae), techoRojo: mate(0x854b45), techoAzul: mate(0x3f5968),
     marco: mate(0x303c42), metal: liso(0x777d83, { rugosidad: .5, metalico: .45 }), goma: mate(0x22262b),
     optica: mate(0xe3e4db), rojo: mate(0xb44033), verde: mate(0x5c7360),
+    tablaVerde: suelo('madera', 0xa48967, 1.4),
+    contenedorVerde: suelo('chapa', 0x5d8f74, 1.7, 1), contenedorAzul: suelo('chapa', 0x4f86ad, 1.7, 1),
+    mancha: new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: .45, transparent: true, opacity: .32, depthWrite: false }),
     autoRojo: liso(0x884239, { rugosidad: .66, metalico: .35 }), autoAzul: liso(0x466878, { rugosidad: .56, metalico: .35 }),
     perfileriaMall: mate(0x323e48), cieloMall: mate(0xa0a7af), duna: mate(0x777c4f),
     agua: liso(0x488999, { rugosidad: .4, metalico: .1 }),
     cristal: new THREE.MeshStandardMaterial({ color: 0xbfe3ee, roughness: .08, metalness: .1, transparent: true, opacity: .22, depthWrite: false }),
     aguaBaja: new THREE.MeshStandardMaterial({ color: 0x3f7f8f, roughness: .15, metalness: .2, transparent: true, opacity: .72 }),
     luz: conResplandor(new THREE.MeshStandardMaterial({ color: 0xe4edf1, emissive: 0x9ebed1, emissiveIntensity: .65 }), .5),
-    roca: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, vertexColors: true }),
+    roca: Object.assign(material('hormigon', { normal: .9 }).clone(), { vertexColors: true }),
+    cerro: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, vertexColors: true }),
+    hierba: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, vertexColors: true }),
   };
+  m.roca.userData = { uvMundo: 2.6 };
+  m.roca.envMapIntensity *= .25; // la piedra no refleja el cielo: sin esto se marca una línea a la altura de los ojos
+  m.roca.color.setScalar(2.7); // el dibujo del hormigón es gris medio: se compensa para conservar el tono de cada roca
+  m.cerro.userData.cerro = true;
+  m.tablon.userData.uvGiro = m.tablaVerde.userData.uvGiro = true; // tablas de pie: la veta sube
+  conFoto(m.roca, 'granito', { luz: 2.7, relieve: .7 });
+  conFoto(m.granito, 'granito', { tinte: 0xe8e4de, luz: 1.2 });
+  conFoto(m.basalto, 'granito', { tinte: 0xbab4ab });
+  conFoto(m.pasto, 'pasto', { luz: 1.4, relieve: .5 });
+  conFoto(m.tierra, 'tierra', { tinte: 0xf4ebdf, luz: 1.15, relieve: .7 });
+  conFoto(m.cemento, 'hormigon', { tinte: 0xb9b5ad });
+  conFoto(m.bloque, 'bloques', { tinte: 0xe6dfd4, luz: 1.1 });
+  conFoto(m.estuco, 'estuco', { tinte: 0xd2b486 });
+  conFoto(m.estucoFrio, 'estuco', { tinte: 0xa4b2b7 });
+  conFoto(m.madera, 'madera', { tinte: 0xe8d2b4, luz: 1.1 });
+  conFoto(m.tablaVerde, 'madera', { tinte: 0x7fa88c, luz: 1.2 });
+  conFoto(m.tablon, 'madera', { tinte: 0xe0c5a2, luz: 1.1 });
+  conFoto(m.asfalto, 'asphalt_02', { carpeta: 'barrios', tinte: 0xd8dae0, luz: 1.25 });
+  conFoto(m.ladrillo, 'red_brick_03', { carpeta: 'barrios', tinte: 0xe6cdbd, luz: 1.15 });
   cache.set(q, m);
   return m;
 }
@@ -48,29 +75,48 @@ function caja(g, w, h, d, mat, x = 0, y = h / 2, z = 0, radio = 0) {
   return colocar(g, geo, mat, x, y, z);
 }
 
-// Secciones irregulares en altura para granito, basalto y siluetas del fondo.
-function piedra(g, w, h, d, perfil, base, x = 0, y = 0, z = 0, semilla = 0) {
-  const lados = 12, posiciones = [], colores = [], puntos = [];
-  const tinta = new THREE.Color(base);
-  for (const [capa, [alto, escala, desv]] of perfil.entries()) {
-    puntos.push(Array.from({ length: lados }, (_, i) => {
-      const a = 2 * Math.PI * i / lados;
-      const peso = .94 + .06 * Math.sin(i * 91.23 + capa * 3.7 + semilla);
+// Ruido suave y repetible alrededor de una roca: bultos grandes, lomos y aristas chicas.
+function bulto(a, y, s) {
+  return Math.sin(a * 2 + s * 1.7 + y * 2.1) * .42 + Math.sin(a * 3 - y * 4.3 + s) * .3 + Math.sin(a * 7 + y * 6.7 + s * 2.3) * .17
+    + Math.sin(a * 13 - y * 11.9 + s * .7) * .11;
+}
+
+// Rocas y cerros: el perfil da la silueta por alturas y el ruido le quita lo geométrico. Las rocas del área de juego van
+// suaves y con más anillos; los cerros lejanos conservan caras marcadas.
+function piedra(g, w, h, d, perfil, base, x = 0, y = 0, z = 0, semilla = 0, ligero = false) {
+  const cerro = Math.max(w, h) > 9, lados = cerro ? (ligero ? 14 : 26) : ligero ? 16 : 30, capas = cerro ? (ligero ? 7 : 13) : ligero ? 6 : 12;
+  const en = (t) => {
+    let k = 1;
+    while (k < perfil.length - 1 && perfil[k][0] < t) k++;
+    const [a, b] = [perfil[k - 1], perfil[k]], f = b[0] === a[0] ? 1 : Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
+    return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
+  const alturas = [...new Set([...Array.from({ length: capas }, (_, i) => i / (capas - 1)), ...perfil.map((p) => p[0])])].sort((a, b) => a - b);
+  const tinta = new THREE.Color(base), posiciones = [], colores = [], indices = [];
+  for (const alto of alturas) {
+    const [escala, desv] = en(alto);
+    for (let i = 0; i < lados; i++) {
+      const a = 2 * Math.PI * i / lados, n = bulto(a, alto * 2, semilla);
       const redondo = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) ** .55;
-      return [Math.cos(a) * w * .5 * escala * peso * redondo + desv * w, alto * h, Math.sin(a) * d * .5 * escala * peso * redondo];
-    }));
+      const r = .5 * escala * (.95 + (cerro ? .13 : .05) * n) * redondo;
+      const sube = alto > .02 && alto < .98 ? n * (cerro ? .035 : .012) * h : 0;
+      posiciones.push(Math.cos(a) * w * r + desv * w, alto * h + sube, Math.sin(a) * d * r);
+      // Grietas y base más oscuras; arriba, la cara que recibe el cielo.
+      const t = tinta.clone().multiplyScalar(.86 + .2 * n + .16 * alto - .22 * Math.max(0, 1 - alto * 7));
+      colores.push(t.r, t.g, t.b);
+    }
   }
-  for (let k = 1; k < puntos.length; k++) for (let i = 0; i < lados; i++) {
-    const j = (i + 1) % lados;
-    posiciones.push(...puntos[k - 1][i], ...puntos[k][i], ...puntos[k - 1][j], ...puntos[k][i], ...puntos[k][j], ...puntos[k - 1][j]);
-    const t = tinta.clone().multiplyScalar(.75 + .23 * (1 + Math.sin(i * 31.1 + semilla)) + .045 * k);
-    for (let s = 0; s < 6; s++) colores.push(t.r, t.g, t.b);
+  for (let c = 1; c < alturas.length; c++) for (let i = 0; i < lados; i++) {
+    const j = (i + 1) % lados, a = (c - 1) * lados, b = c * lados;
+    indices.push(a + i, b + i, a + j, b + i, b + j, a + j);
   }
-  const geo = new THREE.BufferGeometry();
+  let geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(posiciones, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colores, 3));
+  geo.setIndex(indices);
+  if (cerro) geo = geo.toNonIndexed();
   geo.computeVertexNormals();
-  return colocar(g, geo, materiales().roca, x, y, z);
+  return colocar(g, geo, cerro ? materiales().cerro : materiales().roca, x, y, z);
 }
 
 function perfilExtrudido(g, perfil, profundidad, mat, z = 0) {
@@ -84,7 +130,7 @@ function cerco(g, w, d, h, M) {
   const n = Math.ceil(w / .32);
   for (let i = 0; i < n; i++) {
     const x = ((i + .5) / n - .5) * w;
-    caja(g, w / n, h * (.969 + .031 * Math.sin(i * 9.3) ** 2), d * .66, M.madera, x, h / 2, 0, .018);
+    caja(g, w / n, h * (.969 + .031 * Math.sin(i * 9.3) ** 2), d * .66, M.tablon, x, h / 2, 0, .018);
   }
   for (const y of [.28, .75]) caja(g, w, .125, d * .16, M.madera, 0, h * y, d * .41);
 }
@@ -184,8 +230,8 @@ export function modeloArena(b, mapa) {
   const w = b.hw * 2, d = b.hd * 2, h = b.y1 - b.y0;
   switch (b.visual) {
     case 'peñasco': {
-      const color = mapa.ambiente === 'rapanui' ? 0x605e58 : 0x898784;
-      piedra(g, w, h, d, [[0, .99, 0], [.47, .98, 0], [.83, .91, -.014], [.98, .53, .02], [1, 0, .04]], color, 0, 0, 0, b.cx + b.cz);
+      const color = mapa.ambiente === 'rapanui' ? 0x827d74 : 0xb3aea5;
+      piedra(g, w, h, d, [[0, .99, 0], [.47, .98, 0], [.83, .91, -.014], [.98, .53, .02], [1, 0, .04]], color, 0, 0, 0, b.cx + b.cz, calidadActual().tex <= 128);
       break;
     }
     case 'murete_volcanico': case 'murete_piedra': muroPiedra(g, w, d, h, M, b.visual === 'murete_volcanico'); break;
@@ -194,8 +240,8 @@ export function modeloArena(b, mapa) {
     case 'fachada_urbana': case 'fachada_mall': fachada(g, w, d, h, M, b.visual === 'fachada_mall'); break;
     case 'casa_vecinal': casa(g, w, d, h, M, b.cx > 0); break;
     case 'muro_vecinal': {
-      caja(g, w, h, d, M.ladrillo);
-      caja(g, w, .12, d, M.estuco, 0, h - .06);
+      caja(g, w, h, d, M.bloque);
+      caja(g, w, .12, d, M.cemento, 0, h - .06);
       break;
     }
     case 'quiosco_urbano': case 'isla_mall': {
@@ -268,9 +314,9 @@ export function modeloArena(b, mapa) {
     case 'vidrio_muelle': { // vitrina: se ve a través y no para las balas
       caja(g, w, h, d, M.cristal);
       const largo = Math.max(w, d), enX = w >= d;
-      for (const s of [-1, 1]) caja(g, enX ? .08 : d + .04, h, enX ? d + .04 : .08, M.marco, enX ? s * largo / 2 : 0, h / 2, enX ? 0 : s * largo / 2);
-      caja(g, enX ? w : d + .06, .08, enX ? d + .06 : d, M.marco, 0, h - .04, 0);
-      caja(g, enX ? w : d + .06, .1, enX ? d + .06 : d, M.marco, 0, .05, 0);
+      for (const s of [-1, 1]) caja(g, enX ? .08 : w + .04, h, enX ? d + .04 : .08, M.marco, enX ? s * largo / 2 : 0, h / 2, enX ? 0 : s * largo / 2);
+      caja(g, enX ? w : w + .06, .08, enX ? d + .06 : d, M.marco, 0, h - .04, 0);
+      caja(g, enX ? w : w + .06, .1, enX ? d + .06 : d, M.marco, 0, .05, 0);
       break;
     }
     // ------------------------------------------------ estructuras que se recorren (muros en trozos, techos, muebles)
@@ -306,7 +352,7 @@ export function modeloArena(b, mapa) {
       for (const sx of [-1, 1]) for (const y of [.15, h - .15]) caja(g, .07, .07, d - .1, M.marco, sx * (w / 2 - .12), y, .02);
       break;
     }
-    case 'muro_caseta': caja(g, w, h, d, M.verde); if (b.y0 === 0) caja(g, w + .04, .18, d + .04, M.marco, 0, .09); break;
+    case 'muro_caseta': caja(g, w, h, d, M.tablaVerde); if (b.y0 === 0) caja(g, w + .04, .18, d + .04, M.marco, 0, .09); break;
     case 'losa_caseta': caja(g, w + .3, h, d + .3, M.pintura, 0, h / 2, 0, .03); break;
     case 'contenedor_abierto': case 'contenedor_lateral': contenedorHueco(g, w, d, h, M, b.visual === 'contenedor_lateral'); break;
     case 'paradero': {
@@ -378,7 +424,7 @@ function hojaPuerta(g, w, h, d, M, tipo) {
 function contenedorHueco(g, w, d, h, M, lateral) {
   const enZ = d >= w, largo = enZ ? d : w, ancho = enZ ? w : d;
   const c = new THREE.Group();
-  const pintura = lateral ? M.verde : M.autoAzul;
+  const pintura = lateral ? M.contenedorVerde : M.contenedorAzul;
   const t = .08, vano = 1.5, altoVano = h - .25;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) caja(c, .14, h, .14, M.marco, sx * (largo / 2 - .07), h / 2, sz * (ancho / 2 - .07));
   caja(c, largo, .1, ancho, pintura, 0, h - .05);
@@ -409,13 +455,58 @@ function contenedorHueco(g, w, d, h, M, lateral) {
   g.add(c);
 }
 
+// Matas de hojas finas y piedras sueltas apoyadas en el relieve. No chocan ni tapan: menos de 30 cm de alto.
 function pradera(g, M, mapa, ligero) {
-  const xs = mapa.limites.maxX, zs = mapa.limites.maxZ;
-  for (let i = 0; i < (ligero ? 49 : 145); i++) {
-    const x = Math.sin(i * 28.39) * (xs - 1.2), z = Math.sin(i * 17.26) * (zs - 1.2);
-    const ancho = .21 + (i % 3) * .06;
-    const geo = new THREE.ConeGeometry(ancho, .22 + (i % 5) * .03, 3);
-    colocar(g, geo, i % 3 ? M.verde : M.duna, x, .09, z).rotation.z = (i % 4 - 2) * .21;
+  const xs = mapa.limites.maxX, zs = mapa.limites.maxZ, suelo = mapa.cajas.terreno, rapanui = mapa.ambiente === 'rapanui';
+  const area = xs * zs * 4, total = Math.round(Math.min(ligero ? 150 : 620, area * (ligero ? .045 : .19)));
+  const azar = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
+  const tonos = (rapanui ? [0x5f7336, 0x7d8743, 0x94904f] : [0x8a8350, 0xa69a61, 0x6d7440]).map((c) => new THREE.Color(c));
+  const dentroDeCaja = (x, z) => mapa.cajas.some((b) => b.colision && b.y0 < .3 && Math.hypot(b.cx - x, b.cz - z) < Math.hypot(b.hw, b.hd) && huellaToca(b, x, z, .1));
+  const hojas = ligero ? 5 : 9;
+  for (let i = 0; i < total; i++) {
+    const x = (azar(i, 1) * 2 - 1) * (xs - 1.2), z = (azar(i, 2) * 2 - 1) * (zs - 1.2);
+    if (dentroDeCaja(x, z)) continue;
+    const y = alturaTerreno(suelo, x, z), pos = [], col = [], tono = tonos[i % 3], alto = .13 + azar(i, 3) * .16;
+    for (let k = 0; k < hojas; k++) {
+      const a = azar(i, k + 5) * 6.283, r = .015 + azar(i, k + 20) * .11, giro = azar(i, k + 40) * 3.14, hx = Math.cos(giro) * .013, hz = Math.sin(giro) * .013;
+      const bx = Math.cos(a) * r, bz = Math.sin(a) * r, h = alto * (.6 + azar(i, k + 60) * .5), vuelo = .4 + azar(i, k + 80) * .7;
+      const A = [bx - hx, -.02, bz - hz], B = [bx + hx, -.02, bz + hz], C = [bx + Math.cos(a) * h * vuelo, h, bz + Math.sin(a) * h * vuelo];
+      pos.push(...A, ...B, ...C, ...B, ...A, ...C); // las dos caras, con la misma luz
+      for (const luz of [.8, .8, 1.6, .8, .8, 1.6]) col.push(tono.r * luz, tono.g * luz, tono.b * luz);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    // Normal hacia arriba: la mata recibe la misma luz que el suelo y no se ve oscura por un lado.
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: pos.length }, (_, n) => (n % 3 === 1 ? 1 : 0)), 3));
+    colocar(g, geo, M.hierba, x, y, z);
+  }
+  for (let i = 0; i < (ligero ? 20 : 70); i++) {
+    const x = (azar(i, 101) * 2 - 1) * (xs - 1.4), z = (azar(i, 102) * 2 - 1) * (zs - 1.4);
+    if (dentroDeCaja(x, z)) continue;
+    const t = .07 + azar(i, 103) * .16, [nx, , nz] = normalTerreno(suelo ?? null, x, z);
+    const roca = piedra(g, t * 2, t * .8, t * 1.6, [[0, 1, 0], [.5, .9, 0], [.85, .55, .03], [1, 0, .05]], rapanui ? 0x969088 : 0xc0bab0, x, alturaTerreno(suelo, x, z) - .02, z, i, true);
+    roca.rotation.set(nz, azar(i, 104) * 6.283, -nx);
+  }
+}
+
+// Copa hecha de varias masas de hojas irregulares: clara arriba y oscura por dentro.
+function arbol(g, M, x, z, semilla, ligero) {
+  colocar(g, new THREE.CylinderGeometry(.12, .23, 3.6, 8), M.tablon, x, 1.8, z);
+  const n = ligero ? 5 : 9, tono = new THREE.Color(0x4c6839);
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + semilla, r = i ? .95 : 0, radio = 1.25 - (i % 3) * .18, cy = 4.1 + (i % 4) * .52;
+    const geo = new THREE.IcosahedronGeometry(radio, ligero ? 1 : 2), p = geo.attributes.position, color = [];
+    for (let k = 0; k < p.count; k++) {
+      const px = p.getX(k), py = p.getY(k), pz = p.getZ(k);
+      const f = .84 + .3 * Math.abs(Math.sin(px * 5.1 + semilla + i) * Math.sin(py * 4.7 + i * 2) * Math.sin(pz * 5.6 - i));
+      p.setXYZ(k, px * f, py * f * .85, pz * f);
+      const luz = (.72 + .42 * (py / radio)) * (f * 1.1 + .1) * (.94 + (i % 3) * .06);
+      color.push(tono.r * luz, tono.g * luz, tono.b * luz);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    geo.computeVertexNormals();
+    colocar(g, geo, M.hierba, x + Math.cos(a) * r, cy, z + Math.sin(a) * r);
   }
 }
 
@@ -440,9 +531,9 @@ function paisaje(g, M, mapa, ligero) {
   caja(g, 210, .05, 275, M.agua, orilla - 105, -.035, 0);
   if (paine) {
     for (const [x, z, w, h] of [[-60, -104, 24, 75], [-40, -110, 19, 89], [-20, -112, 16, 76], [25, 96, 20, 69], [52, 111, 23, 86], [74, 115, 19, 72]]) {
-      piedra(g, w, h, 28, [[0, 1.5, 0], [.22, 1, .09], [.45, .87, .01], [.58, .74, .044], [.77, .68, .07], [.96, .53, -.05], [1, 0, 0]], 0xa2a199, x, -1.5, z, x);
-      piedra(g, w * 2.55, h * .46, 48, [[0, 1.22, 0], [.40, 1.02, .044], [.73, .55, .12], [1, 0, .12]], 0x7f8a7a, x + 15, -2, z - 6, z);
-      piedra(g, w * 1.4, h * .12, 12, [[0, 1, 0], [.25, .76, .04], [.67, .49, .12], [1, 0, .21]], 0xc5d3d4, x + 20, h * .235, z + 11, z);
+      piedra(g, w, h, 28, [[0, 1.5, 0], [.22, 1, .09], [.45, .87, .01], [.58, .74, .044], [.77, .68, .07], [.96, .53, -.05], [1, 0, 0]], 0xa2a199, x, -1.5, z, x, ligero);
+      piedra(g, w * 2.55, h * .46, 48, [[0, 1.22, 0], [.40, 1.02, .044], [.73, .55, .12], [1, 0, .12]], 0x7f8a7a, x + 15, -2, z - 6, z, ligero);
+      piedra(g, w * 1.4, h * .12, 12, [[0, 1, 0], [.25, .76, .04], [.67, .49, .12], [1, 0, .21]], 0xc5d3d4, x + 20, h * .235, z + 11, z, ligero);
     }
   } else {
     // Conjunto escultórico en una plataforma fuera del perímetro transitable.
@@ -451,7 +542,7 @@ function paisaje(g, M, mapa, ligero) {
       caja(g, 25, 1.27, 5, M.basalto, s * 5, .33, z, .18);
       const plataforma = new THREE.Group(); plataforma.position.y = .96; g.add(plataforma);
       for (let i = 0; i < 5; i++) moai(plataforma, M, s * 5 + (i - 2) * 4.7, z, 6.8 + Math.sin(i * 2.7) * .52, i + (s > 0 ? 1 : 0));
-      for (const x of [-39, 30, 61]) piedra(g, 49, 11, 32, [[0, 1, 0], [.49, .82, -.05], [.82, .5, .12], [1, 0, .12]], 0x646f50, x, 0, s * (mapa.limites.maxZ + 50), x);
+      for (const x of [-39, 30, 61]) piedra(g, 49, 11, 32, [[0, 1, 0], [.49, .82, -.05], [.82, .5, .12], [1, 0, .12]], 0x646f50, x, 0, s * (mapa.limites.maxZ + 50), x, ligero);
     }
   }
 }
@@ -492,7 +583,7 @@ export function decoracionArena(mapa, ligero) {
         for (let i = 0; i < 4; i++) colocar(g, new THREE.CylinderGeometry(.32, .32, .9, 12), i % 2 ? M.rojo : M.chapa, s * (16.4 + (i % 2) * .7), .45, s * (-12 + i * 2.2));
         caja(g, .22, .22, 38, M.metal, s * 15.6, 3.45, 0, .05);
         caja(g, 3, .01, .12, M.pintura, s * 5, .006, s * 12);
-        colocar(g, new THREE.CylinderGeometry(1.1, 1.1, .005, 16), M.goma, s * 6, .004, s * -9).material = M.goma;
+        colocar(g, new THREE.CylinderGeometry(1.1, 1.1, .005, 16), M.mancha, s * 6, .004, s * -9);
       }
       for (const [x, z, w, h] of [[-24, -10, 12, 9], [25, 8, 10, 12], [0, 30, 26, 7], [-6, -31, 18, 10]]) caja(g, w, h, 8, M.estucoFrio, x, h / 2, z, .1);
       // Estanque arriba de la torre central y patas metálicas.
@@ -529,8 +620,7 @@ export function decoracionArena(mapa, ligero) {
       for (const s of [-1, 1]) {
         caja(g, 8.1, .022, 4.75, M.cemento, s * 8.3, .004, s * 14.4);
         for (const [x, z] of [[17.6, 3.8], [17.4, -12.2], [9, 25.7]]) {
-          colocar(g, new THREE.CylinderGeometry(.13, .22, 4.1, 7), M.madera, s * x, 2.05, s * z);
-          colocar(g, new THREE.IcosahedronGeometry(2.14, 1).scale(.81, 1.18, .86), M.verde, s * x, 4.3, s * z);
+          arbol(g, M, s * x, s * z, x + z, ligero);
         }
       }
       break;
@@ -546,13 +636,13 @@ export function ambienteArena(mapa, ligero) {
   const M = materiales();
   switch (mapa.ambiente) {
     // Mapas largos de francotirador: la niebla empieza más lejos y la sombra cubre todo el largo.
-    case 'paine': return { piso: M.tierra, exterior: M.pasto, cielo: 0x6796bf, horizonte: 0xd4d2c6, niebla: [0x9bacb5, largo(mapa) ? 110 : 59, 290], sombra: sombraDe(mapa) };
-    case 'rapanui': return { piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, niebla: [0xa4bac5, largo(mapa) ? 110 : 68, 280], sombra: sombraDe(mapa) };
-    case 'calle': return { piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, niebla: [0xaeb0b2, 46, 145] };
+    case 'paine': return { panorama: { nombre: 'cielo_paine', horizonte: .64 }, piso: M.tierra, exterior: M.pasto, cielo: 0x6796bf, horizonte: 0xd4d2c6, extra: .9, niebla: [0x9bacb5, largo(mapa) ? 110 : 59, 290], sombra: sombraDe(mapa) };
+    case 'rapanui': return { panorama: { nombre: 'cielo_rapanui', horizonte: .93 }, piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, extra: .9, niebla: [0xa4bac5, largo(mapa) ? 110 : 68, 280], sombra: sombraDe(mapa) };
+    case 'calle': return { panorama: { nombre: 'cielo_rapanui', horizonte: .84 }, piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, niebla: [0xaeb0b2, 46, 145] };
     case 'mall': return { piso: M.pisoMall, exterior: M.cemento, cielo: 0xa6b4c3, interior: true, extra: ligero ? .36 : .48 };
-    case 'torre': case 'propio': return { piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, niebla: [0xb4b8b6, 48, 160] };
-    case 'muelle': return { piso: M.madera, exterior: M.agua, cielo: 0x7fa9cf, horizonte: 0xd3e2e8, niebla: [0xa9bfc9, 52, 200] };
-    case 'casas': return { piso: M.pasto, exterior: M.pasto, cielo: 0x879cbd, horizonte: 0xefe0cc, niebla: [0xb7b5ad, 53, 185] };
+    case 'torre': case 'propio': return { panorama: { nombre: 'cielo_rapanui', horizonte: .84 }, piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, extra: .5, niebla: [0xb4b8b6, 48, 160] };
+    case 'muelle': return { panorama: { nombre: 'cielo_rapanui', horizonte: .93 }, piso: M.madera, exterior: M.agua, cielo: 0x7fa9cf, horizonte: 0xd3e2e8, extra: .5, niebla: [0xa9bfc9, 52, 200] };
+    case 'casas': return { panorama: { nombre: 'cielo_rapanui', horizonte: .84 }, piso: M.pasto, exterior: M.pasto, cielo: 0x879cbd, horizonte: 0xefe0cc, extra: .5, niebla: [0xb7b5ad, 53, 185] };
     default: return null;
   }
 }

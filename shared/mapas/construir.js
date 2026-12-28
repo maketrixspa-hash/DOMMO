@@ -2,6 +2,7 @@ import { mobiliario } from './mobiliario.js';
 // Utilidades para describir mapas como listas de cajas.
 import { caja } from '../geometria.js';
 import { ajustarFormas } from './formas.js';
+import { crearTerreno } from '../terreno.js';
 
 let contador = 0;
 export function nuevaCaja(props) {
@@ -29,6 +30,11 @@ export function espejoX(def) {
 export function definirMapa(meta, defs, extras = []) {
   const cajas = [...ajustarFormas(defs).map((d) => nuevaCaja(d)), ...extras];
   cajas.push(...mobiliario(meta,cajas));
+  // El relieve se calcula la primera vez que se juega el mapa: el menú carga todos los mapas y no lo necesita.
+  if (meta.relieve) {
+    let terreno = null;
+    Object.defineProperty(cajas, 'terreno', { configurable: true, get: () => (terreno ??= crearTerreno({ ...meta, cajas })) });
+  }
   return { ...meta, cajas };
 }
 

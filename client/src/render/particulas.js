@@ -100,7 +100,7 @@ export class Particulas {
 const METAL = new Set(['contenedor', 'vagon', 'barrera', 'turbina', 'riel', 'baranda', 'torre', 'techo', 'techo_anden', 'galpon']);
 const MADERA = new Set(['caja', 'cajas', 'entrepiso', 'peldano_bodega', 'escalera']);
 export function superficieDe(caja, punto, n) {
-  if (!caja) return punto && punto[1] < 0.06 && n?.[1] > 0.7 ? 'suelo' : 'hormigon';
+  if (!caja) return punto && n?.[1] > 0.7 ? 'suelo' : 'hormigon';
   if (caja.material === 'madera' || MADERA.has(caja.visual) || MADERA.has(caja.tipo)) return 'madera';
   if (caja.material === 'metal' || METAL.has(caja.visual) || METAL.has(caja.tipo)) return 'metal';
   if (n?.[1] > 0.7 && (caja.tipo === 'anden' || caja.y1 < 0.3)) return 'suelo';

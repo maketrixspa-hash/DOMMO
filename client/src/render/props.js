@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { modeloBlender } from './modelos.js';
 import { material, liso, texturaPintada, manchar, bordeGastado, conDesgaste, calidadActual } from './materiales.js';
 import { conResplandor } from './sombreado.js';
+import { conFoto } from './fotos.js';
 
 // ------------------------------------------------------------------ materiales del mapa
 const materialesPorCalidad = new WeakMap();
@@ -107,6 +108,11 @@ export function materialesMapa() {
     sombra: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   M.tierra.userData.uvMundo = 3.2;
+  conFoto(M.tierra, 'tierra', { luz: 1.1, relieve: .7 });
+  conFoto(M.nieve, 'nieve', { relieve: .8 });
+  conFoto(M.hormigon, 'hormigon', { tinte: 0xc9c4bb });
+  conFoto(M.hormigonMuro, 'hormigon', { tinte: 0xc4bfb5 });
+  conFoto(M.mamposteria, 'bloques');
   M.chapa.userData.uvPropio = true;
   M.chapaVerde.userData.uvPropio = true;
   materialesPorCalidad.set(q, M);

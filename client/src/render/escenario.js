@@ -1,4 +1,6 @@
 import { arteArena } from './arteUrbano.js';
+import { cargarFotos, prepararPanorama } from './fotos.js';
+import { alturaTerreno, normalTerreno } from '../../../shared/terreno.js';
 import { decoracionBarrio, modeloBarrio } from './barrios.js';
 import { ambienteBarrio, iluminarBarrio } from './materialesBarrios.js';
 import { ambientePortuario, decoracionPortuaria, fondoPortuario, iluminarPortuario, modeloPortuario } from './portuario.js';
@@ -105,7 +107,7 @@ function modeloDe(b, mapa) {
 }
 
 // UV a escala de mundo por proyección según la normal de cada triángulo.
-function proyectarUV(g, metros) {
+function proyectarUV(g, metros, girar) {
   const p = g.attributes.position;
   const uv = new Float32Array(p.count * 2);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
@@ -117,6 +119,7 @@ function proyectarUV(g, metros) {
       const v = [a, b, c][k];
       let u, w;
       if (ay >= ax && ay >= az) { u = v.x; w = v.z; } else if (ax >= az) { u = v.z; w = v.y; } else { u = v.x; w = v.y; }
+      if (girar) [u, w] = [w, u];
       uv[(i + k) * 2] = u / metros; uv[(i + k) * 2 + 1] = w / metros;
     }
   }
@@ -137,7 +140,7 @@ function hornear(raiz, { sombras, tipo, ligero }) {
     const g = separar ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
     if (!g.attributes.normal) g.computeVertexNormals();
-    if (o.material.userData.uvMundo) proyectarUV(g, o.material.userData.uvMundo);
+    if (o.material.userData.uvMundo) proyectarUV(g, o.material.userData.uvMundo, o.material.userData.uvGiro);
     else if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     const p = g.attributes.position, alt = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) alt[i] = p.getY(i) - base;
@@ -193,6 +196,24 @@ function hornear(raiz, { sombras, tipo, ligero }) {
     geos.length = 0;
   }
   return salida;
+}
+
+// Suelo con lomas: la misma rejilla que pisa el jugador, con las crestas algo más claras y las hondonadas oscuras.
+function mallaRelieve(t) {
+  const geo = new THREE.PlaneGeometry((t.nx - 1) * t.celda, (t.nz - 1) * t.celda, t.nx - 1, t.nz - 1).rotateX(-Math.PI / 2);
+  geo.translate(t.minX + (t.nx - 1) * t.celda / 2, 0, t.minZ + (t.nz - 1) * t.celda / 2);
+  const p = geo.attributes.position, n = geo.attributes.normal, color = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), y = alturaTerreno(t, x, z);
+    p.setY(i, y);
+    const normal = normalTerreno(t, x, z);
+    n.setXYZ(i, ...normal);
+    const alrededor = (alturaTerreno(t, x + 1.2, z) + alturaTerreno(t, x - 1.2, z) + alturaTerreno(t, x, z + 1.2) + alturaTerreno(t, x, z - 1.2)) / 4;
+    const luz = Math.max(.72, Math.min(1.14, 1 + (y - alrededor) * .9 - (1 - normal[1]) * 1.4 + Math.sin(x * .9 + z * .4) * Math.sin(z * .7 - x * .3) * .06));
+    color.set([luz, luz * .995, luz * .97], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return geo;
 }
 
 export function construirEscenario(mapa, { sombras = true, ligero = false } = {}) {
@@ -265,14 +286,15 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   for (const m of [...estilo, ...techos]) grupo.add(m);
 
   // Suelo del patio y terreno exterior (tierra compactada con su rugosidad).
+  const relieve = mapa.cajas.terreno;
   const sueloForma = new THREE.Shape(mapa.suelo.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const sueloGeo = new THREE.ShapeGeometry(sueloForma);
-  sueloGeo.rotateX(-Math.PI / 2);
+  const sueloGeo = relieve ? mallaRelieve(relieve) : new THREE.ShapeGeometry(sueloForma).rotateX(-Math.PI / 2);
   const uv = sueloGeo.attributes.uv, pos = sueloGeo.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 3.2, pos.getZ(i) / 3.2);
   const pisoEstilo = ambiente?.piso ?? (nieve ? M.nieve : M.tierra);
   const pisoExterior = ambiente?.exterior ?? pisoEstilo;
-  const suelo = new THREE.Mesh(sueloGeo, pisoEstilo);
+  const pisoSuelo = relieve ? Object.assign(pisoEstilo.clone(), { vertexColors: true }) : pisoEstilo;
+  const suelo = new THREE.Mesh(sueloGeo, pisoSuelo);
   suelo.receiveShadow = sombras;
   suelo.userData.tipo = 'suelo';
   grupo.add(suelo);
@@ -329,7 +351,9 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   }
 
   // ---------------------------------------------------------------- luz
-  const luz = crearLuzTarde({ sombras, nieve, ligero, ambiente });
+  // La central nevada tiene decoración propia, pero comparte la cordillera fotográfica.
+  const fondo = ambiente ?? (nieve ? { cielo: 0xa9bfd6, horizonte: 0xd5dee6, niebla: [0xc8d2dc, 90, 420], panorama: { nombre: 'cielo_paine', horizonte: .6 } } : null);
+  const luz = crearLuzTarde({ sombras, nieve, ligero, ambiente: fondo });
   if (portuario) iluminarPortuario(luz);
   if (barrio) iluminarBarrio(luz, barrio);
   grupo.add(luz.grupo);
@@ -347,12 +371,15 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   function aplicarModo(nuevo) {
     modo = nuevo;
     const est = modo === 'estilo';
-    for (const m of [...estilo, ...techos]) m.visible = est;
+    for (const m of [...estilo, ...techos]) m.visible = est && m.userData.oculta !== false;
     for (const m of bloqueo) m.visible = !est;
-    suelo.material = est ? pisoEstilo : matBloqueo(nieve ? 0xc9d2da : 0xa8977a);
+    suelo.material = est ? pisoSuelo : matBloqueo(nieve ? 0xc9d2da : 0xa8977a);
     exterior.material = est ? pisoExterior : matBloqueo(0x5e5346);
   }
   aplicarModo('estilo');
+  cargarFotos(grupo, ligero);
+  // Con la foto del horizonte puesta, los cerros modelados sobran.
+  if (fondo?.panorama) prepararPanorama(luz.cielo, fondo.panorama, ligero, () => { for (const m of estilo) if (m.material.userData.cerro) m.visible = m.userData.oculta = false; });
 
   return {
     grupo,
@@ -416,12 +443,14 @@ function decoracionInvernal(g) {
     pino(x, z, 6 + (i * 7) % 6);
   }
   for (let i = 0; i < 26; i++) pino(-40 + ((i * 29) % 80), (i % 2 ? 1 : -1) * (46 + (i * 13) % 14), 7 + (i % 4));
-  // Cordillera nevada al fondo.
+  // Cordillera nevada al fondo (respaldo mientras llega la foto).
+  const rocaLejos = roca.clone(), nieveLejos = nieve.clone();
+  rocaLejos.userData.cerro = nieveLejos.userData.cerro = true;
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2, r = 190 + (i % 3) * 30, alto = 70 + (i * 23) % 50;
-    const cerro = new THREE.Mesh(new THREE.ConeGeometry(alto * 1.1, alto, 6, 1), roca);
+    const cerro = new THREE.Mesh(new THREE.ConeGeometry(alto * 1.1, alto, 6, 1), rocaLejos);
     cerro.position.set(Math.cos(a) * r, alto / 2 - 4, Math.sin(a) * r); g.add(cerro);
-    const cumbre = new THREE.Mesh(new THREE.ConeGeometry(alto * .45, alto * .41, 6, 1), nieve);
+    const cumbre = new THREE.Mesh(new THREE.ConeGeometry(alto * .45, alto * .41, 6, 1), nieveLejos);
     cumbre.position.set(cerro.position.x, alto - 4 - alto * .2, cerro.position.z); g.add(cumbre);
   }
   // Chimeneas de ladrillo de la central, con anillos de acero.

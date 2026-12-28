@@ -5,6 +5,20 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Mapas con superficies y cielos de Gemini, terreno con lomas y voz real de headshot · 28 de diciembre de 2026
+
+Sin publicar todavía. Al publicar hay que reiniciar el servidor del PC: el relieve cambia la física que comparten cliente y servidor.
+
+- **Superficies y cielos.** Ocho superficies (granito, pasto, madera, hormigón, bloques, tierra, nieve y estuco) y dos panorámicas (Torres del Paine y Rapa Nui) creadas en Gemini con la cuenta del dueño, solo con descripciones escritas. `tools/superficies-mapas.js` les quita la costura y saca su relieve. Se usan en los once mapas básicos (el mall solo cambia sus muros) junto con el asfalto y el ladrillo de Poly Haven que ya estaban. Los perfiles livianos bajan una versión de 512 puntos. Mientras la foto carga, o si falla, se ve el dibujo anterior (`client/src/render/fotos.js`).
+- **Cielos.** La panorámica se tiñe al atardecer y de noche, y con lluvia o neblina se cubre con un velo. Se refleja a cada lado para que los dos bandos vean lo mismo.
+- **Terreno con lomas** en Torres del Paine, Rapa Nui, Valle del Glaciar y Costa Larga: de 1,1 a 1,8 m de alto (`shared/terreno.js`). Se corre por encima sin frenar, tapan la vista, paran balas y las granadas ruedan por ellas. Es igual para los dos bandos y queda plano junto a rocas, muros y bases, así que las coberturas miden lo mismo y no se puede saltar el borde.
+- **Detalles.** Rocas redondeadas con grietas, matas de pasto de hojas finas, piedras sueltas y árboles con copa irregular.
+- **Error corregido.** En el Muelle de Vidrio las dos vitrinas laterales se dibujaban como cajas de 5×5 m que no chocaban; ahora se ve solo el marco del vidrio.
+- **Voz.** `voz-headshot.wav` es ahora una voz grave real (KeenanAXQuinn, Freesound 608804, CC0) en lugar de la generada.
+- **Comprobado** con 291 pruebas (seis nuevas en `tests/terreno.test.js`) y navegadores reales: fotos de los once mapas (diez de día y Calle Volcada de noche) y muestras al atardecer, de noche, con neblina, lluvia y tamaño de celular; tres partidas en línea entre PC y tamaño de celular corriendo por las lomas, donde el rival se ve a la altura correcta (diferencia máxima 12 mm).
+- **Costo** en el PC de prueba (Intel Iris Xe, 960×540): Torres del Paine pasa de 3,3 a 4,5 ms por cuadro en el perfil más liviano, de 4,6 a 6,8 en ahorro, de 6,0 a 8,8 en media, y queda en unos 22 ms en completa.
+- **Falta** escuchar la voz con audífonos y probar en un teléfono real.
+
 ### Linterna de noche, voz «headshot» y tope de 120 cuadros · 28 de diciembre de 2026
 
 Publicado (`47b90a4`) en Vercel (dommo-three.vercel.app), con el servidor del PC reiniciado. En el sitio publicado se comprobó una partida de noche entre dos invitados: uno prendió y apagó la linterna y el otro lo vio.

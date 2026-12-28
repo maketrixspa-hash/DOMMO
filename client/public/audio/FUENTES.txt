@@ -80,3 +80,6 @@ headshot.wav: mezcla propia de tres grabaciones CC0 de Freesound:
 - https://freesound.org/s/351371/ · wilhellboy · golpe metálico
 - https://freesound.org/s/511194/ · Pablobd · balazo cabeza
 - https://freesound.org/s/779805/ · modusmogulus · balazo cuerpo
+
+voz-headshot.wav: voz grave real «Headshot», CC0, con volumen ajustado y silencios recortados:
+- https://freesound.org/s/608804/ · KeenanAXQuinn · Headshot.wav
