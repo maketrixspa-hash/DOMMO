@@ -13,11 +13,11 @@ Pedido del usuario: «que cuando se agregue al inicio en el celular que recuerde
 - **Pase de un solo uso:** con la cuenta abierta y «Recordarme» marcado, Safari pide al servidor un pase (`POST /api/pase`) que vence en una hora y se renueva mientras el juego está abierto. `client/src/pase.js` lo deja en la dirección de inicio del manifiesto y, como respaldo, en una cookie y en la caché. Al abrirse, la app lo cambia por su propia sesión (`POST /api/pase/usar`).
 - **Seguridad:** no viajan la clave ni la sesión de Safari. El servidor guarda solo la huella del pase, en memoria. Se anula al usarlo, al cerrar sesión o al cambiar la clave. Un enlace con pase abierto en el navegador se ignora.
 - **Sesión más larga:** dura 90 días desde la última vez que se usó (antes, 30 días fijos desde el ingreso).
-- **Túnel:** `tools/tunel.js` vuelve a levantar el servidor si se cierra, sin cambiar la dirección. Falta probarlo con el túnel real.
+- **Túnel:** `tools/tunel.js` vuelve a levantar el servidor si se cierra, sin cambiar la dirección. Probado con el túnel real: se cerró el servidor y volvió solo, con las 10 cuentas.
 
 **Comprobado imitando un iPhone en Chrome, con almacenamientos separados:** la app entra con la cuenta la primera vez y las siguientes; un pase usado no sirve; el respaldo por cookie funciona; cerrar sesión en Safari borra el pase y no saca a la app. Pasan las 241 pruebas. **Falta probarlo en un iPhone real:** Apple no documenta qué toma iOS al agregar la página al inicio.
 
-**Sin publicar todavía:** necesita reiniciar el servidor del PC.
+**Publicado** en https://dommo-three.vercel.app (`d896b0e`, despliegue `dpl_324Aiczzd6rPFAPoy4FX21gNgctw`), con el servidor del PC reiniciado y un túnel nuevo (`banner-marvel-traditional-jewellery.trycloudflare.com`). Comprobado después: el sitio usa la dirección nueva, carga sin errores y el servidor entrega el pase, lo acepta una vez y rechaza el segundo uso.
 
 ### Actualizar la app con un toque y fondo corregido en Vercel · 27 de diciembre de 2026
 
