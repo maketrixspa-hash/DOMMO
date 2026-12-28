@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Linterna de noche, voz «headshot» y tope de 120 cuadros · 28 de diciembre de 2026
 
-Sin publicar todavía. Cambia el servidor (`shared/duelo.js`): al publicar hay que reiniciar el del PC.
+Publicado (`47b90a4`) en Vercel (dommo-three.vercel.app), con el servidor del PC reiniciado. En el sitio publicado se comprobó una partida de noche entre dos invitados: uno prendió y apagó la linterna y el otro lo vio.
 
 - **Linterna.** En las partidas de noche cada jugador tiene una: F (o L) en PC y el botón «Luz» en el celular, que solo aparece de noche. Parte apagada, queda como se dejó de una ronda a otra y suena un clic. Al comenzar se avisa la tecla (`client/src/render/linterna.js`).
 - **Los demás la ven.** El servidor avisa si está prendida: se ve el foco, el haz y lo que alumbra, y de frente encandila un poco. Prenderla ayuda a ver, pero delata. No atraviesa muros. También se ve en la repetición de la muerte y está conectada a la cámara del compañero. El bot la lleva prendida en cerca del 70 % de las rondas.
