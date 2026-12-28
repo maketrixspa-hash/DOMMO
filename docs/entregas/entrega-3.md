@@ -18,6 +18,8 @@ Pedido del usuario: que el juego se actualice solo y pida permiso, para no tener
 
 **Comprobado en un navegador con dos versiones compiladas:** avisa en el menú, se calla durante una partida, respeta «Más tarde», actualiza con un toque, trae una imagen cambiada y abre sin conexión. Los estilos compilados del menú se compararon con los de desarrollo en PC y celular: solo difiere el margen de un título. Pasan las 236 pruebas. No se probó en un teléfono real.
 
+**Publicado en Vercel:** `dpl_CdqV1qemBgdLEKBNABseZhqX9wUt`. En la página publicada el inicio usa la imagen nueva, el número de versión coincide en el código y el service worker, y el servidor en línea responde.
+
 ### Portada nueva con fondos que van cambiando · 27 de diciembre de 2026
 
 Pedido del usuario: una imagen como su referencia (soldado con parche de Chile, domo y cordillera al atardecer) de fondo en el inicio, y dos más hechas en Gemini para ir variando al cambiar de pantalla.
