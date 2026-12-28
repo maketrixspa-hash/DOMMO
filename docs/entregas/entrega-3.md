@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Balas que pasan cerca, francotirador más potente y cerrojo · 28 de diciembre de 2026
 
-Publicado en Vercel y en el servidor del PC.
+Publicado en Vercel (dommo-three.vercel.app). Cloudflare dio de baja la dirección anterior del túnel a las 12:38 UTC del 28 de diciembre y el juego en línea quedó sin conexión, así que se abrió uno nuevo (`algorithms-hydraulic-composition-accepted.trycloudflare.com`) y se actualizó `VITE_SERVIDOR`. Mientras el túnel sea gratuito y sin cuenta, esto puede repetirse.
 
 - **Balas cercanas.** Una bala rival que pasa a menos de 2,2 m de la cabeza silba en el oído del lado por donde pasa, más fuerte mientras más cerca. No suena si choca antes, si impacta al jugador, si disparan a menos de 4 m ni con balas de compañeros. Funciona en línea y contra el bot (`client/src/balaCerca.js`, `Audio.silbido`).
 - **Disparo de francotirador.** Mezcla propia de grabaciones CC0 de rifles de cerrojo (`francotirador.wav`, fuentes en `FUENTES.txt`). Medido en el juego: unos 13 dB sobre la M4 y 11 dB sobre la AK en los primeros 0,3 s, con cola larga y sin saturar (pico 0,58). También se oye más de lejos.
