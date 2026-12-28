@@ -22,6 +22,8 @@ Pedido del usuario: «sí, agrega las tres y súbelo a vercel», después de rev
 - El juego en línea no funciona: el 27 de diciembre no respondía el servidor del PC (puerto 8790) ni el túnel que usa Vercel. Entrenar sin conexión sí funciona.
 - Sin probar: teléfonos y FPS reales durante un duelo.
 
+**Vercel:** commit `349ea95`, despliegue `dpl_BKcATRtanV1aXSymvDE7cgvGcC5S` en dommo-three.vercel.app. El código publicado contiene los tres efectos.
+
 ### Publicados los cambios del usuario: calidades, Historial 3D, revancha con otro mapa y muebles con colisión · 21 de diciembre de 2026
 
 Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `d17500b`). La lista completa de mejoras está en [DOMMO-25-mejoras.md](../DOMMO-25-mejoras.md).
