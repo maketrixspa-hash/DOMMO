@@ -5,6 +5,7 @@ import { crearArma, crearCuchillo } from './arma.js';
 import { texturaDestello } from './texturas.js';
 import { poseGolpe } from './brazos.js';
 import { montarAvatar } from './avatar.js';
+import { conLuzBorde } from './sombreado.js';
 import { PERFILES } from '../perfiles.js';
 import { iniciarMarcha, moverPiernas, presentacion } from './locomocion.js';
 export { PERFILES };
@@ -57,6 +58,7 @@ export class Personaje {
     const pivote = (this.pivote = new THREE.Group()); // para la caída al morir
     raiz.add(pivote);
     montarAvatar(this);
+    raiz.traverse((x) => { if (x.isMesh) conLuzBorde(x.material); }); // cuerpo, rostro y equipo; el arma no
 
     // Arma.
     this.fusil = crearArma(arma, { detalle: 'bajo' });

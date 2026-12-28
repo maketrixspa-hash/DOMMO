@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ampliarSombreador, conResplandor, conRugosidad } from './sombreado.js';
 
 const estilos = {
   positano: { paredes: [0xec9d79, 0xffdc95, 0xe9a09b, 0xf1987e], marco: 0x2d655c, piso: 'cobblestone_floor_08', bruma: 0xc4d8e3, agua: 0x247995 },
@@ -72,6 +73,14 @@ function material(color, rugosidad = .84, metal = 0) {
   return new T.MeshStandardMaterial({ color, roughness: rugosidad, metalness: metal });
 }
 
+// Tono oscuro y claro de cada escaneo (percentiles, en lineal) y la rugosidad que le toca a cada uno. En el ladrillo
+// va al revés: lo claro es el mortero, que es lo más áspero.
+const RUGOSIDAD = {
+  cobblestone_floor_08: [.10, .32, .95, .52], pavement_02: [.13, .28, .93, .60], sandstone_blocks_05: [.15, .45, .96, .76],
+  asphalt_02: [.06, .16, .95, .70], coast_sand_01: [.11, .22, .97, .86], wood_table_001: [.010, .024, .68, .36],
+  red_brick_03: [.07, .20, .68, .95], roof_tiles_14: [.02, .11, .92, .60], rough_plaster_03: [.15, .40, .94, .78],
+};
+
 // El color del escaneo se multiplica en espacio lineal por el tinte de cada superficie.
 function superficie(id, metros, tinte = 0xffffff, luz = 1, relieve = .66) {
   const mat = material(tinte);
@@ -80,7 +89,7 @@ function superficie(id, metros, tinte = 0xffffff, luz = 1, relieve = .66) {
   mat.normalMap = textura(id + '_nor_gl', false);
   mat.normalScale.setScalar(relieve);
   mat.userData.uvMundo = metros;
-  return mat;
+  return conRugosidad(mat, RUGOSIDAD[id]);
 }
 
 export function lienzo(ancho, alto, pintar) {
@@ -142,19 +151,19 @@ function agua(color) {
 // La pintura deja ver el árido sobre todo en las zonas bajas y desgastadas.
 function estuco(color) {
   const mat = superficie('rough_plaster_03', 4.7, color, 1, .19);
-  mat.onBeforeCompile = shader => {
+  return ampliarSombreador(mat, 'estuco', shader => {
     shader.vertexShader = 'varying float cota;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n cota = position.y;');
     shader.fragmentShader = 'varying float cota;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>', [
-        'vec3 revoco = texture2D(map, vMapUv).rgb;',
+        'vec4 sampledDiffuseColor = texture2D(map, vMapUv);',
+        'vec3 revoco = sampledDiffuseColor.rgb;',
         'float desgaste = 1.0 - smoothstep(0.0, 1.55, cota);',
         'float grano = dot(revoco, vec3(.299, .587, .114));',
         'diffuseColor.rgb *= mix(vec3(.66), vec3(grano) * 1.95, .28 + .55 * desgaste);',
         'diffuseColor.rgb *= 1.0 - .31 * desgaste;'
       ].join('\n'));
-  };
-  return mat;
+  });
 }
 
 // Baldosas de pasta pintada. La veta mineral del suelo se conserva en el relieve.
@@ -206,7 +215,25 @@ function baldosa(id) {
     }
   });
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  const mat = new T.MeshStandardMaterial({ map, roughness: .47, normalMap: textura('pavement_02_nor_gl', false) });
+  // Esmalte liso con zonas gastadas y junta áspera. La rugosidad se lee del canal verde.
+  const roughnessMap = lienzo(512, 512, ctx => {
+    ctx.fillStyle = '#f0f0f0';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 16; i++) {
+      const x = (i % 4) * 128 + 1, y = Math.floor(i / 4) * 128 + 1, tono = Math.round(82 + azar() * 38);
+      ctx.fillStyle = `rgb(${tono},${tono},${tono})`;
+      ctx.fillRect(x, y, 126, 126);
+    }
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = 'rgba(225,225,225,' + azar() * .22 + ')';
+      ctx.beginPath();
+      ctx.arc(azar() * 512, azar() * 512, 2 + azar() * 13, 0, 7);
+      ctx.fill();
+    }
+  });
+  roughnessMap.colorSpace = T.NoColorSpace;
+  roughnessMap.wrapS = roughnessMap.wrapT = T.RepeatWrapping;
+  const mat = new T.MeshStandardMaterial({ map, roughness: 1, roughnessMap, normalMap: textura('pavement_02_nor_gl', false) });
   mat.normalScale.setScalar(.13);
   mat.userData.uvMundo = 1.58;
   return mat;
@@ -234,7 +261,7 @@ export function materiales(id) {
     exterior: material(e.bruma), sombra: sombra(), vidrio: vidrio(), agua: agua(e.agua),
     petalo: material(0xae8ad1), barro: material(0xb8613e), verde: material(0x537451), azul: material(0x12658a),
     telas: [0xb94b2e, 0x2b7579, 0xf6c56a, 0xece0c4, 0x8a3746].map(c => material(c)),
-    luz: new T.MeshStandardMaterial({ color: 0xffefbc, emissive: 0xffad58, emissiveIntensity: 1.6 }),
+    luz: conResplandor(new T.MeshStandardMaterial({ color: 0xffefbc, emissive: 0xffad58, emissiveIntensity: 1.6 })),
   };
   paletas.set(id, m);
   return m;

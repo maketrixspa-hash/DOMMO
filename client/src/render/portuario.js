@@ -1,6 +1,7 @@
 import { ventanas } from '../../../shared/mapas/ventanas.js';
 import * as T from 'three';
 import { grafiti, placa } from './arteUrbano.js';
+import { conResplandor } from './sombreado.js';
 
 const tonos = { portuario_turquesa: '#4c9690', portuario_coral: '#bd705d', portuario_ocre: '#c39a57' };
 let paleta;
@@ -75,7 +76,7 @@ function acabados() {
     terracota: material(0x9b5d43),
     hojas: [material(0x465c31), material(0x65783d), material(0x838c4c)],
     flores: [material(0xb04377), material(0xcc6394)],
-    bombilla: new T.MeshStandardMaterial({ color: 0xffd5a0, emissive: 0xf4a358, emissiveIntensity: .48 }),
+    bombilla: conResplandor(new T.MeshStandardMaterial({ color: 0xffd5a0, emissive: 0xf4a358, emissiveIntensity: .48 })),
     metal: material(0x384e4a), blanco: material(0xf5ebdc), azul: material(0x274c89), rojo: material(0xaa382d),
   };
 }

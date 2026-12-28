@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { modeloBlender } from './modelos.js';
 import { material, liso, texturaPintada, manchar, bordeGastado, conDesgaste, calidadActual } from './materiales.js';
+import { conResplandor } from './sombreado.js';
 
 // ------------------------------------------------------------------ materiales del mapa
 const materialesPorCalidad = new WeakMap();
@@ -98,10 +99,10 @@ export function materialesMapa() {
     chapaVerde: material('chapa', { color: 0x6b7766, metalico: 0.35, rugosidad: 1 }),
     riel: liso(0x6b6560, { metalico: 0.85, rugosidad: 0.4 }),
     vidrio: liso(0x1b2226, { metalico: 0.2, rugosidad: 0.12 }),
-    vidrioIluminado: new THREE.MeshStandardMaterial({ color: 0xb48d53, emissive: 0xffb453, emissiveIntensity: 0.9, roughness: 0.5 }),
+    vidrioIluminado: conResplandor(new THREE.MeshStandardMaterial({ color: 0xb48d53, emissive: 0xffb453, emissiveIntensity: 0.9, roughness: 0.5 }), .4),
     interior: liso(0x14110e, { rugosidad: 1 }),
     goma: liso(0x1d1c1b, { rugosidad: 0.95 }),
-    lampara: new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffd9a0, emissiveIntensity: 2.2 }),
+    lampara: conResplandor(new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffd9a0, emissiveIntensity: 2.2 })),
     roca: mundo(material('tierra', { normal: 3 }), 14, { variacion: 0.3, fuerzaSuciedad: 0 }),
     sombra: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };

@@ -326,7 +326,7 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
     const nivelActual = nivelGrafico(opciones.calidad, usaTactil());
     const c = CALIDADES[nivelActual];
     const partes = [c.fps ? `hasta ${c.fps} FPS y sin grabación automática` : null, c.sombras ? 'sombras' : 'sin sombras', c.reflejos ? (c.reflejos < 1 ? 'reflejos reducidos' : 'reflejos') : 'sin reflejos',
-      c.oclusion ? 'sombreado ambiental' : null, `texturas de ${c.tex} px`].filter(Boolean);
+      c.oclusion ? 'sombreado ambiental, resplandor en las luces' : null, `texturas de ${c.tex} px`].filter(Boolean);
     $('#detalle-calidad').textContent = `${opciones.calidad === 'auto' ? `Automática usa ${nombresCalidad[nivelActual]}` : nombresCalidad[nivelActual]}: ${partes.join(', ')}.`;
   }
   $('#calidad').addEventListener('change', describirCalidad);

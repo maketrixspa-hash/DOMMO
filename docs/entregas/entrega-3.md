@@ -5,6 +5,23 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Luz de borde, rugosidad en los barrios y resplandor en Ultra · 27 de diciembre de 2026
+
+Pedido del usuario: «sí, agrega las tres y súbelo a vercel», después de revisar qué efectos de imagen tenía el juego.
+
+- **Luz de borde (`client/src/render/sombreado.js`):** contorno claro en el cuerpo, el rostro y el equipo de los personajes. Usa la misma fuerza en todas las calidades, para que nadie tenga ventaja. Cambia solo con la hora: 0,42 de día, 0,32 al atardecer y 0,08 de noche. La niebla se aplica encima y el arma no lleva contorno.
+- **Rugosidad en los cuatro barrios:** piedra, adoquín, asfalto, ladrillo, teja, madera, arena y estuco calculan su brillo por píxel a partir del tono de la textura de color. No hay imágenes nuevas que descargar. Las baldosas pintadas usan un mapa propio, con esmalte liso y juntas ásperas. Cerro Portuario sigue con un valor fijo.
+- **Resplandor en Ultra (`client/src/render/resplandor.js`):** halo en faroles, ampolletas, paneles, ventanas encendidas y destellos. Solo resplandece lo marcado como luz, así que el cielo y los muros blancos no brillan. Si el juego quita la oclusión por FPS bajos, también quita el resplandor.
+
+**Comprobado:**
+- `npm test`: 231 de 231, con cuatro pruebas nuevas en `tests/sombreado.test.js`. La compilación funciona.
+- En el navegador, sin errores de sombreadores: Kirribilli de día y de noche, ITALY, Patio Ferroviario y Cerro Portuario de noche, y Mall, todos en Ultra; Gharb Soheil al atardecer en Media; DUBAI en Lite.
+- Costo del resplandor en este PC, a 1280 × 960 y en Kirribilli de noche: 64 y 68 ms por cuadro con él, 65 y 62 ms sin él. La diferencia es parecida a la variación de la medida.
+
+**Pendiente:**
+- El juego en línea no funciona: el 27 de diciembre no respondía el servidor del PC (puerto 8790) ni el túnel que usa Vercel. Entrenar sin conexión sí funciona.
+- Sin probar: teléfonos y FPS reales durante un duelo.
+
 ### Publicados los cambios del usuario: calidades, Historial 3D, revancha con otro mapa y muebles con colisión · 21 de diciembre de 2026
 
 Cambios que hizo el usuario y que este asistente solo revisó, subió y publicó (commit `d17500b`). La lista completa de mejoras está en [DOMMO-25-mejoras.md](../DOMMO-25-mejoras.md).

@@ -1,6 +1,7 @@
 // Hora del día y clima: la misma geometría con otra luz y otro tiempo. Es solo visual, pero en línea los dos
 // jugadores ven lo mismo: la hora sale del código de la sala y el clima, del mapa.
 import * as THREE from 'three';
+import { conResplandor } from './sombreado.js';
 
 export const HORAS = { dia: 'Día', atardecer: 'Atardecer', noche: 'Noche' };
 export const CLIMAS = { despejado: 'Despejado', lluvia: 'Lluvia', nieve: 'Nieve con viento', neblina: 'Neblina' };
@@ -45,7 +46,7 @@ export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = 
     let luces = 0;
     for (const b of mapa.cajas ?? []) {
       if (b.tipo !== 'mobiliario' || b.nombre !== 'foco') continue;
-      const lampara = new THREE.Mesh(new THREE.SphereGeometry(.225,10,8),new THREE.MeshBasicMaterial({color:0xffe2b0}));
+      const lampara = new THREE.Mesh(new THREE.SphereGeometry(.225,10,8),conResplandor(new THREE.MeshBasicMaterial({color:0xffe2b0})));
       lampara.position.set(b.cx,6.05,b.cz);
       escena.add(lampara);
       extras.push(lampara);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { calidadActual, liso, material } from './materiales.js';
+import { conResplandor } from './sombreado.js';
 
 const cache = new WeakMap();
 function materiales() {
@@ -28,7 +29,7 @@ function materiales() {
     agua: liso(0x488999, { rugosidad: .4, metalico: .1 }),
     cristal: new THREE.MeshStandardMaterial({ color: 0xbfe3ee, roughness: .08, metalness: .1, transparent: true, opacity: .22, depthWrite: false }),
     aguaBaja: new THREE.MeshStandardMaterial({ color: 0x3f7f8f, roughness: .15, metalness: .2, transparent: true, opacity: .72 }),
-    luz: new THREE.MeshStandardMaterial({ color: 0xe4edf1, emissive: 0x9ebed1, emissiveIntensity: .65 }),
+    luz: conResplandor(new THREE.MeshStandardMaterial({ color: 0xe4edf1, emissive: 0x9ebed1, emissiveIntensity: .65 }), .5),
     roca: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, vertexColors: true }),
   };
   cache.set(q, m);

@@ -36,12 +36,14 @@ import { CALIDADES, nivelGrafico, escalaGrafica, posicionSuave } from './calidad
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { aplicarHora, Clima, climaDeMapa } from './render/ambiente.js';
+import { fijarLuzBorde } from './render/sombreado.js';
 import { FuegosArtificiales } from './render/fuegos.js';
 import { eventoVigente } from './evento.js';
 import { MarcasLibre } from './render/marcasLibre.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { crearResplandor } from './render/resplandor.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const brilloDe = (opciones) => Math.min(1.5, Math.max(0.7, Number(opciones?.brillo) || 1));
@@ -141,6 +143,7 @@ export class Juego {
     if (evento?.mapa === mapa.id && !tutorial) { hora = 'noche'; clima = 'despejado'; }
     // Hora del día y clima (lo mismo para los dos jugadores en línea).
     this.hora = hora;
+    fijarLuzBorde(hora);
     aplicarHora(this.escenario, this.escena, mapa, hora, { ligero: !this.calidad.efectos });
     this.tipoClima = clima ?? climaDeMapa(mapa);
     this.vidaBarrio = new Vida(this.escena,mapa,hora,this.opciones.clima === false ? '' : this.tipoClima,this.calidad);
@@ -154,6 +157,7 @@ export class Juego {
       // Oclusión ambiental (sombras de contacto entre objetos y suelo) solo en PC.
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.escena, this.camara));
+      this.composer.addPass(crearResplandor()); // antes de la oclusión: lee la marca de luz del cuadro recién dibujado
       const ao = new GTAOPass(this.escena, this.camara, 512, 512);
       ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 1.5, scale: 1.1, samples: 12 });
       ao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 });
