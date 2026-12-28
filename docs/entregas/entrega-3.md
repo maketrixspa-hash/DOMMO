@@ -5,6 +5,15 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Nadie enterrado en las lomas · 28 de diciembre de 2026
+
+Sin publicar todavía. Al publicar hay que reiniciar el servidor del PC (cambian las zonas de impacto) y poner en `VITE_SERVIDOR` la dirección nueva del túnel: la anterior se perdió al cerrarse la aplicación.
+
+- **Rival de práctica.** Caminaba en línea recta entre puntos lejanos de su ruta y atravesaba las lomas: se hundía hasta 1,7 m o flotaba hasta 1,1 m. Ahora pisa el suelo en cada paso (`seguirSuelo`, `shared/fisica.js`). En línea la altura ya era correcta.
+- **Pies.** En lomas de más de 0,37 m los pies se dibujaban hasta 0,36 m bajo el suelo, también en línea (`alturaApoyo`).
+- **Cuerpo tendido, deslizándose o caído.** Toma la inclinación de la ladera en vez de quedar horizontal (`apoyarLadera`, `personaje.js`). Las zonas de impacto del jugador tendido siguen la misma ladera, en cliente y servidor.
+- **Comprobado** con 293 pruebas (`tests/apoyoSuelo.test.js` recorre las rutas del rival en los 16 mapas), fotos y medidas de cada postura en laderas de 24° (queda bajo el suelo a lo más 7 cm del borde de una bota o de un brazo), unos 200 m de recorrido del rival en cada uno de los cuatro mapas con lomas (0 cm hundido) y una partida en línea en Rapa Nui.
+
 ### Mapas con superficies y cielos de Gemini, terreno con lomas y voz real de headshot · 28 de diciembre de 2026
 
 Publicado (`f7c67ed`) en Vercel (dommo-three.vercel.app), con el servidor del PC reiniciado porque el relieve cambia la física que comparten cliente y servidor. En el sitio publicado se jugó una partida entre dos invitados en Valle del Glaciar: uno corrió por las lomas (hasta 1,76 m) y el otro lo vio a la altura correcta (diferencia máxima 4 mm), sin errores.

@@ -1,9 +1,12 @@
 // Zonas de impacto en el mundo y resolución de disparos (mismo código en cliente y servidor).
 import { ARMA, CUCHILLO, JUGADOR, ZONAS_IMPACTO, armaPorId, danoPorZona } from './constantes.js';
 import { caja, rayoVsCaja, rayoMundo } from './geometria.js';
+import { alturaTerreno } from './terreno.js';
 
 // Cajas de impacto en coordenadas de mundo para un jugador { x, y, z, yaw, agachado }.
-export function cajasDeImpacto(j) {
+// Tendido en una loma, el cuerpo sigue la ladera (igual que se dibuja): cada zona sube o baja con el suelo que pisa.
+export function cajasDeImpacto(j, terreno = null) {
+  const base = terreno && j.tendido ? alturaTerreno(terreno, j.x, j.z) : 0;
   const zonas = j.tendido ? ZONAS_IMPACTO.tendido : j.agachado ? ZONAS_IMPACTO.agachado : ZONAS_IMPACTO.dePie;
   const c = Math.cos(j.yaw), s = Math.sin(j.yaw);
   // Asomado: la cabeza se corre entera hacia el lado, el torso a medias y las piernas no se mueven.
@@ -13,15 +16,16 @@ export function cajasDeImpacto(j) {
     const lx = lx0 + corrimiento * Math.min(1, Math.max(0, (ly - .8) / .8));
     const wx = j.x + lx * c + lz * s;
     const wz = j.z - lx * s + lz * c;
-    const b = caja({ x: wx, z: wz, w: zn.m[0] * 2, d: zn.m[2] * 2, h: zn.m[1] * 2, y0: j.y + ly - zn.m[1], rot: j.yaw });
+    const ladera = terreno && j.tendido ? alturaTerreno(terreno, wx, wz) - base : 0;
+    const b = caja({ x: wx, z: wz, w: zn.m[0] * 2, d: zn.m[2] * 2, h: zn.m[1] * 2, y0: j.y + ladera + ly - zn.m[1], rot: j.yaw });
     b.zona = zn.zona;
     return b;
   });
 }
 
-export function rayoContraJugador(j, ox, oy, oz, dx, dy, dz, tMax = Infinity) {
+export function rayoContraJugador(j, ox, oy, oz, dx, dy, dz, tMax = Infinity, terreno = null) {
   let mejor = null;
-  for (const b of cajasDeImpacto(j)) {
+  for (const b of cajasDeImpacto(j, terreno)) {
     const r = rayoVsCaja(b, ox, oy, oz, dx, dy, dz, mejor ? mejor.t : tMax);
     if (r && (!mejor || r.t < mejor.t)) mejor = { t: r.t, n: r.n, zona: b.zona };
   }
@@ -45,7 +49,7 @@ export function resolverDisparo(mundo, jugadores, idTirador, origen, dir, alcanc
   let impacto = null;
   for (const j of jugadores) {
     if (j.id === idTirador || !j.vivo) continue;
-    const r = rayoContraJugador(j.estado, ox, oy, oz, dx, dy, dz, tope);
+    const r = rayoContraJugador(j.estado, ox, oy, oz, dx, dy, dz, tope, mundo.cajas.terreno);
     if (r && r.t < tope) { tope = r.t; impacto = { tipo: 'jugador', id: j.id, zona: r.zona, dano: danoPorZona(r.zona, arma), t: r.t, n: r.n }; }
   }
   if (!impacto && pared) impacto = { tipo: 'mundo', t: pared.t, n: pared.n, caja: pared.caja.id };

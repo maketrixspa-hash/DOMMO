@@ -134,6 +134,16 @@ function alturaSuelo(s, cajas, yRef, margenSubida) {
   return suelo;
 }
 
+// Lleva a quien sigue una ruta trazada (el bot de práctica) hasta (x, z) con los pies en el suelo: lomas, peldaños y
+// entrepisos. La ruta une puntos lejanos en línea recta, así que su altura no sirve entre ellos.
+const VELOCIDAD_APOYO = 6; // m/s: en una ladera va pegado; un peldaño lo sube en menos de una décima
+export function seguirSuelo(s, cajas, x, z, dt) {
+  s.x = x; s.z = z;
+  const falta = alturaSuelo(s, cajas, s.y, JUGADOR.alturaPaso) - s.y, tope = VELOCIDAD_APOYO * dt;
+  s.y += Math.max(-tope, Math.min(tope, falta));
+  s.y = Math.max(s.y, alturaTerreno(cajas.terreno, x, z));
+}
+
 // ent: { adelante, derecha (-1..1), saltar, agachar, caminar, arrastrarse, inclinar (-1, 0, 1) }
 export function pasoFisico(s, ent, dt, mundo, factorVelocidad = 1, cuerpos = []) {
   const cajas = mundo.cajas;

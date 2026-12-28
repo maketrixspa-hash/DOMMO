@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { rayoVsCaja, puntoDentroHuella } from '../../../shared/geometria.js';
+import { alturaTerreno } from '../../../shared/terreno.js';
 
 // Una caja opaca y convexa debe cubrir el volumen completo. No sumar rayos
 // de paredes distintas: podría quedar una ventana entre ellas.
@@ -61,7 +62,7 @@ export function detalleActor(m, ojo, mapa, limite, zoom) {
 }
 
 export function alturaApoyo(mapa, x,y,z) {
-  let altura = y <= .37 ? 0 : y-.36;
+  let altura = Math.max(y <= .37 ? 0 : y-.36, alturaTerreno(mapa.cajas.terreno,x,z));
   for (const b of mapa.cajas) {
     if (!b.colision || b.y1 <= altura || b.y1 > y+.34 || b.rota) continue;
     if (puntoDentroHuella(b,x,z)) altura = b.y1;

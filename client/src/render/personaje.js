@@ -1,5 +1,6 @@
 import { rayoMundo } from '../../../shared/geometria.js';
 import { alturaApoyo } from './detalle.js';
+import { alturaTerreno } from '../../../shared/terreno.js';
 import * as THREE from 'three';
 import { crearArma, crearCuchillo } from './arma.js';
 import { texturaDestello } from './texturas.js';
@@ -21,7 +22,7 @@ const _hombroCaida = new THREE.Quaternion(), _codoCaida = new THREE.Quaternion()
 const _giroMano = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.48, 0, -1.37, 'ZXY'));
 const poloIzq = new THREE.Vector3(), poloDer = new THREE.Vector3();
 
-const _m = new THREE.Matrix4(), _escala = new THREE.Vector3(), _ejeY = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _escala = new THREE.Vector3(), _ejeY = new THREE.Vector3(0, 1, 0), _ladera = new THREE.Quaternion();
 
 // Postura de tiro en tercera persona (marco del torso sin girar: x derecha, y arriba, -z adelante).
 // Fusiles: la culata apoya en el hueco del hombro derecho y el torso gira (hombro izquierdo adelante) para que la
@@ -151,7 +152,9 @@ export class Personaje {
       for (const a of [0,1.38,-1.38,Math.PI]) {
         const dx = Math.sin(yaw+a), dz = Math.cos(yaw+a);
         const pared = rayoMundo(this.mapa.cajas, x,y+.45,z,dx,0,dz,1.42,b=>b.colision);
-        const nivel = alturaApoyo(this.mapa,x+dx*.8,y,z+dz*.8);
+        const px = x+dx*.8, pz = z+dz*.8, t = this.mapa.cajas.terreno;
+        // La ladera la sigue el cuerpo entero (apoyarLadera); aquí solo cuentan bordes y peldaños.
+        const nivel = alturaApoyo(this.mapa,px,y,pz) - alturaTerreno(t,px,pz) + alturaTerreno(t,x,z);
         const valor = (pared?.t ?? 1.42)-Math.abs(nivel)-.06*Math.abs(a);
         if (valor > mejor) { giro=a; desnivel=nivel; mejor=valor; }
       }
@@ -165,6 +168,22 @@ export class Personaje {
     };
   }
 
+  // Tendido, deslizándose o caído en una loma: el cuerpo entero toma la inclinación del suelo, sin enterrarse.
+  apoyarLadera(peso) {
+    this.pivote.position.y = 0;
+    const t = this.mapa?.cajas.terreno;
+    if (!t || peso < .001) return;
+    const {x,y,z} = this.grupo.position, yaw = this.grupo.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+    const h = (lx,lz) => alturaTerreno(t, x+lx*c+lz*s, z-lx*s+lz*c), centro = h(0,0);
+    if (Math.abs(y-centro) > .3) return; // sobre una caja o en el aire
+    const largo = (h(0,.8)-h(0,-.8))/1.6, ancho = (h(.45,0)-h(-.45,0))/.9;
+    _q.setFromUnitVectors(_ejeY, _v1.set(-ancho,1,-largo).normalize());
+    this.pivote.quaternion.premultiply(_ladera.identity().slerp(_q, Math.min(1,peso)));
+    let alza = 0; // en una loma curva, lo que sobresale entre los apoyos
+    for (let lz = -.9; lz <= .91; lz += .3) for (const lx of [-.25,.25]) alza = Math.max(alza, h(lx,lz)-centro-ancho*lx-largo*lz);
+    this.pivote.position.y = alza*Math.min(1,peso);
+  }
+
   caer(dt) {
     const t = this.tMuerte = Math.min(1.2, this.tMuerte + dt);
     const { inicio, pelvis, lado, tendido } = this.caida;
@@ -174,6 +193,7 @@ export class Personaje {
     this.pivote.rotation.y = suelo*this.caida.giro;
     this.pivote.rotation.x = -suelo*this.caida.desnivel*Math.cos(this.caida.giro);
     this.pivote.rotation.z = suelo*this.caida.desnivel*Math.sin(this.caida.giro);
+    this.apoyarLadera(tendido ? 1 : suelo);
     const golpe = tramo(.66,.76) * (1 - tramo(.76,.96));
     const soltar = tramo(.1,.85);
     const girar = (h, peso, x, y = 0, z = 0) => {
@@ -354,6 +374,8 @@ export class Personaje {
     this.fusil.grupo.visible = !conCuchillo && armaVisible;
 
     if (this.muerto) { this.caer(dt); return; }
+    this.pivote.rotation.set(0, 0, 0);
+    this.apoyarLadera(Math.max(pr, barrida));
 
     // Cinemática de los brazos para ambos equipos.
     if (conCuchillo) {

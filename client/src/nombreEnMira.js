@@ -13,7 +13,7 @@ export function jugadorEnMira(origen, dir, jugadores, cajas, nubes) {
     const ensayos = j.aliado ? [0, -HOLGURA, HOLGURA] : [0];
     const largo = Math.hypot(dx, dz) || 1;
     for (const h of ensayos) {
-      const r = rayoContraJugador(j.estado, ox + dz / largo * h, oy, oz - dx / largo * h, dx, dy, dz, mejor?.t ?? ALCANCE_NOMBRE);
+      const r = rayoContraJugador(j.estado, ox + dz / largo * h, oy, oz - dx / largo * h, dx, dy, dz, mejor?.t ?? ALCANCE_NOMBRE, cajas.terreno);
       if (r) { mejor = { t: r.t, j }; break; }
     }
   }

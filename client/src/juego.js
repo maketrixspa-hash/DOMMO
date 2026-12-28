@@ -10,7 +10,7 @@ import { teclaDe } from './entrada/teclado.js';
 // La lógica de movimiento e impactos viene de /shared: la misma que usará el servidor autoritativo en la entrega 2.
 import * as THREE from 'three';
 import { JUGADOR, DUELO, CUCHILLO, armaPorId, rayosDeDisparo } from '../../shared/constantes.js';
-import { danoCaida, tocaJugador, pasoFisico, alturaOjos, puntoOjos } from '../../shared/fisica.js';
+import { danoCaida, tocaJugador, pasoFisico, seguirSuelo, alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { balaCerca } from './balaCerca.js';
 import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, frenarPorImpacto } from '../../shared/jugador.js';
 import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
@@ -880,14 +880,14 @@ export class Juego {
     s.frenado = Math.max(0, (s.frenado || 0) - JUGADOR.recuperaFrenado * dt);
     const vel = JUGADOR.velocidadCorrer * 0.8 * (1 - s.frenado);
     r.avance += vel * dt;
-    const [x, y, z, yaw] = puntoEnRuta(r.ruta.puntos, r.avance);
+    const [x, , z, yaw] = puntoEnRuta(r.ruta.puntos, r.avance);
     const antes = [s.x, s.z];
-    if (this.yo.vivo && tocaJugador({ ...s, x, y, z, yaw }, this.yo.estado)) {
+    if (this.yo.vivo && tocaJugador({ ...s, x, z, yaw }, this.yo.estado)) {
       r.avance -= vel * dt;
       r.velocidad = 0;
       return;
     }
-    s.x = x; s.y = y; s.z = z;
+    seguirSuelo(s, this.mapa.cajas, x, z, dt);
     s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * Math.min(1, dt * 8);
     r.velocidad = Math.hypot(s.x - antes[0], s.z - antes[1]) / dt;
     r.pasos += r.velocidad * dt;
@@ -1154,7 +1154,7 @@ export class Juego {
     const o = [s.x, s.y + alturaOjos(s), s.z];
     const d = direccionDisparo(s.yaw, s.pitch);
     const pared = rayoMundo(this.mapa.cajas, ...o, ...d, 300);
-    const rv = this.rival.vivo ? rayoContraJugador(r, ...o, ...d, pared ? pared.t : 300) : null;
+    const rv = this.rival.vivo ? rayoContraJugador(r, ...o, ...d, pared ? pared.t : 300, this.mapa.cajas.terreno) : null;
     const aMira = rv ? `${f1(rv.t)} m (rival, ${rv.zona})` : pared ? `${f1(pared.t)} m` : '—';
     const rec = this.recorrido;
     return `<b>Medición</b><br>
