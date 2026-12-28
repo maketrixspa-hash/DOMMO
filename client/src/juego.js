@@ -33,7 +33,8 @@ import { ALCANCE } from './audio.js';
 import { Particulas, superficieDe } from './render/particulas.js';
 import { enviarCaptura } from './captura.js';
 import { fijarCalidad, calidadActual } from './render/materiales.js';
-import { CALIDADES, nivelGrafico, escalaGrafica, posicionSuave } from './calidades.js';
+import { CALIDADES, nivelGrafico, escalaGrafica, posicionSuave, limitarCuadros, topeFps } from './calidades.js';
+import { Linternas } from './render/linterna.js';
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
 import { aplicarHora, Clima, climaDeMapa } from './render/ambiente.js';
@@ -191,6 +192,15 @@ export class Juego {
       this.escena.add(this.modeloRival.grupo);
     }
     this.marcadores = this.crearMarcadoresPlano();
+    // Linternas: solo de noche. Las luces ajenas dependen de cuántos rivales hay y de lo que aguanta el equipo.
+    this.esNoche = hora === 'noche';
+    this.linterna = false;
+    document.body.classList.toggle('de-noche', this.esNoche);
+    document.body.classList.remove('linterna-encendida');
+    this.linternas = this.esNoche ? new Linternas(this.escena, mapa, {
+      ajenas: this.desafio ? 0 : Math.min(this.equipos ? 3 : 1, this.calidad.oclusion ? 3 : this.sombras ? 2 : 1),
+      sombra: this.sombras ? (this.calidad.oclusion ? 1024 : 512) : 0,
+    }) : null;
 
     this.salpicaduras = null;
     this.efectos = [];
@@ -228,14 +238,12 @@ export class Juego {
     this.ultimo = performance.now();
     this.corriendo = true;
     this.pausado = false;
-    const intervalo = this.calidad.fps ? 1000 / this.calidad.fps : 0;
-    let siguiente = 0;
+    const toca = limitarCuadros(topeFps(this.calidad));
     const bucle = (t) => {
       if (!this.corriendo) return;
       this.frame = requestAnimationFrame(bucle);
       // Solo se limita la presentación. Se siguen acumulando pasos fijos a 60 Hz.
-      if (t + .5 < siguiente) return;
-      if (intervalo) siguiente = !siguiente || t - siguiente >= intervalo ? t + intervalo : siguiente + intervalo;
+      if (!toca(t)) return;
       const dt = Math.max(0, Math.min(0.1, (t - this.ultimo) / 1000));
       this.ultimo = t;
       this.cuadro(dt);
@@ -300,6 +308,7 @@ export class Juego {
       ...crearJugadorSim(otra.x, 0, otra.z, otra.yaw, this.armaRival), ruta: null, avance: 0, espera: 1.5, velocidad: 0, pasos: 0,
       sensor: 0, atento: 0, avisoDisparo: 0, tiempoCombate: 0, vio: false, aCobertura: false,
       ultimoCubierto: null, recibioDano: false,
+      linterna: this.esNoche && !this.libre && Math.random() < .7, // el bot la lleva prendida en la mayoría de las rondas
     };
     if (this.escenarioBot) {
       for (const [sim, lugar] of [[this.yo, this.escenarioBot.propio], [this.rival, this.escenarioBot.rival]]) {
@@ -326,6 +335,7 @@ export class Juego {
     this.recorrido = { activo: false, t: 0, metros: 0, hitos: [], visto: new Set() };
     this.distPaso = 0;
     this.limpiarGranadas();
+    this.avisarLinterna();
     this.hud.centro(`Ronda ${this.ronda}<small>${this.empates ? `Empates seguidos: ${this.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
     this.audio.aviso('tic');
   }
@@ -589,7 +599,27 @@ export class Juego {
     this.posicionPrevia = { x: s.x, z: s.z };
   }
 
+  // Prende y apaga la linterna propia. Queda como se dejó de una ronda a otra.
+  revisarLinterna() {
+    if (!this.entrada.consumir('linterna') || !this.linternas || !this.yo.vivo) return;
+    this.linterna = !this.linterna;
+    document.body.classList.toggle('linterna-encendida', this.linterna);
+    this.audio.linterna?.(this.linterna);
+  }
+
+  // Se explica una vez por partida, al partir la primera ronda.
+  avisarLinterna() {
+    if (!this.linternas || this.linternaAvisada === this.linternas) return;
+    this.linternaAvisada = this.linternas;
+    this.hud.aviso(this.movil ? 'Toca «Luz»: linterna' : `${teclaDe('linterna')}: linterna`, 5);
+  }
+
+  alumbrar(propia, otros) {
+    this.linternas?.actualizar(this.camara, propia, otros, this.renderer.shadowMap.enabled);
+  }
+
   pasoJugador(dt) {
+    this.revisarLinterna();
     const e = this.entrada, yo = this.yo, s = yo.estado;
     const congelado = this.fase === 'previa';
     if (e.consumir('usar') && yo.vivo && !this.usar()) this.avisoSinPuerta();
@@ -1225,12 +1255,12 @@ export class Juego {
     this.registrarCalor();
     if (this.camaraMuerte || this.libre || (!this.datosMuerte && (!this.yo.vivo || this.fase !== 'jugando'))) return;
     const t = performance.now() / 1000;
-    const copia = sim => ({ ...sim.estado, arma: sim.arma, vivo: sim.vivo, apuntando: sim.apuntando });
+    const copia = sim => ({ ...sim.estado, arma: sim.arma, vivo: sim.vivo, apuntando: sim.apuntando, linterna: !!sim.linterna });
     const otros = {};
     if (this.remotos) {
       for (const [id, { sim }] of this.remotos) otros[id] = copia(sim);
     } else otros.bot = copia(this.rival);
-    const cuadro = { t, yo: copia(this.yo), otros };
+    const cuadro = { t, yo: { ...copia(this.yo), linterna: this.linterna }, otros };
     if (this.datosMuerte) {
       this.camaraMuerte = prepararRepeticion(this.bufferMuerte, this.disparosMuerte, cuadro, this.datosMuerte);
       this.datosMuerte = null;
@@ -1310,6 +1340,8 @@ export class Juego {
         this.audio.disparo(0, 0, pose.accion.arma);
       }
     }
+    this.alumbrar(r.linterna, [pose.yo, ...Object.entries(pose.otros).filter(([id]) => id !== String(c.id)).map(([, s]) => s)]
+      .map((s) => ({ estado: s, encendida: s?.linterna && s.vivo && !(s === pose.yo && pose.final) })));
     b.actualizar(pose.accion ? Math.min(dt, .016) : dt, { ...r, velocidad: Math.hypot(r.vx, r.vz), aspecto });
     this.renderer.clear();
     this.renderer.render(this.escena, this.camara);
@@ -1376,6 +1408,11 @@ export class Juego {
       return;
     }
     const visto = this.vistaPlano ? null : this.mirarCompanero?.(dt, aspecto); // 2 vs 2: al caer se sigue al amigo vivo
+    if (this.linternas) {
+      const otros = this.remotos ? [...this.remotos.values()].filter((o) => o !== this.viendo).map((o) => o.sim) : [this.rival];
+      this.alumbrar(visto ? !!this.viendo?.sim.linterna : this.yo.vivo && this.linterna && !this.vistaPlano,
+        otros.map((sim) => ({ estado: sim.estado, encendida: sim.vivo !== false && sim.linterna })));
+    }
     this.renderer.clear();
     const techos = this.escenario.grupo.children.filter((m) => m.userData.tipo === 'techo');
     if (this.vistaPlano) {

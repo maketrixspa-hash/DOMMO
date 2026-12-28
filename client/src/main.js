@@ -174,7 +174,7 @@ function pintarAyudaTeclas() {
     + `${k('saltar')} saltar · ${k('agachar')} agacharse · ${k('arrastrarse')} barrida al correr · en reposo, arrastrarse o levantarse · `
     + `${k('caminar')} caminar en silencio · ${k('asomarIzq')}/${k('asomarDer')} asomarse a la izquierda/derecha (mantener) · `
     + `${k('humo')} granada de humo · ${k('cegadora')} cegadora (comprar por $10 o seleccionar) · Mantén ${k('disparar')} para activar y suelta para lanzar. La cuenta dura 3 s en total · `
-    + `${k('usar')} abrir y cerrar puertas · ${k('tabla')} tabla de jugadores en línea (mantener) · ${k('medir')} medición · ${k('vista')} vista de plano · ${k('estilo')} bloqueo/estilo · `
+    + `${k('usar')} abrir y cerrar puertas · ${k('linterna')} linterna (de noche) · ${k('tabla')} tabla de jugadores en línea (mantener) · ${k('medir')} medición · ${k('vista')} vista de plano · ${k('estilo')} bloqueo/estilo · `
     + `${k('reiniciarRonda')} reiniciar duelo · <kbd>Esc</kbd> pausa · <kbd>K</kbd> micrófono (en línea). Todas se cambian en <b>Teclas</b>, arriba.`;
 }
 fijarTeclas(opciones);

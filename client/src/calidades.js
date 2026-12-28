@@ -1,3 +1,18 @@
+// Tope general de cuadros por segundo. Los perfiles livianos tienen uno propio, más bajo.
+export const FPS_MAX = 120;
+export const topeFps = (calidad) => Math.min(FPS_MAX, calidad?.fps || FPS_MAX);
+
+// Reparte los cuadros de la pantalla (60, 144, 240 Hz…) sin pasar del tope: true si toca dibujar en el instante t (ms).
+export function limitarCuadros(fps) {
+  const intervalo = 1000 / fps;
+  let siguiente = 0;
+  return (t) => {
+    if (t + .5 < siguiente) return false;
+    siguiente = !siguiente || t - siguiente >= intervalo ? t + intervalo : siguiente + intervalo;
+    return true;
+  };
+}
+
 export const CALIDADES = {
   lite: { lod: 12, ladoTextura: 256, tex: 96, sombras: 0, oclusion: false, anisotropia: 1, reflejos: 0, pixeles: .58, efectos: false, presupuesto: 230400, fps: 24 },
   ahorro: { lod: 17, ladoTextura: 512, tex: 128, sombras: 0, oclusion: false, anisotropia: 2, reflejos: 0, pixeles: 1, efectos: false, presupuesto: 921600, fps: 30 },

@@ -83,6 +83,9 @@ body.juego { overflow: hidden; touch-action: none; user-select: none; -webkit-us
 body.compra-chaleco .boton-tactil.comprar { display: flex; }
 .boton-tactil.usar { display: none; border-color: rgba(230,190,110,0.85); }
 body.puerta-cerca .boton-tactil.usar { display: flex; }
+.boton-tactil.linterna { display: none; }
+body.de-noche .boton-tactil.linterna { display: flex; }
+body.linterna-encendida .boton-tactil.linterna { border-color: #ffe9a8; background: rgba(255,226,140,.5); color: #1d1608; }
 .hud-usar { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 4px 12px; background: var(--panel); border: 1px solid rgba(230,190,110,0.7); color: var(--texto); font-size: 13px; }
 .hud-usar b { display: inline-block; margin-right: 6px; padding: 0 5px; border: 1px solid var(--texto); }
 .hud-num { font-size: 34px; color: var(--ocre-claro); line-height: 1; }

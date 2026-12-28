@@ -10,6 +10,7 @@ const ARCHIVOS = {
   sniper: 'francotirador.wav',
   inicio: 'radio-inicio.wav',
   headshot: 'headshot.wav',
+  vozHeadshot: 'voz-headshot.wav',
 };
 
 const DISPAROS = {
@@ -45,7 +46,7 @@ export const ALCANCE = {
 
 // Volumen de las grabaciones (vienen niveladas), calibrado con los efectos que reemplazan.
 const NIVEL = { disparo: .9, sniper: 1, cerrojo: 1.3, casquillo: .12, cuchillo: .32, recarga: .34, vacio: .24, paso: .5, rebote: .35, rotura: .5, puerta: .22, humo: .3, estallido: 1.5,
-  explosion: 1.15, balazo: 1.1, quejido: 1.35, desplome: .4, silbido: 1, headshot: .95 };
+  explosion: 1.15, balazo: 1.1, quejido: 1.35, desplome: .4, silbido: 1, headshot: .95, voz: .8, linterna: .3 };
 const NIVEL_ARMA = { ak47: 1.12, pistola: .95, subfusil: .85, escopeta: 1.3 };
 // Cada piso conserva su carácter: el pasto y la tierra delatan menos que la grava, la chapa o el vidrio.
 const NIVEL_PASO = { tierra: .5, pasto: .48, nieve: .55, hormigon: .64, baldosa: .62, madera: .82, metro: .74, metal: .74, grava: .76, agua: .84, chapa: 1.4 };
@@ -440,7 +441,18 @@ export class Audio {
   // confirme el acierto. Llega un instante después del disparo propio, que si no lo taparía.
   headshot(letal = false, arma = 'm4a1') {
     if (!this.ctx) return;
-    this.golpeCabeza({ ganancia: letal ? 1 : .75, demora: arma === 'sniper' ? .13 : .07 });
+    const demora = arma === 'sniper' ? .13 : .07;
+    this.golpeCabeza({ ganancia: letal ? 1 : .75, demora });
+    // El locutor dice «headshot» después del golpe. En una ráfaga no se pisa a sí mismo.
+    const t = this.ctx.currentTime, voz = this.muestras.vozHeadshot;
+    if (!voz || t < (this.proximaVoz ?? 0)) return;
+    this.proximaVoz = t + 1.1;
+    this.reproducir(voz, this.radio, { ganancia: NIVEL.voz, demora: demora + .12 });
+  }
+
+  // Clic del interruptor de la linterna propia.
+  linterna(encendida = true) {
+    if (this.ctx) this.real('vacio', this.salida(), { ganancia: NIVEL.linterna, velocidad: encendida ? 1.5 : 1.3 });
   }
 
   golpeCabeza({ ganancia = 1, demora = 0 } = {}) {

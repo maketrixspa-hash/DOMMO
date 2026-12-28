@@ -21,12 +21,13 @@ export const CONTROLES_PC = [
   { accion: 'humo', nombre: 'Granada de humo', tipo: 'pulso', teclas: ['KeyG'] },
   { accion: 'cegadora', nombre: 'Cegadora', tipo: 'pulso', teclas: ['KeyH'] },
   { accion: 'usar', nombre: 'Abrir y cerrar puertas', tipo: 'pulso', teclas: ['KeyE'] },
+  { accion: 'linterna', nombre: 'Prender y apagar la linterna (de noche)', tipo: 'pulso', teclas: ['KeyF', 'KeyL'] },
   { accion: 'tabla', nombre: 'Ver la tabla de jugadores (en línea)', tipo: 'hold', teclas: ['Tab'] },
   { accion: 'medir', nombre: 'Medición (práctica)', tipo: 'pulso', teclas: ['KeyM'] },
   { accion: 'vista', nombre: 'Vista de plano (práctica)', tipo: 'pulso', teclas: ['KeyV'] },
   { accion: 'estilo', nombre: 'Bloqueo y estilo (práctica)', tipo: 'pulso', teclas: ['KeyT'] },
   { accion: 'reiniciarRonda', nombre: 'Reiniciar duelo (práctica)', tipo: 'pulso', teclas: ['KeyN'] },
-  { accion: 'animRival', nombre: 'Animación del rival (práctica)', tipo: 'pulso', teclas: ['KeyF'] },
+  { accion: 'animRival', nombre: 'Animación del rival (práctica)', tipo: 'pulso', teclas: ['KeyJ'] },
 ];
 
 // Fijas: Esc (pausa), K (micrófono en línea), F8 (clip) y las del navegador o el sistema.

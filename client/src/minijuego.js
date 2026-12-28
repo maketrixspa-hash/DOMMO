@@ -234,7 +234,7 @@ export class Minijuego extends Juego {
     const e = this.entrada;
     if (!this.pausado && !this.terminado && (this.movil || document.pointerLockElement === this.lienzo)) {
       if (e.consumir('vista')) this.vistaPlano = !this.vistaPlano;
-      e.consumir('comprar'); e.consumir('medir'); e.consumir('reiniciarRonda'); e.consumir('cambiarArma'); e.consumir('recargar');
+      e.consumir('comprar'); e.consumir('medir'); e.consumir('linterna'); e.consumir('reiniciarRonda'); e.consumir('cambiarArma'); e.consumir('recargar');
       if (this.fase === 'previa') {
         this.tFase -= dt;
         if (this.tFase <= 0) { this.fase = 'jugando'; this.hud.centro('¡Ya!', 1); this.audio.aviso('inicio'); }

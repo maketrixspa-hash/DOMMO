@@ -185,6 +185,7 @@ export class JuegoEnLinea extends Juego {
     this.sincronizarRemotos(estado, rival, nuevoApoyo);
 
     if (cambioRonda && estado.fase === 'previa') {
+      this.avisarLinterna();
       this.hud.centro(`Ronda ${estado.ronda}<small>${estado.empates ? `Empates seguidos: ${estado.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
       this.audio.aviso('tic');
     }
@@ -229,6 +230,7 @@ export class JuegoEnLinea extends Juego {
       sim.salud = j.salud;
       sim.arma = j.arma ?? j.armaPrincipal;
       sim.apuntando = !!j.apuntando;
+      sim.linterna = !!j.linterna;
       if (historial.at(-1)?.tick === estado.tick) historial.pop();
       historial.push({ tick: estado.tick, estado: j.estado });
       if (historial.length > RED.envioHz) historial.shift();
@@ -364,6 +366,7 @@ export class JuegoEnLinea extends Juego {
     if (this.pendientes.length >= RED.colaMax) return;
     const e = this.entrada, s = this.yo.estado;
     const [dy, dp] = e.tomarMirada();
+    if (!this.entradaBloqueada) this.revisarLinterna();
     const cambiarArma = this.cicloArma(!this.entradaBloqueada && e.consumir('cambiarArma'));
     const apuntar = !this.entradaBloqueada && e.mantener.apuntar && !this.granadaEnMano;
     const zoom = apuntar && !cambiarArma && !this.brazos.cerrojando && puedeApuntar(this.yo) ? armaPorId(this.yo.armaPrincipal).zoom : 1;
@@ -388,6 +391,7 @@ export class JuegoEnLinea extends Juego {
       recargar: !this.entradaBloqueada && e.consumir('recargar'),
       usar: (!this.entradaBloqueada && e.consumir('usar')) || undefined, // abrir o cerrar puertas: lo decide el servidor
       disparar: !this.entradaBloqueada && this.gatilloArma(),
+      linterna: this.linternas ? this.linterna : undefined,
     };
     if (env.usar && this.yo.vivo) this.avisoSinPuerta();
     const { x, z } = s;

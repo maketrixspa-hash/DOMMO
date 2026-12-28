@@ -422,6 +422,7 @@ export class Duelo {
       if (giro > ANTITRAMPAS.giroBrusco) j.tickGiro = this.tick;
     }
     if (Number.isFinite(ent.yaw)) j.ultimoYaw = ent.yaw;
+    if (typeof ent.linterna === 'boolean') j.linterna = ent.linterna; // solo se ve: no cambia el duelo
     if (this.fase === 'jugando' && j.sim.vivo && !j.preparacion &&
         Object.hasOwn(GRANADAS, ent.preparar) && j.granadas[ent.preparar] > 0) {
       j.granadas[ent.preparar]--;
@@ -611,7 +612,7 @@ export class Duelo {
       pausa: caido ? { id: caido.id, resta: Math.max(0, caido.tDesconexion) } : null,
       jugadores: this.jugadores.map((j) => ({
         id: j.id, lado: j.lado, equipo: j.lado, puesto: j.puesto, nombre: j.nombre, personaje: j.personaje, control: j.control,
-        conectado: j.conectado, listo: j.listo, cargaEstado: j.cargaEstado, revancha: j.revancha, cambiarMapa: !!j.cambiarMapa, ultimaEnt: j.ultimaEnt, apuntando: j.apuntando,
+        conectado: j.conectado, listo: j.listo, cargaEstado: j.cargaEstado, revancha: j.revancha, cambiarMapa: !!j.cambiarMapa, ultimaEnt: j.ultimaEnt, apuntando: j.apuntando, linterna: !!j.linterna,
         estado: { ...j.sim.estado }, arma: j.sim.arma, armaPrincipal: j.armaPrincipal, gatillo: j.sim.gatillo, gancho: j.sim.gancho, golpePendiente: j.sim.golpePendiente,
         salud: j.sim.salud, cargador: j.sim.cargador, reserva: j.sim.reserva, recarga: j.sim.recarga,
         cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco, cuenta: [...j.cuenta],

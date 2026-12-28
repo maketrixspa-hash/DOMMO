@@ -5,6 +5,19 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Linterna de noche, voz «headshot» y tope de 120 cuadros · 28 de diciembre de 2026
+
+Sin publicar todavía. Cambia el servidor (`shared/duelo.js`): al publicar hay que reiniciar el del PC.
+
+- **Linterna.** En las partidas de noche cada jugador tiene una: F (o L) en PC y el botón «Luz» en el celular, que solo aparece de noche. Parte apagada, queda como se dejó de una ronda a otra y suena un clic. Al comenzar se avisa la tecla (`client/src/render/linterna.js`).
+- **Los demás la ven.** El servidor avisa si está prendida: se ve el foco, el haz y lo que alumbra, y de frente encandila un poco. Prenderla ayuda a ver, pero delata. No atraviesa muros. También se ve en la repetición de la muerte y está conectada a la cámara del compañero. El bot la lleva prendida en cerca del 70 % de las rondas.
+- **Teclas.** «Animación del rival (práctica)» pasó de F a J. Quien ya había guardado su teclado conserva la F ahí y usa la L para la linterna; todo se cambia en Configuración.
+- **Voz.** Al dar en la cabeza un locutor dice «headshot» 0,12 s después del golpe, mate o no, y no se repite antes de 1,1 s (`voz-headshot.wav`, hecha a partir de `radio-headshot.wav`).
+- **Tope de 120 cuadros por segundo** en las partidas (`FPS_MAX` en `calidades.js`). Los perfiles livianos conservan su tope de 24 y 30. Los menús no tienen este tope.
+- **Comprobado** con 285 pruebas y navegadores reales: dos jugadores en línea de noche (uno en PC y otro en tamaño de celular) prendiendo y apagando y viéndose la luz; fotos en calidad liviana, media y completa; pantalla simulada de 234 Hz → 120,0 cuadros por segundo.
+- **Costo.** De noche, en el PC de prueba (Intel Iris Xe, 960×540, calidad media), cada cuadro pasa de unos 13 a 17–20 ms, con las linternas prendidas o apagadas. En calidad mínima casi no se nota.
+- **Falta** escuchar la voz con audífonos, probar en un teléfono real y ver la cámara del compañero en un 2 contra 2 de noche.
+
 ### Sonido de headshot y sin pitidos al matar · 28 de diciembre de 2026
 
 Publicado en Vercel (dommo-three.vercel.app) y en el servidor del PC.
