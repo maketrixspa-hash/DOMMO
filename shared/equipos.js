@@ -1,3 +1,17 @@
+// Bandos de la sala: cada lado juega con sus dos personajes.
+export const BANDOS = {
+  A: { nombre: 'Militares', personajes: ['andes', 'condor'] },
+  B: { nombre: 'Terroristas', personajes: ['vega', 'risco'] },
+};
+export const SEGUNDOS_ELECCION = 30; // con la sala llena; quien no alcanza a elegir juega con lo que tiene puesto
+
+export const bandoDe = (personaje) => (BANDOS.A.personajes.includes(personaje) ? 'A' : 'B');
+// El mismo personaje si es del bando; si no, su equivalente en el otro (Vega ↔ Andes, Risco ↔ Cóndor).
+export function personajeDeBando(lado, personaje) {
+  if (BANDOS[lado].personajes.includes(personaje)) return personaje;
+  return BANDOS[lado].personajes[Math.max(0, BANDOS[lado === 'A' ? 'B' : 'A'].personajes.indexOf(personaje))];
+}
+
 // Las superficies irregulares se miden por el contorno real, sin incluir
 // los rincones del rectángulo que quedan fuera del área de juego.
 export function admiteEquipos(mapa) {

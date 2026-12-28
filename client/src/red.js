@@ -60,6 +60,7 @@ export class Red extends EventTarget {
   #reintento = null;
   #venceReconectar = null;
   #ultimoMensaje = 0;
+  #ultimaVigilancia = 0;
   #pingsPendientes = new Set();
   #latencia = null;
   #rttAnterior = null;
@@ -73,19 +74,19 @@ export class Red extends EventTarget {
 
   // sesion: token de la cuenta (opcional; sin él se juega como invitado).
   crear({ nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, equipos, sesion }) {
-    return this.#iniciar({ t: 'crear', nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, equipos, sesion, carga: true });
+    return this.#iniciar({ t: 'crear', nombre, personaje, control, arma, mapa, apuesta, aparicionesCercanas, equipos, sesion, carga: true, eleccion: true });
   }
 
   unir(codigo, { nombre, personaje, control, arma, sesion }) {
-    return this.#iniciar({ t: 'unir', codigo: codigo.trim().toUpperCase(), nombre, personaje, control, arma, sesion, carga: true });
+    return this.#iniciar({ t: 'unir', codigo: codigo.trim().toUpperCase(), nombre, personaje, control, arma, sesion, carga: true, eleccion: true });
   }
 
   buscar({ nombre, personaje, control, arma, cruzado, latencia, sesion, region }) {
-    return this.#iniciar({ t: 'buscar', nombre, personaje, control, arma, cruzado, latencia, sesion, region, carga: true });
+    return this.#iniciar({ t: 'buscar', nombre, personaje, control, arma, cruzado, latencia, sesion, region, carga: true, eleccion: true });
   }
 
   entrarTorneo({ codigo, cruce, personaje, control, sesion }) {
-    return this.#iniciar({ t: 'torneo', codigo, cruce, personaje, control, sesion, carga: true });
+    return this.#iniciar({ t: 'torneo', codigo, cruce, personaje, control, sesion, carga: true, eleccion: true });
   }
 
   confirmarApuesta(acepto, aporte) { return this.conectado && this.#enviar({ t: 'apuesta', acepto, aporte }); }
@@ -105,6 +106,9 @@ export class Red extends EventTarget {
   revancha(cambiar = false) { return this.conectado && this.#enviar({ t: 'revancha', cambiar }); }
   // En la cola competitiva: aceptar o no el juego cruzado sin perder el lugar.
   cruzado(valor) { return this.#enCola && this.#socket?.readyState === WebSocket.OPEN && this.#enviar({ t: 'cruzado', valor }); }
+  // Sala: bando ('A' militares, 'B' terroristas), personaje y «Listo».
+  elegir(cambio) { return this.conectado && this.#enviar({ t: 'elegir', ...cambio }); }
+  iniciarConTres() { return this.conectado && this.#enviar({ t: 'iniciar' }); }
   listo(rival) { return this.conectado && this.#enviar({ t: 'listo', rival }); }
   informarCarga(rival, estado) { return this.conectado && this.#enviar({ t: 'carga_estado', rival, estado }); }
   comprar(articulo) { return this.conectado && this.#enviar({ t: 'comprar', articulo }); }
@@ -185,6 +189,11 @@ export class Red extends EventTarget {
   }
 
   #vigilar() {
+    // Si la página se congeló (p. ej. cargando la arena en un celular lento), los mensajes están en espera de
+    // procesarse: no es una caída. Se da un plazo nuevo en vez de sacar al jugador de la sala.
+    const ahora = Date.now(), congelada = ahora - this.#ultimaVigilancia > 2 * INTERVALO_PING;
+    this.#ultimaVigilancia = ahora;
+    if (congelada) this.#ultimoMensaje = ahora;
     if (this.#venceReconectar !== null) {
       if (Date.now() >= this.#venceReconectar) this.#fallar('servidor_perdido', true);
       else this.#notificarConexion('reconectando');

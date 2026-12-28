@@ -4,9 +4,10 @@ import { Personaje } from './render/personaje.js';
 import { Juego } from './juego.js';
 import { armaPorId, DUELO } from '../../shared/constantes.js';
 import { PASO, RED } from '../../shared/duelo.js';
-import { alturaOjos } from '../../shared/fisica.js';
+import { alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { copiarSim, crearJugadorSim, pasoSim, puedeApuntar } from '../../shared/jugador.js';
 import { motivoRechazo } from '../../shared/economia.js';
+import { BANDOS } from '../../shared/equipos.js';
 import { sinGranadas } from '../../shared/granadas.js';
 import { aplicarEstadoDinamicos } from '../../shared/dinamicos.js';
 import { zonaRuidosa } from '../../shared/mapas/construir.js';
@@ -15,6 +16,7 @@ import { nuevoRetroceso, aplicarDisparo, pasoRetroceso, sacudidaCamara } from '.
 const ENTRADAS_POR_ENVIO = Math.round(RED.hz / RED.envioHz);
 const RETARDO_RIVAL = Math.round(0.1 * RED.hz);
 const CAMPOS_INTERPOLADOS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'pitch', 'inclinacion'];
+const ESPERA_COMPANERO = 1200; // ms viendo la propia caída antes de pasar a la cámara del compañero
 const limitarPitch = (pitch) => Math.max(-1.45, Math.min(1.45, pitch));
 const otroLado = (lado) => (lado === 'A' ? 'B' : 'A');
 
@@ -52,6 +54,11 @@ export class JuegoEnLinea extends Juego {
       armaRival: remoto?.armaPrincipal ?? opciones.armaRival,
     });
     if (estado) this.recibirEstado(estado);
+  }
+
+  reiniciarCamaraMuerte() {
+    this.viendo = this.tCaida = null;
+    super.reiniciarCamaraMuerte();
   }
 
   nuevaRonda() {
@@ -216,6 +223,7 @@ export class JuegoEnLinea extends Juego {
       if (j.vivo && (!sim.vivo || reiniciar)) modelo.revivir();
       if (!j.vivo && (sim.vivo || reiniciar)) modelo.morir();
       sim.vivo = j.vivo;
+      sim.salud = j.salud;
       sim.arma = j.arma ?? j.armaPrincipal;
       sim.apuntando = !!j.apuntando;
       if (historial.at(-1)?.tick === estado.tick) historial.pop();
@@ -223,9 +231,11 @@ export class JuegoEnLinea extends Juego {
       if (historial.length > RED.envioHz) historial.shift();
     }
     if (estado.equipos) {
-      const vivos = lado => estado.jugadores.filter(j => j.lado === lado && j.vivo).length;
-      this.etiquetasEquipo = ['EQUIPO ' + this.lado + ' · ' + vivos(this.lado) + '/2',
-        'RIVALES · ' + vivos(otroLado(this.lado)) + '/2'];
+      const vivos = lado => {
+        const equipo = estado.jugadores.filter(j => j.lado === lado);
+        return equipo.filter(j => j.vivo).length + '/' + equipo.length; // con tres jugadores un lado es de uno
+      };
+      this.etiquetasEquipo = [(estado.bandos ? BANDOS[this.lado].nombre.toUpperCase() : 'EQUIPO ' + this.lado) + ' · ' + vivos(this.lado), 'RIVALES · ' + vivos(otroLado(this.lado))];
     }
   }
 
@@ -239,11 +249,42 @@ export class JuegoEnLinea extends Juego {
       modelo.actualizar(dt, { mapa: this.mapa, adelante: sim.velocidad, derecha: sim.velocidadLateral, agachado: s.agachado,
         tendido: s.tendido, barrida: s.barrida, enSuelo: s.enSuelo, pitch: s.pitch, inclinacion: s.inclinacion || 0 });
       if (marca) {
-        marca.visible = sim.vivo && !this.camaraMuerte;
+        marca.visible = sim.vivo && !this.camaraMuerte && !this.viendo;
         marca.position.set(s.x, s.y + alturaOjos(s) + .52, s.z);
       }
     }
     super.dibujar(dt);
+  }
+
+  // ------------------------------------------------------------------ cámara del compañero (2 vs 2)
+  oyente() { return this.viendo?.sim.estado ?? this.yo.estado; }
+
+  // Al caer se sigue la ronda por los ojos del compañero vivo, hasta la repetición del cierre o la ronda siguiente.
+  mirarCompanero(dt, aspecto) {
+    const aliado = !this.yo.vivo && this.equipos && ['jugando', 'fin_ronda'].includes(this.fase)
+      && performance.now() - (this.tCaida ?? -Infinity) > ESPERA_COMPANERO
+      ? [...this.remotos.values()].find(r => r.aliado && r.sim.vivo) : null;
+    if (!aliado) {
+      if (this.viendo) { this.viendo = null; this.hud.camaraMuerte(false); }
+      return null;
+    }
+    const { sim } = aliado, s = sim.estado, [x, y, z] = puntoOjos(s);
+    if (this.viendo !== aliado) {
+      this.viendo = aliado;
+      this.vistaCompanero = { y, fov: this.opciones.fov, brazos: this.brazosDe(aliado.personaje, sim.armaPrincipal) };
+      this.vistaCompanero.brazos.subida = 1;
+      this.hud.centro('', 0);
+    }
+    const v = this.vistaCompanero, zoom = sim.apuntando && sim.arma !== 'cuchillo' ? armaPorId(sim.armaPrincipal).zoom : 1;
+    v.y += (y - v.y) * (1 - Math.exp(-16 * dt)); // suaviza escalones y agacharse, como en la vista propia
+    v.fov += (this.opciones.fov * zoom - v.fov) * Math.min(1, dt * 14);
+    this.camara.position.set(x, v.y, z);
+    this.camara.rotation.set(s.pitch, s.yaw, -(s.inclinacion || 0) * .14);
+    this.camara.fov = v.fov;
+    this.camara.updateProjectionMatrix();
+    v.brazos.actualizar(dt, { ...s, arma: sim.arma, apuntando: sim.apuntando, velocidad: Math.hypot(s.vx, s.vz), aspecto });
+    this.hud.camaraMuerte(true, `${aliado.nombre} · ${Math.ceil(sim.salud)} de salud`, true);
+    return { modelo: aliado.modelo, brazos: v.brazos, telescopica: zoom !== 1 && sim.armaPrincipal === 'sniper' && v.brazos.apuntar > .75 };
   }
 
   contexto(cuerpos = [...this.remotos.values()].filter(r => r.sim.vivo).map(r => r.sim.estado)) {
@@ -403,9 +444,9 @@ export class JuegoEnLinea extends Juego {
 
   // Distancia (con la altura: pasos en el entrepiso de la bodega) y paneo izquierda/derecha.
   posicionAudio(x, z, y = null) {
-    const s = this.yo.estado;
+    const s = this.oyente(), yaw = this.viendo ? s.yaw : this.yawMirada;
     const dx = x - s.x, dz = z - s.z, dy = y === null ? 0 : y - s.y, d = Math.hypot(dx, dz, dy);
-    return [d, (dx * Math.cos(this.yawMirada) - dz * Math.sin(this.yawMirada)) / Math.max(1, d)];
+    return [d, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(1, d)];
   }
 
   recibirEventos(eventos) {
@@ -426,6 +467,7 @@ export class JuegoEnLinea extends Juego {
         case 'recarga':
           if (remoto) {
             remoto.modelo.recargar(armaPorId(e.arma).tiempoRecarga);
+            if (remoto === this.viendo) this.vistaCompanero.brazos.recargar(armaPorId(e.arma).tiempoRecarga);
             // De cerca se oye al rival recargar: información para entrar.
             const { x, y, z } = remoto.sim.estado;
             this.audio.recarga(armaPorId(e.arma).tiempoRecarga, ...this.posicionAudio(x, z, y), this.audioTapado(x, y + 1.4, z));
@@ -436,6 +478,7 @@ export class JuegoEnLinea extends Juego {
             remoto.sim.arma = 'cuchillo';
             remoto.modelo.equiparArma('cuchillo');
             remoto.modelo.cortar(e.golpe);
+            if (remoto === this.viendo) this.vistaCompanero.brazos.cortar(e.golpe);
             this.audio.cuchillo?.(...this.posicionAudio(remoto.sim.estado.x, remoto.sim.estado.z));
           }
           break;
@@ -487,6 +530,7 @@ export class JuegoEnLinea extends Juego {
             const origen = e.autor ?? this.remotos.get(e.de)?.sim.estado;
             this.calor.muertes.push({ x, z, desde: origen ? { x: origen.x, z: origen.z } : null });
             this.datosMuerte = e.causa === 'caida' ? null : e;
+            this.tCaida = performance.now();
             if (this.equipos && this.datosMuerte) this.hud.aviso('Repetición al terminar la ronda', 2);
             this.yo.vivo = false;
             this.apuntando = false;
@@ -520,17 +564,19 @@ export class JuegoEnLinea extends Juego {
       const posicion = this.posicionAudio(origen[0], origen[2], origen[1] - 1.5);
       if (fusil) {
         remoto.modelo.disparar();
+        if (remoto === this.viendo) this.vistaCompanero.brazos.disparar();
         if (dir) this.destelloBoca(new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...dir), 0.7));
         this.audio.disparo(...posicion, arma, this.audioTapado(...origen));
       } else if (golpe !== 'gancho') { // el gancho ya se animó con su evento golpe
         remoto.modelo.cortar(golpe);
+        if (remoto === this.viendo) this.vistaCompanero.brazos.cortar(golpe);
         this.audio.cuchillo?.(...posicion);
       }
     }
     // Trazadora hasta donde el servidor dice que pegó (o hasta el alcance si no pegó en nada).
     if (fusil && origen && dir) {
       const fin = impacto?.punto ?? origen.map((v, i) => v + dir[i] * armaPorId(arma).alcance);
-      const desde = id === this.id ? this.bocaPropia() : new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...dir), 0.7);
+      const desde = id === this.id || (this.viendo && remoto === this.viendo) ? this.bocaPropia() : new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...dir), 0.7);
       this.trazadora(desde, fin);
     }
     if (!impacto) return;

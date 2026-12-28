@@ -5,6 +5,38 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Elegir bando y personaje en la sala, y cámara del compañero al morir · 27 de diciembre de 2026
+
+Pedido del usuario: «necesito que cuando se ingrese a una partida se cree un sala para escoger el bando y el personaje. Tambien cuando uno muere que se quede viendo la cama de el amigo vivo».
+
+- **Sala de elección:** antes de cargar la arena se elige bando (Militares: Andes y Cóndor; Terroristas: Vega y Risco) y personaje, con retratos sacados de los modelos del juego (`client/public/personajes/`). Vale para sala privada, cola, 2 vs 2, 2 vs 1 y torneos. La práctica contra la máquina no cambia.
+- **Inicio:** el duelo parte cuando todos tocan «Estoy listo» o a los 30 segundos de llenarse la sala, con lo que esté marcado. Quien toca Iniciar con tres jugadores queda listo.
+- **Bando completo:** el cambio queda pedido y se hace si alguien del otro bando también toca el contrario; la otra persona ve el aviso. Cambiar de bando pide confirmar de nuevo.
+- **Apuesta:** se elige después de que ambos la confirman. **Revancha:** conserva bando y personaje.
+- **Servidor:** mensaje `elegir` y `Duelo.elegir()`; el servidor decide lugares y personajes válidos. Quien tenga abierta la versión anterior queda listo de inmediato y no hace esperar. En la cola solo hay elección si ambos tienen la versión nueva.
+- **Cámara del compañero:** en 2 vs 2, a los 1,2 segundos de caer se ve por los ojos del compañero vivo, con sus brazos, arma, mira, salud y sonido. Al terminar la ronda sigue la repetición «Así te vio…». Sin compañero vivo queda como antes.
+- **Conexión:** si la página se congela al cargar la arena, ese tiempo ya no cuenta como caída. En la primera prueba con tres navegadores esto sacó a un jugador; con el cambio no se repitió.
+
+**Comprobado:** pasan las 250 pruebas (7 nuevas en `tests/eleccion.test.js`). Con el juego compilado y un servidor de prueba: tres navegadores en un 2 vs 1 (cambio de bando, elección, muerte, cámara del compañero, repetición y ronda siguiente) y dos en la cola (entrenar mientras se espera, intercambio de bando, duelo y revancha en otro mapa), sin errores. La sala se revisó en PC y en celular horizontal. Las muertes se provocaron desde el servidor.
+
+**Sin probar en navegador:** elección en torneos y con apuesta, un 2 vs 2 con cuatro personas y celulares reales.
+
+**Sin publicar todavía:** necesita reiniciar el servidor del PC (el túnel mantiene la dirección).
+
+### Sala 2 vs 2 con tres jugadores y botón Iniciar · 27 de diciembre de 2026
+
+Pedidos del usuario: «cuando sea una sala privada que tenga un boton de iniciar por si quieren jugar 3 jugadores» y «en el 2vs2 que tambien puedan jugar solo 3».
+
+- **Botón «Iniciar con 3 jugadores»:** lo ve quien creó la sala privada 2 vs 2 (si se va, pasa a quien lleva más tiempo). Está apagado con uno o dos jugadores y se activa con tres. Con cuatro el duelo parte solo, como antes. Las salas 1 vs 1 no cambian.
+- **Equipos:** cada uno elige su bando en la sala (ver «Elegir bando y personaje en la sala»). No hay compensación para quien juega solo.
+- **Servidor:** mensaje `iniciar` y `Duelo.iniciarConTres()`. Solo se acepta de quien creó la sala, con tres jugadores y antes de empezar. Desde ahí no entra un cuarto. Si alguien sale mientras se prepara la arena, la sala vuelve a tener cuatro puestos.
+- **Partida:** el marcador muestra los vivos sobre el tamaño real de cada lado (2/2 y 1/1), la revancha la votan los tres y el duelo queda en el historial, sin ranking ni premios, igual que el 2 vs 2.
+- **Celular horizontal:** el código va junto al título y los jugadores en dos columnas; antes los botones tapaban a los demás jugadores y el aviso.
+
+**Comprobado:** pasan las 243 pruebas. Con tres navegadores y tres cuentas en un servidor de prueba, los tres entraron al duelo 2 vs 1, vieron el resultado y partió la revancha. No se ha probado con tres equipos reales.
+
+**Sin publicar todavía:** necesita reiniciar el servidor del PC (el túnel mantiene la dirección).
+
 ### La app agregada al inicio del iPhone recuerda la cuenta · 27 de diciembre de 2026
 
 Pedido del usuario: «que cuando se agregue al inicio en el celular que recuerde la cuenta».

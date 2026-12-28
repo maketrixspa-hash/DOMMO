@@ -1,5 +1,5 @@
 // Menú, opciones guardadas y arranque del prototipo.
-import { admiteEquipos } from '../../shared/equipos.js';
+import { admiteEquipos, BANDOS } from '../../shared/equipos.js';
 import { MAPAS, rotacionCompetitiva, armaDelMapa } from '../../shared/mapas/index.js';
 import { semanaDe } from '../../shared/progreso.js';
 import { HORAS, CLIMAS, horaDeCodigo } from './render/ambiente.js';
@@ -743,20 +743,101 @@ function actualizarEntradaOnline() {
   $('#capturar-puntero').hidden = !sinPuntero || cubierto || juego.pausado;
 }
 
+function mostrarInvitaciones() {
+  $('#compartir-sala').hidden = !red.sala || red.sala.publica || Boolean(red.sala.torneo);
+  $('#invitar-amigo-sala').hidden = !cuentaActual() || $('#compartir-sala').hidden;
+}
+
 function mostrarSala() {
+  eleccionPintada = '';
   $('#menu').hidden = true;
   $('#sala').hidden = false;
   $('#titulo-sala').textContent = modo === 'torneos' ? 'Cruce del torneo' : modo === 'competitiva' ? 'Duelo competitivo' : red.sala?.equipos ? 'Sala privada · 2 vs 2' : 'Sala privada';
   $('#codigo-sala').hidden = !red.sala || Boolean(red.sala.torneo);
   $('#codigo-sala').textContent = red.sala?.codigo ?? '';
-  $('#compartir-sala').hidden = !red.sala || red.sala.publica || Boolean(red.sala.torneo);
+  mostrarInvitaciones();
   $('#compartir-espectador').hidden = $('#compartir-sala').hidden;
   $('#compartir-espectador').textContent = 'Copiar enlace para espectadores';
   $('#enlace-sala').hidden = true;
   $('#compartir-sala').textContent = 'Copiar invitación';
   $('#entrenar-en-cola').hidden = !enColaCompetitiva;
-  $('#invitar-amigo-sala').hidden = !cuentaActual() || $('#compartir-sala').hidden;
+  $('#listo-sala').hidden = $('#eleccion-sala').hidden = true;
+  $('#jugadores-sala').hidden = false;
+  $('#iniciar-sala').hidden = true; // lo muestra pintarIniciar() cuando llega el estado de la sala
   if (!enColaCompetitiva) { $('#info-cola').hidden = true; $('#aceptar-cruzado').hidden = true; }
+}
+
+// Sala 2 vs 2: quien la creó (el primero de la lista) puede partir con tres, sin esperar al cuarto.
+function pintarIniciar(estado) {
+  const boton = $('#iniciar-sala'), n = estado.jugadores.length;
+  boton.hidden = !estado.equipos || estado.fase !== 'espera' || n >= estado.cupo || estado.jugadores[0]?.id !== red.sala?.id;
+  boton.disabled = n !== 3;
+}
+$('#iniciar-sala').onclick = () => {
+  if (!red.iniciarConTres()) $('#estado-sala').textContent = 'Recuperando la conexión…';
+};
+
+// Elección en la sala: bando (Militares o Terroristas), personaje y «Listo». La arena se carga cuando todos están
+// listos o se acaba el tiempo. Se redibuja solo si algo cambió: el estado llega muchas veces por segundo.
+let eleccionPintada = '';
+function pintarEleccion(estado) {
+  const propio = estado.jugadores.find((j) => j.id === red.sala?.id);
+  const visible = !!estado.eligiendo && !!propio && red.sala.apuesta?.estado !== 'pendiente';
+  $('#eleccion-sala').hidden = $('#listo-sala').hidden = !visible;
+  $('#jugadores-sala').hidden = visible;
+  if (!visible) { eleccionPintada = ''; return; }
+  const llena = estado.jugadores.length === estado.cupo;
+  if (llena) $('#invitar-amigo-sala').hidden = $('#compartir-sala').hidden = true;
+  const clave = JSON.stringify([red.sala.codigo, estado.cupo, estado.jugadores.map((j) => [j.id, j.nombre, j.lado, j.personaje, j.elegido, j.quiere])]);
+  if (clave === eleccionPintada) return;
+  if (llena && !JSON.parse(eleccionPintada || '[0,0,[]]')[2].some((j) => j[0] === estado.jugadores.at(-1).id)) audio.aviso('inicio'); // llegó el que faltaba
+  else if (!llena) mostrarInvitaciones();
+  eleccionPintada = clave;
+  const porLado = estado.equipos ? 2 : 1;
+  for (const b of document.querySelectorAll('[data-bando]')) {
+    const lado = b.dataset.bando, gente = estado.jugadores.filter((j) => j.lado === lado);
+    b.setAttribute('aria-pressed', String(propio.lado === lado));
+    b.classList.toggle('pedido', propio.quiere === lado);
+    b.replaceChildren(Object.assign(document.createElement('b'), { textContent: `${BANDOS[lado].nombre} · ${gente.length}/${porLado}` }),
+      ...gente.map((j) => Object.assign(document.createElement('small'), { className: j.elegido ? 'listo' : '',
+        textContent: `${j.id === propio.id ? 'Tú' : j.nombre} · ${PERFILES[j.personaje].nombre}${j.elegido ? ' ✓' : ''}` })));
+  }
+  $('.personajes-sala').replaceChildren(...BANDOS[propio.lado].personajes.map((id) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.personajeSala = id;
+    b.setAttribute('aria-pressed', String(propio.personaje === id));
+    b.append(Object.assign(document.createElement('img'), { src: `${import.meta.env.BASE_URL}personajes/${id}.webp`, alt: '', width: 360, height: 270 }),
+      Object.assign(document.createElement('b'), { textContent: PERFILES[id].nombre }));
+    b.onclick = () => {
+      red.elegir({ personaje: id });
+      opciones.personaje = id; // la próxima sala parte con este personaje y su bando
+      guardar();
+      marcar();
+    };
+    return b;
+  }));
+  const pide = estado.jugadores.find((j) => j.id !== propio.id && j.quiere === propio.lado);
+  const aviso = $('#aviso-bando');
+  aviso.textContent = propio.quiere ? `${BANDOS[propio.quiere].nombre} está completo: el cambio se hace si alguien de ese bando también toca el tuyo.`
+    : pide ? `${pide.nombre} quiere cambiar de bando contigo. Toca ${BANDOS[pide.lado].nombre} para aceptar.` : '';
+  aviso.hidden = !aviso.textContent;
+  $('#listo-sala').textContent = propio.elegido ? 'Listo ✓' : 'Estoy listo';
+  $('#listo-sala').setAttribute('aria-pressed', String(!!propio.elegido));
+}
+for (const b of document.querySelectorAll('[data-bando]')) {
+  // Tocar el bando propio cancela un cambio pedido.
+  b.onclick = () => red.elegir({ lado: b.dataset.bando });
+}
+$('#listo-sala').onclick = () => red.elegir({ listo: $('#listo-sala').getAttribute('aria-pressed') !== 'true' });
+function mensajeEleccion(estado) {
+  const faltan = estado.jugadores.filter((j) => !j.elegido).map((j) => (j.id === red.sala?.id ? 'tú' : j.nombre));
+  return `Elige tu bando y tu personaje · Parten en ${Math.ceil(estado.tEleccion)} s${faltan.length ? ` · Falta${faltan.length > 1 ? 'n' : ''}: ${faltan.join(', ')}` : ''}`;
+}
+function mensajeEquipos(jugadores, cupo) {
+  if (jugadores.length < 3) return `Sala 2 vs 2 · ${jugadores.length} de ${cupo} jugadores. Comparte el código. Con 3 ya se puede iniciar.`;
+  return jugadores[0].id === red.sala?.id ? 'Ya son 3. Inicia 2 contra 1 o espera al cuarto jugador.'
+    : `Ya son 3. ${jugadores[0].nombre} puede iniciar 2 contra 1 o esperar al cuarto jugador.`;
 }
 
 function entrarTorneo(codigo, cruce) {
@@ -807,7 +888,7 @@ $('#compartir-sala').onclick = async () => {
 function listarSala(jugadores) {
   const estados = { esperando: 'En la sala', descargando: 'Descargando recursos', preparando: 'Preparando arena', error: 'Puede reintentar la descarga', listo: 'Listo' };
   const filas = jugadores.map((j) => {
-    const prefijo = red.sala?.equipos ? 'Equipo ' + j.lado + ' · ' : '';
+    const prefijo = red.sala?.bandos ? BANDOS[j.lado].nombre + ' · ' : red.sala?.equipos ? 'Equipo ' + j.lado + ' · ' : '';
     const titulo = `${prefijo}${j.nombre} · ${ARMAS[j.armaPrincipal]?.nombre ?? 'M4A1'}`;
     const estado = j.conectado === false ? 'Reconectando' : estados[j.cargaEstado] ?? (j.listo ? 'Listo' : 'En la sala');
     return [titulo, `${estado} · ${j.control === 'tactil' ? 'Celular' : 'PC'}`];
@@ -970,7 +1051,7 @@ async function entrarDuelo() {
   const estado = ultimoEstado;
   const propio = estado?.jugadores.find((j) => j.id === red.sala?.id);
   const rival = estado?.jugadores.find(j => j.lado !== propio?.lado);
-  if (estado?.equipos && estado.jugadores.length < 4) return;
+  if (estado?.eligiendo || (estado?.equipos && estado.jugadores.length < estado.cupo)) return;
   if (!propio || !rival || red.sala?.apuesta?.estado === 'pendiente') return;
   const mapa = MAPAS[red.sala.mapa] ?? MAPAS.patio_ferroviario;
   const arma = propio.armaPrincipal ?? red.sala.arma;
@@ -979,7 +1060,7 @@ async function entrarDuelo() {
   const inicio = (inicioEnLinea = { rival: rival.id });
   liberarJuego();
   $('#fin').hidden = true;
-  const carga = abrirCarga(mapa, arma, estado.equipos ? 'Duelo 2 vs 2' : 'Duelo 1 vs 1', entrarDuelo);
+  const carga = abrirCarga(mapa, arma, estado.equipos ? (estado.jugadores.length === 3 ? 'Duelo 2 vs 1' : 'Duelo 2 vs 2') : 'Duelo 1 vs 1', entrarDuelo);
   carga.armas = estado.jugadores.map(j => j.armaPrincipal).filter(Boolean);
   carga.rival = rival.id;
   listarSala(estado.jugadores);
@@ -1247,10 +1328,13 @@ red.addEventListener('estado', ({ detail: estado }) => {
     cerrarCarga();
     $('#fin').hidden = true;
   }
+  const mio = estado.jugadores.find((j) => j.id === red.sala?.id);
+  if (mio) Object.assign(red.sala, { lado: mio.lado, equipo: mio.lado, puesto: mio.puesto, bandos: estado.bandos }); // pudo cambiar de bando
   listarSala(estado.jugadores);
+  if (estado.eligiendo && estado.jugadores.length === estado.cupo && entrenandoCola) regresarCola(); // llegó el rival: a elegir
   const cupo = estado.cupo ?? 2;
-  const rival = estado.jugadores.length === cupo ? estado.jugadores.find(j => j.lado !== red.sala?.lado) : null;
-  const par = estado.equipos ? estado.jugadores.find(j => j.lado === red.sala.lado && j.id !== red.sala.id) : rival;
+  const rival = estado.jugadores.length === cupo && !estado.eligiendo ? estado.jugadores.find(j => j.lado !== red.sala?.lado) : null;
+  const par = estado.eligiendo ? null : estado.equipos ? estado.jugadores.find(j => j.lado === red.sala.lado && j.id !== red.sala.id) : rival;
   if (par && par.conectado !== false) voz.actualizar(red.sala, par.id);
   else if (estado.equipos && !par && estado.fase === 'espera') voz.cerrar();
   if (estado.fase === 'espera' && (inicioEnLinea || enLinea()) && (inicioEnLinea?.rival ?? juego.rivalDeCarga) !== rival?.id) {
@@ -1277,11 +1361,14 @@ red.addEventListener('estado', ({ detail: estado }) => {
   }
   const a = red.sala?.apuesta;
   const mensaje = estado.fase !== 'espera' ? 'Preparando el duelo…'
-    : estado.equipos && estado.jugadores.length < cupo ? `Sala 2 vs 2 · ${estado.jugadores.length} de ${cupo} jugadores. Comparte el código.`
+    : estado.equipos && estado.jugadores.length < cupo ? mensajeEquipos(estado.jugadores, cupo)
     : estado.jugadores.length < 2 ? `Esperando a otro jugador…${a ? ` (apuesta ${clp(a.aporte)} por jugador)` : ''}`
-    : a && a.estado === 'pendiente' ? 'Esperando que ambos confirmen la apuesta…' : 'Preparando el duelo…';
+    : a && a.estado === 'pendiente' ? 'Esperando que ambos confirmen la apuesta…'
+    : estado.eligiendo ? mensajeEleccion(estado) : 'Preparando el duelo…';
   if ($('#estado-sala').textContent !== mensaje) $('#estado-sala').textContent = mensaje;
-  if (estado.jugadores.length === cupo && (!cargaActual || entrenandoCola)) void entrarDuelo();
+  pintarIniciar(estado);
+  pintarEleccion(estado);
+  if (estado.jugadores.length === cupo && !estado.eligiendo && (!cargaActual || entrenandoCola)) void entrarDuelo();
 });
 red.addEventListener('eventos', ({ detail }) => {
   if (!salaActiva) return;

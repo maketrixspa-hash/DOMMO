@@ -166,7 +166,7 @@
           <button type="button" id="sala-individual" aria-pressed="true">1 vs 1</button>
           <button type="button" id="sala-equipos" aria-pressed="false">2 vs 2</button>
         </div>
-        <p class="ayuda" id="ayuda-equipos" hidden>Mapas grandes · Cuatro jugadores sin apuesta. El primero y el tercero forman equipo.</p>
+        <p class="ayuda" id="ayuda-equipos" hidden>Mapas grandes · Sin apuesta. En la sala cada uno elige bando y personaje. Si son tres, quien creó la sala toca Iniciar.</p>
         <label class="opcion"><input type="checkbox" id="apariciones-cercanas" /> Probar apariciones 2 m más cerca en salas gratuitas</label>
         <details id="opcion-apuesta">
           <summary>Apuesta de prueba</summary>
@@ -277,9 +277,19 @@
       <p id="codigo-sala" aria-label="Código de sala" hidden></p>
       <ul id="jugadores-sala" class="arena-jugadores" aria-label="Jugadores en la sala"></ul>
       <p id="estado-sala" role="status">Conectando…</p>
+      <div id="eleccion-sala" hidden>
+        <div class="bandos-sala" role="group" aria-label="Elige tu bando">
+          <button type="button" data-bando="A"></button>
+          <button type="button" data-bando="B"></button>
+        </div>
+        <div class="personajes-sala" role="group" aria-label="Elige tu personaje"></div>
+        <p id="aviso-bando" class="ayuda" role="status" hidden></p>
+      </div>
       <p id="info-cola" class="ayuda" hidden></p>
       <button id="aceptar-cruzado" type="button" hidden>Aceptar juego cruzado ahora</button>
       <div class="acciones">
+        <button id="listo-sala" type="button" class="primario" aria-pressed="false" hidden>Estoy listo</button>
+        <button id="iniciar-sala" type="button" class="primario" hidden disabled>Iniciar con 3 jugadores</button>
         <button id="invitar-amigo-sala" type="button" class="primario" hidden>Invitar a un amigo</button>
         <button id="compartir-sala" type="button" hidden>Copiar invitación</button>
         <button id="compartir-espectador" type="button" hidden>Copiar enlace para espectadores</button>

@@ -666,7 +666,7 @@ export class Juego {
 
   sonidoPaso(estado, rival = false) {
     const { x, y, z } = estado;
-    const propio = this.yo.estado;
+    const propio = this.oyente();
     const distancia = rival ? Math.hypot(x - propio.x, y - propio.y, z - propio.z) : 0;
     if (distancia >= ALCANCE.paso.max) return;
     const soporte = y > .1 && this.mapa.cajas.find((b) => {
@@ -692,7 +692,7 @@ export class Juego {
     this.tInterior = (this.tInterior ?? 0) - dt;
     if (this.tInterior > 0) return;
     this.tInterior = 0.3;
-    const { x, y, z } = this.yo.estado, ojo = y + 1.6;
+    const { x, y, z } = this.oyente(), ojo = y + 1.6;
     const techo = this.mapa.cajas.some((b) => {
       if (b.y0 < ojo || b.y0 - ojo > 6 || b.hw * b.hd < 4) return false;
       const [lx, lz] = aLocal(b, x, z);
@@ -704,8 +704,11 @@ export class Juego {
     if(this.yo.vivo) this.audio.paisaje?.(this.mapa.id, casa || techo, Math.hypot(this.yo.estado.vx,this.yo.estado.vz));
   }
 
+  // Desde dónde se ve y se oye: el jugador o, en 2 vs 2 al caer, el compañero que se está mirando.
+  oyente() { return this.yo.estado; }
+
   audioTapado(x, y, z) {
-    const s = this.yo.estado;
+    const s = this.oyente();
     return !hayLineaDeVision(this.mapa.cajas, puntoOjos(s), [x, y, z]);
   }
 
@@ -1239,6 +1242,18 @@ export class Juego {
     m.actualizar(dt, { ...s, mapa: this.mapa, adelante: -sin * s.vx - cos * s.vz, derecha: cos * s.vx - sin * s.vz });
   }
 
+  brazosDe(personaje, principal) {
+    const clave = personaje + '/' + principal;
+    if (!this.brazosRepeticion.has(clave)) {
+      const b = new BrazosPrimeraPersona(personaje, principal);
+      b.escena.environment = this.escena.environment;
+      b.escena.environmentIntensity = this.brazos.escena.environmentIntensity;
+      ajustarTexturas(b.escena, this.calidad);
+      this.brazosRepeticion.set(clave, b);
+    }
+    return this.brazosRepeticion.get(clave);
+  }
+
   dibujarMuerte(dt, aspecto) {
     // En equipos se espera el cierre de la ronda para no mostrar al rival en vivo.
     const c = this.camaraMuerte;
@@ -1258,15 +1273,7 @@ export class Juego {
     }
     if (!c.brazos) {
       const personaje = autor?.personaje ?? this.idRival;
-      const clave = personaje + '/' + principal;
-      if (!this.brazosRepeticion.has(clave)) {
-        const b = new BrazosPrimeraPersona(personaje, principal);
-        b.escena.environment = this.escena.environment;
-        b.escena.environmentIntensity = this.brazos.escena.environmentIntensity;
-        ajustarTexturas(b.escena, this.calidad);
-        this.brazosRepeticion.set(clave, b);
-      }
-      c.brazos = this.brazosRepeticion.get(clave);
+      c.brazos = this.brazosDe(personaje, principal);
       c.brazos.subida = 1;
       this.hud.centro('', 0);
     }
@@ -1358,6 +1365,7 @@ export class Juego {
         vista: { x: s.x, z: s.z, yaw }, humo: 0 });
       return;
     }
+    const visto = this.vistaPlano ? null : this.mirarCompanero?.(dt, aspecto); // 2 vs 2: al caer se sigue al amigo vivo
     this.renderer.clear();
     const techos = this.escenario.grupo.children.filter((m) => m.userData.tipo === 'techo');
     if (this.vistaPlano) {
@@ -1386,6 +1394,7 @@ export class Juego {
       if (this.remotos) {
         for (const r of this.remotos.values()) detalleActor(r.modelo,this.camara.position,this.mapa,limite,this.apuntando);
       } else if (!this.libre) detalleActor(mr,this.camara.position,this.mapa,limite,this.apuntando);
+      if (visto) visto.modelo.grupo.visible = false; // se ve por sus ojos
       if (this.composer && !this.omitirOclusion && this.escenario.modo === 'estilo') this.composer.render(dt);
       else this.renderer.render(this.escena, this.camara);
       if (this.yo.vivo) {
@@ -1395,6 +1404,9 @@ export class Juego {
           this.renderer.clearDepth();
           this.renderer.render(this.brazos.escena, this.brazos.camara);
         }
+      } else if (visto && !visto.telescopica) {
+        this.renderer.clearDepth();
+        this.renderer.render(visto.brazos.escena, visto.brazos.camara);
       }
     }
 

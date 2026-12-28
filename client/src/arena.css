@@ -482,3 +482,40 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
   .aviso-version p { display: none; }
   .aviso-version button { min-height: 40px; padding: 0 10px; font-size: 12px; }
 }
+
+/* Elección de bando y personaje en la sala */
+#sala .menu-sala { width: min(620px, 94vw); }
+#eleccion-sala { display: grid; gap: 10px; margin: 10px 0; }
+#eleccion-sala[hidden], #jugadores-sala[hidden] { display: none; }
+.bandos-sala, .personajes-sala { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#eleccion-sala button { display: grid; align-content: start; gap: 2px; padding: 10px 12px; text-align: left; background: var(--arena-control); border: 2px solid var(--arena-borde); }
+#eleccion-sala button[aria-pressed="true"] { background: #60344d; border-color: var(--arena-coral); }
+#eleccion-sala button.pedido { border-style: dashed; border-color: var(--arena-coral); }
+.bandos-sala b { font-size: 17px; }
+.bandos-sala small { color: var(--arena-secundario); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bandos-sala small.listo { color: #9cebbd; }
+.bandos-sala button { min-height: 86px; }
+#eleccion-sala .personajes-sala button { padding: 0; overflow: hidden; position: relative; }
+.personajes-sala img { display: block; width: 100%; height: 150px; object-fit: cover; object-position: 50% 20%; }
+.personajes-sala b { position: absolute; left: 0; bottom: 0; padding: 4px 12px; background: #1b1124d9; font-size: 16px; }
+#aviso-bando { margin: 0; }
+.hud-camara-muerte.aliado { background: rgba(24, 84, 66, .82); text-transform: none; }
+
+/* Sala en un celular horizontal: código junto al título y jugadores en dos columnas, para que se vean todos
+   (y el aviso para iniciar con tres) sin que los tapen los botones. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #eleccion-sala { grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+  #aviso-bando { grid-column: 1 / -1; }
+  .bandos-sala button { min-height: 0; }
+  #eleccion-sala .bandos-sala button { padding: 6px 9px; }
+  .bandos-sala b { font-size: 14px; }
+  .personajes-sala img { height: 104px; }
+  #sala .menu { width: min(760px, 96vw); padding-block: 10px; }
+  #sala #titulo-sala { display: inline-block; margin: 0 18px 0 0; font-size: 18px; }
+  #codigo-sala { display: inline-block; margin: 0; font-size: 28px; }
+  #codigo-sala[hidden] { display: none; }
+  #jugadores-sala { grid-template-columns: 1fr 1fr; max-width: none; margin: 6px 0; }
+  #estado-sala { margin: 4px 0; }
+  #sala .menu > .acciones { margin-top: 4px; gap: 6px; }
+  #sala .menu > .acciones button { padding: 8px 12px; min-height: 44px; }
+}

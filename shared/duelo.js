@@ -8,7 +8,7 @@ import { resolverAtaque, direccionDisparo } from './impactos.js';
 import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
 import { GRANADAS, CUENTA_OBJETO, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
 import { zonaEn, puntoBomba } from './mapas/construir.js';
-import { aparicionEquipo } from './equipos.js';
+import { aparicionEquipo, bandoDe, personajeDeBando, BANDOS, SEGUNDOS_ELECCION } from './equipos.js';
 
 export const RED = {
   hz: 60, // pasos de simulación por segundo (iguales en cliente y servidor)
@@ -32,11 +32,15 @@ export const ANTITRAMPAS = { giroBrusco: 1.1, ticksEnganche: 2, enganchesParaMar
 const nuevasMarcas = () => ({ enganches: 0, impactosCabeza: 0, impactos: 0 });
 
 export class Duelo {
-  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false, equipos = false }) {
+  constructor({ mapa, semilla = Date.now(), aparicionesCercanas = false, equipos = false, eleccion = false }) {
     this.mapa = clonarMundo(mapa); // copia propia: vidrio, madera destructible y puertas cambian por duelo
     this.puntoBomba = puntoBomba(mapa);
     this.equipos = equipos;
     this.cupo = equipos ? 4 : 2;
+    // Con elección, la sala no carga la arena hasta que todos escogen bando y personaje (o se acaba el tiempo).
+    this.eleccion = eleccion;
+    this.eligiendo = eleccion;
+    this.tEleccion = SEGUNDOS_ELECCION;
     this.aparicionesCercanas = !equipos && aparicionesCercanas;
     this.azar = azarConSemilla(semilla);
     this.jugadores = [];
@@ -61,18 +65,29 @@ export class Duelo {
 
   jugador(id) { return this.jugadores.find((j) => j.id === id); }
   get completa() { return this.jugadores.length === this.cupo; }
-  rivalValido(j, id) { return this.completa && this.jugador(id)?.lado === otroLado(j.lado); }
+  rivalValido(j, id) { return this.completa && !this.eligiendo && this.jugador(id)?.lado === otroLado(j.lado); }
   get enCurso() { return this.fase !== 'espera' && this.fase !== 'fin_duelo'; }
 
   agregar({ id, nombre = 'Jugador', personaje = 'vega', control = 'pc', arma, requiereCarga = false }) {
     if (this.completa) throw new Error('sala_llena');
     // Los puestos se conservan si alguien abandona antes de empezar y otro ocupa su lugar.
-    const asiento = Array.from({ length: this.cupo }, (_, i) => i)
-      .find(i => !this.jugadores.some(j => j.lado === LADOS[i % 2] && j.puesto === Math.floor(i / 2)));
-    const lado = LADOS[asiento % 2];
+    let lado, puesto;
+    if (this.eleccion && !this.bloqueado) {
+      // Entra al bando de su personaje si queda lugar. Con apuesta no: quien crea es A y quien se une confirma como B.
+      lado = bandoDe(personaje);
+      puesto = this.puestoLibre(lado);
+    }
+    if (puesto === undefined) {
+      const asiento = Array.from({ length: this.equipos ? 4 : 2 }, (_, i) => i)
+        .find(i => !this.jugadores.some(j => j.lado === LADOS[i % 2] && j.puesto === Math.floor(i / 2)));
+      lado = LADOS[asiento % 2];
+      puesto = Math.floor(asiento / 2);
+    }
+    if (!['risco', 'andes', 'condor'].includes(personaje)) personaje = 'vega';
     const j = {
-      id, lado, puesto: Math.floor(asiento / 2), nombre: String(nombre).slice(0, 16) || 'Jugador',
-      personaje: ['risco', 'andes', 'condor'].includes(personaje) ? personaje : 'vega',
+      id, lado, puesto, nombre: String(nombre).slice(0, 16) || 'Jugador',
+      personaje: this.eleccion ? personajeDeBando(lado, personaje) : personaje,
+      elegido: false, quiere: null, // sala: ya confirmó; bando al que pidió cambiarse estando lleno
       control: control === 'tactil' ? 'tactil' : 'pc',
       armaPrincipal: armaPorId(arma).id,
       sim: null, cola: [], ultimaEnt: 0, presupuesto: 0, apuntando: false,
@@ -90,6 +105,48 @@ export class Duelo {
     const ap = this.equipos ? aparicionEquipo(this.mapa, j.lado, j.puesto) : this.mapa.apariciones[j.lado];
     const z = this.aparicionesCercanas ? ap.z - Math.sign(ap.z) * 2 : ap.z;
     j.sim = crearJugadorSim(ap.x, 0, z, ap.yaw, j.armaPrincipal);
+  }
+
+  // ------------------------------------------------------------------ elección de bando y personaje
+  puestoLibre(lado) {
+    return Array.from({ length: this.equipos ? 2 : 1 }, (_, i) => i).find(p => !this.jugadores.some(j => j.lado === lado && j.puesto === p));
+  }
+
+  elegir(id, { lado, personaje, listo } = {}) {
+    const j = this.jugador(id);
+    if (!j || !this.eligiendo || this.bloqueado || this.fase !== 'espera') return false;
+    if (LADOS.includes(lado)) j.quiere = lado === j.lado ? null : lado;
+    this.acomodar();
+    if (BANDOS[j.lado].personajes.includes(personaje)) j.personaje = personaje;
+    if (typeof listo === 'boolean') j.elegido = listo;
+    return true;
+  }
+
+  // Cumple los cambios pedidos: directo si hay lugar; con el bando lleno, cuando alguien de allá pide el cambio contrario.
+  acomodar() {
+    const mover = (j, lado, puesto) => {
+      Object.assign(j, { lado, puesto, quiere: null, elegido: false, personaje: personajeDeBando(lado, j.personaje) });
+      this.colocar(j);
+    };
+    for (const j of this.jugadores) {
+      if (!j.quiere) continue;
+      const libre = this.puestoLibre(j.quiere);
+      if (libre !== undefined) { mover(j, j.quiere, libre); this.acomodar(); return; } // el lugar que deja puede servirle a otro
+      const otro = this.jugadores.find(o => o.lado === j.quiere && o.quiere === j.lado);
+      if (!otro) continue;
+      const { lado, puesto } = j;
+      mover(j, otro.lado, otro.puesto);
+      mover(otro, lado, puesto);
+    }
+  }
+
+  // Sala 2 vs 2 a la que le falta uno: quien la creó (o quien lleva más tiempo en ella) puede partir con tres, 2 contra 1.
+  // Si alguien sale antes de empezar, quitar() vuelve a abrir los cuatro puestos.
+  iniciarConTres(id) {
+    if (!this.equipos || this.fase !== 'espera' || this.cupo !== 4 || this.jugadores.length !== 3 || this.jugadores[0].id !== id) return false;
+    this.cupo = 3;
+    this.jugadores[0].elegido = true;
+    return true;
   }
 
   // ------------------------------------------------------------------ conexión
@@ -147,9 +204,14 @@ export class Duelo {
 
   quitar(id) {
     this.jugadores = this.jugadores.filter((j) => j.id !== id);
-    if (this.fase === 'espera') for (const j of this.jugadores) {
-      j.listo = !j.requiereCarga;
-      j.cargaEstado = j.listo ? 'listo' : 'esperando';
+    if (this.fase === 'espera') {
+      this.cupo = this.equipos ? 4 : 2;
+      this.eligiendo = this.eleccion;
+      if (this.eleccion) this.acomodar();
+      for (const j of this.jugadores) {
+        j.listo = !j.requiereCarga;
+        j.cargaEstado = j.listo ? 'listo' : 'esperando';
+      }
     }
     this.emitir({ tipo: 'sale', id });
   }
@@ -275,6 +337,14 @@ export class Duelo {
   paso() {
     this.tick++;
     if (this.fase === 'espera') {
+      if (this.eligiendo) {
+        if (!this.completa || this.bloqueado) this.tEleccion = SEGUNDOS_ELECCION;
+        else if ((this.tEleccion -= PASO) <= 0 || this.jugadores.every(j => j.elegido)) {
+          this.eligiendo = false;
+          for (const j of this.jugadores) j.quiere = null;
+        }
+        return;
+      }
       // bloqueado: el servidor espera algo antes de empezar (p. ej. que ambos confirmen y se reserve la apuesta).
       if (this.completa && !this.bloqueado && this.jugadores.every((j) => j.conectado && j.listo)) this.iniciarDuelo();
       return;
@@ -504,10 +574,11 @@ export class Duelo {
   tomarEventos() { const e = this.eventos; this.eventos = []; return e; }
 
   instantanea() {
+    const eligiendo = this.eligiendo && this.fase === 'espera';
     const caido = this.jugadores.find((j) => !j.conectado && this.enCurso);
     return {
       mapa: this.mapa.id, tick: this.tick, fase: this.fase, tFase: this.tFase, tiempo: this.tiempo, ronda: this.ronda,
-      equipos: this.equipos, cupo: this.cupo,
+      equipos: this.equipos, cupo: this.cupo, bandos: this.eleccion, eligiendo, ...(eligiendo ? { tEleccion: Math.max(0, this.tEleccion) } : {}),
       puntos: { ...this.puntos }, empates: this.empates, resultado: this.resultado,
       bomba: this.bomba,
       nubes: this.nubes.map((n) => ({ ...n })),
@@ -520,6 +591,7 @@ export class Duelo {
         salud: j.sim.salud, cargador: j.sim.cargador, reserva: j.sim.reserva, recarga: j.sim.recarga,
         cadencia: j.sim.cadencia, rafaga: j.sim.rafaga, vivo: j.sim.vivo, dinero: j.dinero, chaleco: j.chaleco,
         granadas: { ...j.granadas }, preparacion: j.preparacion ? { ...j.preparacion } : null,
+        ...(eligiendo ? { elegido: j.elegido, quiere: j.quiere } : {}),
       })),
     };
   }

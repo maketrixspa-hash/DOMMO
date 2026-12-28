@@ -172,14 +172,16 @@ export class Hud {
   }
 
   // Rótulo de la cámara de la muerte.
-  camaraMuerte(activa, nombre = 'Rival') {
+  camaraMuerte(activa, nombre = 'Rival', aliado = false) {
     if (!this.rotuloMuerte) {
       this.rotuloMuerte = Object.assign(document.createElement('div'), { className: 'hud-camara-muerte' });
       this.raiz.append(this.rotuloMuerte);
     }
     this.raiz.classList.toggle('en-repeticion', activa);
     this.rotuloMuerte.hidden = !activa;
-    if (activa) this.rotuloMuerte.textContent = `Así te vio ${nombre}`;
+    this.rotuloMuerte.classList.toggle('aliado', aliado);
+    const texto = aliado ? `Viendo a ${nombre}` : `Así te vio ${nombre}`;
+    if (activa && this.rotuloMuerte.textContent !== texto) this.rotuloMuerte.textContent = texto;
   }
 
   danoDesde(x, z) {

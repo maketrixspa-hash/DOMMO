@@ -148,11 +148,11 @@ export function crearServidor({
     }
   }
 
-  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false, equipos = false } = {}) {
+  function crearSala(arma, { publica = false, mapa = 'patio_ferroviario', aporte = null, aparicionesCercanas = false, equipos = false, eleccion = false } = {}) {
     const codigo = nuevoCodigo();
     arma = MAPAS[mapa]?.soloArma ?? arma; // mapas de francotirador: el arma la fija el mapa
     const sala = {
-      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31), equipos,
+      codigo, arma, publica, mapa, duelo: new Duelo({ mapa: MAPAS[mapa], semilla: randomInt(2 ** 31), equipos, eleccion,
         aparicionesCercanas: aparicionesCercanas && !aporte && !publica }),
       conexiones: new Map(), tokens: new Map(), cuentas: new Map(), vaciaDesde: null, creada: Date.now(),
       apuesta: aporte ? { aporte, ...desglose(aporte), confirmados: new Set(), estado: 'pendiente' } : null,
@@ -176,6 +176,7 @@ export function crearServidor({
     const id = `j${siguienteId++}`;
     sala.duelo.agregar({ id, nombre: con.cuenta ? al.datos.cuentas[con.cuenta].alias : datos.nombre, personaje: datos.personaje,
       control: datos.control, arma: sala.arma, requiereCarga: datos.carga === true });
+    if (datos.eleccion !== true) sala.duelo.jugador(id).elegido = true; // versión sin pantalla de elección: no hace esperar al resto
     if (con.cuenta) sala.cuentas.set(id, con.cuenta);
     const token = randomBytes(18).toString('base64url');
     sala.tokens.set(token, id);
@@ -376,7 +377,7 @@ export function crearServidor({
     const latencia = Number(datos.latencia);
     return {
       con, cuenta: con.cuenta ?? null, nombre: datos.nombre, personaje: datos.personaje,
-      control: datos.control === 'tactil' ? 'tactil' : 'pc', cruzado: !!datos.cruzado, carga: datos.carga === true,
+      control: datos.control === 'tactil' ? 'tactil' : 'pc', cruzado: !!datos.cruzado, carga: datos.carga === true, eleccion: datos.eleccion === true,
       region: /^[a-z]{2,5}$/.test(datos.region ?? '') ? datos.region : null,
       latencia: Number.isFinite(latencia) ? Math.max(0, Math.min(1000, latencia)) : 80,
       puntaje: c ? c.puntaje : HABILIDAD.inicial, desde: Date.now(),
@@ -395,7 +396,7 @@ export function crearServidor({
     const nuevos = mapas.filter(id => !anteriores.includes(id));
     const candidatos = nuevos.length ? nuevos : mapas;
     const mapa = candidatos[randomInt(candidatos.length)];
-    const sala = crearSala(arma, { publica: true, mapa });
+    const sala = crearSala(arma, { publica: true, mapa, eleccion: a.eleccion && b.eleccion });
     for (const clave of claves) {
       ultimoMapa.delete(clave);
       ultimoMapa.set(clave, mapa);
@@ -483,7 +484,7 @@ export function crearServidor({
           if (!aporteValido(aporte)) return con.enviar({ t: 'error', motivo: 'apuesta_monto' });
           if (billeteras.saldo(con.cuenta).disponible < aporte) return con.enviar({ t: 'error', motivo: 'saldo_insuficiente' });
         }
-        const s = crearSala(arma, { mapa, aporte, equipos, aparicionesCercanas: m.aparicionesCercanas === true });
+        const s = crearSala(arma, { mapa, aporte, equipos, eleccion: m.eleccion === true, aparicionesCercanas: m.aparicionesCercanas === true });
         if (s.apuesta) s.apuesta.confirmados.add(con.cuenta); // quien crea confirmó el desglose al crear
         entrarSala(s, con, m);
         break;
@@ -500,7 +501,7 @@ export function crearServidor({
         let s = [...salas.values()].find((x) => x.torneo?.codigo === cruce.codigo && x.torneo.numero === cruce.numero
           && x.duelo.fase !== 'fin_duelo');
         if (s && [...s.cuentas.values()].includes(con.cuenta)) return con.enviar({ t: 'error', motivo: 'misma_cuenta' });
-        if (!s) { s = crearSala(cruce.arma, { mapa: cruce.mapa }); s.torneo = cruce; }
+        if (!s) { s = crearSala(cruce.arma, { mapa: cruce.mapa, eleccion: m.eleccion === true }); s.torneo = cruce; }
         entrarSala(s, con, m);
         break;
       }
@@ -533,6 +534,10 @@ export function crearServidor({
       }
       case 'ent':
         if (sala && Array.isArray(m.e)) for (const e of m.e.slice(0, 20)) sala.duelo.entrada(con.id, e);
+        break;
+      case 'elegir': sala?.duelo.elegir(con.id, m); break; // bando, personaje y «Listo» en la sala
+      case 'iniciar': // sala privada 2 vs 2 que parte con tres
+        if (sala && !sala.publica && !sala.torneo && sala.duelo.iniciarConTres(con.id)) registro(`[sala ${sala.codigo}] ${con.id} inicia con 3 jugadores`);
         break;
       case 'listo': sala?.duelo.marcarListo(con.id, m.rival); break;
       case 'carga_estado': {

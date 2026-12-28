@@ -60,6 +60,41 @@ test('al reemplazar a un jugador se conserva el puesto libre y se exige la nueva
   assert.equal(d.resultado.tipo, 'abandono');
 });
 
+test('una sala 2 vs 2 puede partir con tres si lo pide quien la creó', () => {
+  const nuevo = () => new Duelo({ mapa: MAPAS.dubai, equipos: true });
+  const d = nuevo();
+  for (const id of ['a1', 'b1']) d.agregar({ id });
+  assert.equal(d.iniciarConTres('a1'), false, 'con dos todavía no');
+  d.agregar({ id: 'a2' });
+  d.paso();
+  assert.equal(d.fase, 'espera', 'con tres no parte solo');
+  assert.equal(d.iniciarConTres('b1'), false, 'solo quien creó la sala');
+  assert.equal(d.iniciarConTres('a1'), true);
+  assert.throws(() => d.agregar({ id: 'tarde' }), /sala_llena/);
+  for (let i = 0; i < RED.hz * 10 && d.fase !== 'jugando'; i++) d.paso();
+  assert.equal(d.fase, 'jugando');
+  assert.deepEqual(d.instantanea().jugadores.map(j => j.lado), ['A', 'B', 'A']);
+  assert.equal(d.instantanea().cupo, 3);
+  d.terminar({ tipo: 'victoria', ganador: 'A' });
+  for (const id of ['a1', 'b1', 'a2']) d.pedirRevancha(id);
+  assert.equal(d.fase, 'previa', 'la revancha la votan los tres');
+
+  // Si alguien sale mientras se prepara la arena, la sala vuelve a tener cuatro puestos.
+  const e = nuevo();
+  for (const id of ['a1', 'b1', 'a2']) e.agregar({ id, requiereCarga: true });
+  e.iniciarConTres('a1');
+  e.desconectar('b1');
+  assert.equal(e.cupo, 4);
+  assert.equal(e.completa, false);
+  assert.equal(e.agregar({ id: 'b2', requiereCarga: true }).lado, 'B');
+  assert.equal(e.agregar({ id: 'b3', requiereCarga: true }).lado, 'B');
+  assert.equal(e.completa, true);
+
+  const uno = new Duelo({ mapa: MAPAS.dubai });
+  uno.agregar({ id: 'x' });
+  assert.equal(uno.iniciarConTres('x'), false);
+});
+
 test('la ronda termina al caer todo el lado, el equipo suma sus victorias y los cuatro votan revancha', () => {
   const mapa = { cajas: [], apariciones: { A: { x: 0, z: 10, yaw: 0 }, B: { x: 0, z: -10, yaw: Math.PI } } };
   const d = new Duelo({ mapa, equipos: true, semilla: 3 });

@@ -46,6 +46,47 @@ async function montar(opciones = {}) {
   return { srv, puerto, api };
 }
 
+test('sala privada 2 vs 2 con tres jugadores: parte cuando inicia quien la creó y queda en el historial', async () => {
+  const { srv, puerto, api } = await montar();
+  const clientes = [];
+  try {
+    const fichas = [], cuentas = [];
+    for (let i = 0; i < 3; i++) {
+      cuentas.push((await api('registro', { alias: 'Trio' + i, correo: 'trio' + i + '@prueba.cl', clave: 'clave-prueba-123' })).token);
+      const c = new Cliente(puerto);
+      clientes.push(c);
+      await c.abierto;
+      const datos = { mapa: 'napoles', sesion: cuentas[i], carga: true };
+      c.enviar(i ? { ...datos, t: 'unir', codigo: fichas[0].codigo } : { ...datos, t: 'crear', equipos: true });
+      fichas.push(await c.esperar(m => m.t === 'sala'));
+    }
+    const { codigo } = fichas[0], { duelo } = srv.salas.get(codigo);
+    clientes[1].enviar({ t: 'iniciar' });
+    clientes[1].enviar({ t: 'ping', c: 1 });
+    await clientes[1].esperar(m => m.t === 'pong');
+    assert.equal(duelo.cupo, 4);
+    clientes[0].enviar({ t: 'iniciar' });
+    await clientes[2].esperar(m => m.t === 'estado' && m.cupo === 3);
+    const tarde = new Cliente(puerto);
+    clientes.push(tarde);
+    await tarde.abierto;
+    tarde.enviar({ t: 'unir', codigo });
+    await tarde.esperar(m => m.t === 'error' && m.motivo === 'sala_llena');
+    for (const [i, rival] of [1, 0, 1].entries()) clientes[i].enviar({ t: 'listo', rival: fichas[rival].id });
+    await Promise.all(clientes.slice(0, 3).map(c => c.esperar(m => m.t === 'estado' && m.fase === 'jugando', 6000)));
+    duelo.terminar({ tipo: 'victoria', ganador: 'B' });
+    await clientes[0].esperar(m => m.t === 'estado' && m.fase === 'fin_duelo');
+    const solo = (await api('duelos', undefined, cuentas[1])).duelos[0], par = (await api('duelos', undefined, cuentas[0])).duelos[0];
+    assert.equal(solo.rival, 'Trio0 + Trio2');
+    assert.equal(solo.resultado, 'victoria');
+    assert.equal(par.rival, 'Trio1');
+    assert.equal(par.resultado, 'derrota');
+  } finally {
+    await Promise.all(clientes.map(c => c.cerrar()));
+    await srv.cerrar();
+  }
+});
+
 test('sala privada 2 vs 2: cuatro conexiones, bajas por equipo e historial sin premios ni apuestas', async () => {
   const { srv, puerto, api } = await montar();
   const clientes = [];
