@@ -3,7 +3,8 @@ import { materialUniforme } from './uniforme.js';
 // Manos anatómicas con dedos articulados sobre la empuñadura y el guardamanos, antebrazos con manga y pliegues.
 // Encuadre: fusil abajo a la derecha, con la boca lejos del centro de la pantalla.
 import * as THREE from 'three';
-import { crearCuchillo, crearArma, teñirArma } from './arma.js';
+import { crearCuchillo, crearArma, crearCartucho, teñirArma } from './arma.js';
+import { poseCerrojo, CERROJO } from '../cerrojo.js';
 import { colorAspecto } from '../progreso.js';
 import { crearMano } from './manos.js';
 import { agarrarArma, agarrarCuchillo, apuntarPulgar, AJUSTE_AGARRE } from './agarre.js';
@@ -23,6 +24,8 @@ export const ENCUADRE = {
   cadera: new THREE.Vector3(0.205, -0.126, -0.49),
   rot: new THREE.Vector3(0.045, 0.055, -0.075),
   mira: new THREE.Vector3(0, -0.12, -0.37),
+  // Al accionar el cerrojo: giro (x, y, z) y desplazamiento que se suman a la cadera.
+  cerrojo: [0.22, -0.42, 0.8, -0.05, -0.055, 0],
   // Dirección muñeca → codo de cada antebrazo (el codo queda fuera de cuadro).
   codoDer: new THREE.Vector3(0.35, -0.75, 0.55),
   codoIzq: new THREE.Vector3(-0.72, -0.42, 0.5),
@@ -47,6 +50,14 @@ export function poseGolpe(golpe, fase) {
 // Mano izquierda con el cuchillo (marco de la cámara): dedos hacia adelante y abajo, palma hacia la derecha, pulgar arriba.
 const GUARDIA_IZQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
   new THREE.Vector3(0, -0.894, 0.447), new THREE.Vector3(0, 0.447, 0.894), new THREE.Vector3(-1, 0, 0)));
+
+// Mano derecha en el cerrojo (marco de la cámara): dedos hacia arriba y palma hacia el rifle.
+const DEDOS_CERROJO = new THREE.Vector3(0, -0.106, -0.03);
+const MANO_CERROJO = (() => {
+  const dedos = new THREE.Vector3(-0.3, 0.88, -0.36).normalize(), palma = new THREE.Vector3(-0.85, -0.2, -0.3);
+  const y = dedos.clone().negate(), z = palma.addScaledVector(dedos, -palma.dot(dedos)).normalize().negate();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+})();
 
 // Punto bajo la base del cargador, en el marco del arma: centro de sus vértices más bajos, 1 cm por debajo.
 function baseCargador(arma) {
@@ -118,6 +129,8 @@ export class BrazosPrimeraPersona {
     this.t = 0; this.fase = 0; this.tendido = 0; this.ritmo = 0; this.retroceso = 0; this.apuntar = 0; this.tGatillo = 0;
     this.balanceo = new THREE.Vector2(); this.recarga = -1; this.duracionRecarga = 2.3; this.subida = 1; this.tDestello = 0;
     this.tCorte = 0;
+    this.tCerrojo = -1;
+    this.vaina = null; // la que va saltando
     this.duracionCorte = 1;
     this.golpe = 'rapido';
   }
@@ -217,9 +230,80 @@ export class BrazosPrimeraPersona {
   }
 
   // fuerza: empuje visual de cada arma (pistola suave, francotirador fuerte).
-  disparar(fuerza = 1) { this.retroceso = fuerza; this.tDestello = 0.045; this.tGatillo = 0.07; this.destello.material.rotation = Math.random() * 6; }
-  recargar(d = 2.3) { this.recarga = 0; this.duracionRecarga = d; }
-  sacar() { this.subida = 0; this.recarga = -1; this.tCorte = 0; }
+  disparar(fuerza = 1) {
+    this.tCerrojo = this.armaPrincipal === 'sniper' ? 0 : -1;
+    this.vainaPendiente = this.tCerrojo === 0;
+    this.retroceso = fuerza; this.tDestello = 0.045; this.tGatillo = 0.07; this.destello.material.rotation = Math.random() * 6;
+  }
+  recargar(d = 2.3) { this.soltarCerrojo(); this.recarga = 0; this.duracionRecarga = d; }
+  sacar() { this.soltarCerrojo(); this.subida = 0; this.recarga = -1; this.tCorte = 0; }
+
+  // Mientras acciona el cerrojo baja el visor: así se ve saltar la vaina y entrar la bala siguiente.
+  get cerrojando() { return this.tCerrojo >= CERROJO.baja && this.tCerrojo < CERROJO.cierra; }
+
+  soltarCerrojo() {
+    if (this.tCerrojo < 0) return;
+    this.tCerrojo = -1;
+    this.moverCerrojo(0);
+  }
+
+  // Palanca arriba, atrás (salta la vaina), adelante (entra la bala nueva) y abajo, con la mano derecha en el pomo.
+  moverCerrojo(dt) {
+    const c = this.fusil.cerrojo;
+    if (this.tCerrojo >= 0) this.tCerrojo += dt;
+    const p = poseCerrojo(this.tCerrojo);
+    this.pesoCerrojo = c ? p.mano : 0;
+    if (this.tCerrojo >= 0 && !p.activo) this.tCerrojo = -1;
+    if (this.vainaPendiente && this.tCerrojo >= CERROJO.atras) { this.vainaPendiente = false; this.saltarVaina(); }
+    if (!c) return p;
+    c.grupo.rotation.z = p.giro * 1.15;
+    c.grupo.position.z = c.z + p.atras * 0.085;
+    c.ventana.visible = p.atras > 0.04;
+    c.vaina.visible = p.vaina;
+    c.vaina.position.z = c.z + 0.004 * p.atras;
+    c.bala.visible = p.bala > 0;
+    c.bala.position.z = c.z + 0.012 - 0.05 * p.bala;
+    const { mano, soporte, baseMano, rotMano } = this.manos.der;
+    mano.grupo.position.copy(baseMano);
+    mano.grupo.quaternion.copy(rotMano);
+    if (p.mano > 0) {
+      // Los dedos toman el pomo desde abajo y a la derecha: el antebrazo no tapa la ventana de expulsión.
+      this.raiz.updateMatrixWorld(true);
+      const aSoporte = soporte.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const giro = aSoporte.multiply(this.camara.getWorldQuaternion(new THREE.Quaternion())).multiply(MANO_CERROJO);
+      const pomo = soporte.worldToLocal(c.grupo.localToWorld(c.pomo.clone())).sub(DEDOS_CERROJO.clone().applyQuaternion(giro));
+      mano.grupo.quaternion.slerp(giro, p.mano);
+      mano.grupo.position.lerp(pomo, p.mano);
+    }
+    const tomado = p.mano > 0.5;
+    if (tomado !== !!this.manoEnCerrojo) {
+      this.manoEnCerrojo = tomado;
+      if (tomado) mano.pose('puno'); else mano.aplicar(this.poseAgarre.der);
+    }
+    return p;
+  }
+
+  saltarVaina() {
+    this.vaina ??= crearCartucho(false);
+    this.camara.add(this.vaina);
+    this.raiz.updateMatrixWorld(true);
+    const c = this.fusil.cerrojo, desde = c ? c.vaina.getWorldPosition(new THREE.Vector3()) : this.fusil.cargador.getWorldPosition(new THREE.Vector3());
+    this.vaina.position.copy(this.camara.worldToLocal(desde));
+    this.vaina.rotation.set(0.2, 0.3, 0);
+    this.vaina.visible = true;
+    this.vuelo = { t: 0, v: new THREE.Vector3(0.42 + Math.random() * 0.12, 1.05 + Math.random() * 0.15, 0.12), giro: [9 + Math.random() * 5, 13 + Math.random() * 6] };
+  }
+
+  volarVaina(dt) {
+    const e = this.vuelo;
+    if (!e) return;
+    e.t += dt;
+    e.v.y -= 4.6 * dt;
+    this.vaina.position.addScaledVector(e.v, dt);
+    this.vaina.rotation.x += e.giro[0] * dt;
+    this.vaina.rotation.y += e.giro[1] * dt;
+    if (e.t > 0.9) { this.vaina.visible = false; this.vuelo = null; }
+  }
   mover(dx, dy) { this.balanceo.x += dx; this.balanceo.y += dy; }
 
   // Lanzamiento de una granada: el mismo arco del golpe rápido del cuchillo.
@@ -231,6 +315,7 @@ export class BrazosPrimeraPersona {
   // arma: 'fusil', 'cuchillo', 'humo' o 'cegadora' (las granadas usan la mano del cuchillo).
   equipar(arma) {
     if (this.arma === arma) return;
+    this.soltarCerrojo();
     const granada = arma === 'humo' || arma === 'cegadora';
     for (const p of this.piezasCuchillo) p.visible = !granada;
     this.granada.grupo.visible = granada;
@@ -303,12 +388,13 @@ export class BrazosPrimeraPersona {
     const arma = e.granada ? e.granada : e.arma === 'cuchillo' ? 'cuchillo' : 'fusil';
     this.equipar(arma);
     this.t += dt;
+    this.volarVaina(dt);
     // Asomado: el arma se ladea con la cámara del mundo y se corre hacia el lado (el tiro sale de ahí).
     const inc = e.inclinacion || 0;
     this.camara.aspect = e.aspecto;
     this.camara.updateProjectionMatrix();
     const m4 = this.armaPrincipal === 'm4a1';
-    this.apuntar = lerp(this.apuntar, e.apuntando && arma === 'fusil' ? 1 : 0, 1 - Math.exp(-dt * (m4 ? 17 : 14)));
+    this.apuntar = lerp(this.apuntar, e.apuntando && arma === 'fusil' && !this.cerrojando ? 1 : 0, 1 - Math.exp(-dt * (m4 ? 17 : 14)));
     this.subida = Math.min(1, this.subida + dt * 2.5);
     this.retroceso = Math.max(0, this.retroceso - dt * 9);
     this.balanceo.multiplyScalar(Math.exp(-dt * 10));
@@ -355,11 +441,18 @@ export class BrazosPrimeraPersona {
     const giroRetroceso = this.retroceso * (m4 ? lerp(0.058, 0.023, a) : 0.06);
     f.rotation.set(lerp(R.x, 0, a) + giroRetroceso + (1 - suave(this.subida)) * -0.6, lerp(R.y, 0, a) + this.balanceo.x * 0.002 * sway, lerp(R.z, 0, a));
 
+    // Cerrojo: el rifle se ladea para mostrar la ventana de expulsión.
+    const acciona = poseCerrojo(this.tCerrojo).mano;
+    const [rx, ry, rz, px, py, pz] = ENCUADRE.cerrojo;
+    f.rotation.x += acciona * rx; f.rotation.y += acciona * ry; f.rotation.z += acciona * rz;
+    f.position.x += acciona * px; f.position.y += acciona * py; f.position.z += acciona * pz;
+    this.moverCerrojo(dt);
+
     // Dedo en el gatillo.
     this.tGatillo -= dt;
     const md = this.manos.der.mano;
     const [i0, i1, i2] = this.indiceBase, apretar = this.tGatillo > 0 ? 1 : 0;
-    md.curvar('indice', i0 + 0.08 * apretar, i1 + 0.22 * apretar, i2 + 0.12 * apretar);
+    if (!this.manoEnCerrojo) md.curvar('indice', i0 + 0.08 * apretar, i1 + 0.22 * apretar, i2 + 0.12 * apretar);
 
     // Recarga: la mano izquierda baja al cargador, lo saca, toma otro y lo inserta.
     const izq = this.manos.izq;
@@ -422,6 +515,9 @@ export class BrazosPrimeraPersona {
     const eje = ARRIBA.clone().applyQuaternion(giro);
     // Al apuntar los antebrazos van según el encuadre (abajo y afuera) para no tapar la vista.
     const k = this.arma === 'cuchillo' ? 0 : this.sigueMano * (1 - this.apuntar);
+    // Con la mano en el cerrojo la muñeca se dobla: la manga se ensancha un poco para cubrir el puño del guante.
+    const ancho = lado === 'der' ? 1 + 0.2 * (this.pesoCerrojo ?? 0) : 1;
+    ante.scale.set(ancho, 1, ancho);
     const dir = eje.multiplyScalar(k).addScaledVector(direccion.clone().normalize(), 1 - k).normalize();
     const codo = muneca.clone().addScaledVector(dir, LARGO_ANTEBRAZO - 0.012);
     ante.position.copy(codo);

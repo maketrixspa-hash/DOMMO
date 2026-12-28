@@ -11,6 +11,7 @@ import { teclaDe } from './entrada/teclado.js';
 import * as THREE from 'three';
 import { JUGADOR, DUELO, CUCHILLO, armaPorId, rayosDeDisparo } from '../../shared/constantes.js';
 import { danoCaida, tocaJugador, pasoFisico, alturaOjos, puntoOjos } from '../../shared/fisica.js';
+import { balaCerca } from './balaCerca.js';
 import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, frenarPorImpacto } from '../../shared/jugador.js';
 import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
 import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
@@ -597,7 +598,7 @@ export class Juego {
     const cambiarArma = this.cicloArma(e.consumir('cambiarArma'));
     const apuntar = e.mantener.apuntar && !this.granadaEnMano;
     const [dy, dp] = e.tomarMirada();
-    const zoom = apuntar && !cambiarArma && puedeApuntar(yo) ? armaPorId(yo.armaPrincipal).zoom : 1;
+    const zoom = apuntar && !cambiarArma && !this.brazos.cerrojando && puedeApuntar(yo) ? armaPorId(yo.armaPrincipal).zoom : 1;
     s.yaw += dy * zoom;
     s.pitch = Math.max(-1.45, Math.min(1.45, s.pitch + dp * zoom));
     this.brazos.mover(dy * 600, dp * 600);
@@ -709,6 +710,11 @@ export class Juego {
 
   // Desde dónde se ve y se oye: el jugador o, en 2 vs 2 al caer, el compañero que se está mirando.
   oyente() { return this.yo.estado; }
+  // Un tiro rival que pasa muy cerca de la cabeza sin dar se oye cruzar por ese oído.
+  silbarBala(origen, fin) {
+    const s = this.oyente(), paso = balaCerca(origen, fin, puntoOjos(s), s === this.yo.estado ? this.yawMirada ?? s.yaw : s.yaw);
+    if (paso) this.audio.silbido?.(paso);
+  }
 
   audioTapado(x, y, z) {
     const s = this.oyente();
@@ -915,6 +921,7 @@ export class Juego {
       this.modeloRival.disparar();
       this.destelloBoca(new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...d), 0.7));
       this.trazadora(new THREE.Vector3(...sumar(origen, d, 0.7)), golpe?.punto ?? sumar(origen, d, armaPorId(r.arma).alcance));
+      if (golpe?.tipo !== 'jugador') this.silbarBala(origen, golpe?.punto ?? sumar(origen, d, armaPorId(r.arma).alcance));
       this.impactarMadera(golpe ?? {});
       if (golpe?.tipo === 'mundo') this.impactoMundo(golpe.punto, golpe.n, golpe.caja);
       this.audio.disparo(distancia, (Math.cos(objetivo.yaw) * -dx + Math.sin(objetivo.yaw) * dz) / Math.max(1,distancia), r.arma);
@@ -1333,7 +1340,7 @@ export class Juego {
     }
     const aspecto = w / Math.max(1, h);
     const telescopica = this.yo.vivo && !this.vistaPlano && this.apuntando && this.yo.arma !== 'cuchillo'
-      && this.yo.armaPrincipal === 'sniper' && this.brazos.apuntar > 0.75;
+      && this.yo.armaPrincipal === 'sniper' && this.brazos.apuntar > 0.75 && !this.brazos.cerrojando;
 
     // Rival.
     const r = this.rival.estado, mr = this.modeloRival;
@@ -1357,7 +1364,7 @@ export class Juego {
     // Asomado, la cámara se ladea un poco hacia el lado.
     const deslizando = s.barrida > 0 ? Math.sin(Math.PI * Math.min(1, s.barrida / JUGADOR.duracionBarrida)) : 0;
     this.camara.rotation.set(pitch, yaw, this.yo.vivo ? -(s.inclinacion || 0) * .14 - deslizando * .045 : 0);
-    const fovObjetivo = this.apuntando ? this.opciones.fov * armaPorId(this.yo.armaPrincipal).zoom : this.opciones.fov;
+    const fovObjetivo = this.apuntando && !this.brazos.cerrojando ? this.opciones.fov * armaPorId(this.yo.armaPrincipal).zoom : this.opciones.fov;
     this.camara.fov += (fovObjetivo - this.camara.fov) * Math.min(1, dt * 14);
     this.camara.aspect = aspecto;
     this.camara.updateProjectionMatrix();

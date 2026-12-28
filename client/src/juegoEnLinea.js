@@ -293,7 +293,7 @@ export class JuegoEnLinea extends Juego {
       this.vistaCompanero.brazos.subida = 1;
       this.hud.centro('', 0);
     }
-    const v = this.vistaCompanero, zoom = sim.apuntando && sim.arma !== 'cuchillo' ? armaPorId(sim.armaPrincipal).zoom : 1;
+    const v = this.vistaCompanero, zoom = sim.apuntando && sim.arma !== 'cuchillo' && !v.brazos.cerrojando ? armaPorId(sim.armaPrincipal).zoom : 1;
     v.y += (y - v.y) * (1 - Math.exp(-16 * dt)); // suaviza escalones y agacharse, como en la vista propia
     v.fov += (this.opciones.fov * zoom - v.fov) * Math.min(1, dt * 14);
     this.camara.position.set(x, v.y, z);
@@ -366,7 +366,7 @@ export class JuegoEnLinea extends Juego {
     const [dy, dp] = e.tomarMirada();
     const cambiarArma = this.cicloArma(!this.entradaBloqueada && e.consumir('cambiarArma'));
     const apuntar = !this.entradaBloqueada && e.mantener.apuntar && !this.granadaEnMano;
-    const zoom = apuntar && !cambiarArma && puedeApuntar(this.yo) ? armaPorId(this.yo.armaPrincipal).zoom : 1;
+    const zoom = apuntar && !cambiarArma && !this.brazos.cerrojando && puedeApuntar(this.yo) ? armaPorId(this.yo.armaPrincipal).zoom : 1;
     pasoRetroceso(this.retro, this.yo.armaPrincipal, PASO);
     if (!this.entradaBloqueada) {
       this.yawMirada += dy * zoom;
@@ -598,7 +598,9 @@ export class JuegoEnLinea extends Juego {
       const fin = impacto?.punto ?? origen.map((v, i) => v + dir[i] * armaPorId(arma).alcance);
       const desde = id === this.id || (this.viendo && remoto === this.viendo) ? this.bocaPropia() : new THREE.Vector3(...origen).addScaledVector(new THREE.Vector3(...dir), 0.7);
       this.trazadora(desde, fin);
-      if (remoto && !remoto.aliado && !perdigon) this.balaCerca(origen, fin);
+      // La bala pasa por el oído de quien se está viendo: uno mismo o, al caer, el compañero.
+      const oyeId = this.viendo ? [...this.remotos].find(([, r]) => r === this.viendo)?.[0] : this.id;
+      if (remoto && !remoto.aliado && (this.yo.vivo || this.viendo) && !(impacto?.tipo === 'jugador' && impacto.id === oyeId)) this.silbarBala(origen, fin);
     }
     if (!impacto) return;
     this.impactarMadera(impacto);
@@ -608,15 +610,6 @@ export class JuegoEnLinea extends Juego {
       this.impactoMundo(impacto.punto, impacto.n, impacto.caja);
       this.audio.impactoPared(...this.posicionAudio(impacto.punto[0], impacto.punto[2]));
     }
-  }
-
-  // Un tiro rival que pasa a menos de 1,6 m de la cabeza sin dar se oye silbar.
-  balaCerca(origen, fin) {
-    const o = puntoOjos(this.oyente()), d = fin.map((v, i) => v - origen[i]), largo2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-    const k = largo2 ? ((o[0] - origen[0]) * d[0] + (o[1] - origen[1]) * d[1] + (o[2] - origen[2]) * d[2]) / largo2 : 0;
-    if (k <= 0 || k >= 1 || k * k * largo2 < 36) return; // detrás, no llegó hasta aquí o disparó muy cerca
-    const p = origen.map((v, i) => v + d[i] * k);
-    if (Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) < 1.6) this.audio.silbido?.(this.posicionAudio(p[0], p[2])[1]);
   }
 
   finAutoritativo(fin) {

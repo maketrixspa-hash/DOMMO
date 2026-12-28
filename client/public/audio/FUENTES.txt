@@ -73,3 +73,5 @@ Freesound (versión MP3 pública)
 - https://freesound.org/s/796094/ · Guinamun · quejido mujer
 - https://freesound.org/s/697881/ · alexdarek · paso tunel tren
 - https://freesound.org/s/804984/ · Alpaca_Audio · paso baldosa
+
+francotirador.wav: mezcla propia de Tikka W_29P y W_24P y Mosin Nagant M_26P (Free Firearm Sound Library, CC0).

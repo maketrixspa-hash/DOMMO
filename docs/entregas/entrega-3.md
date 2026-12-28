@@ -5,6 +5,15 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Balas que pasan cerca, francotirador más potente y cerrojo · 28 de diciembre de 2026
+
+Publicado en Vercel y en el servidor del PC.
+
+- **Balas cercanas.** Una bala rival que pasa a menos de 2,2 m de la cabeza silba en el oído del lado por donde pasa, más fuerte mientras más cerca. No suena si choca antes, si impacta al jugador, si disparan a menos de 4 m ni con balas de compañeros. Funciona en línea y contra el bot (`client/src/balaCerca.js`, `Audio.silbido`).
+- **Disparo de francotirador.** Mezcla propia de grabaciones CC0 de rifles de cerrojo (`francotirador.wav`, fuentes en `FUENTES.txt`). Medido en el juego: unos 13 dB sobre la M4 y 11 dB sobre la AK en los primeros 0,3 s, con cola larga y sin saturar (pico 0,58). También se oye más de lejos.
+- **Cerrojo.** Tras cada tiro la mano derecha levanta y corre la palanca, salta la vaina y entra la bala nueva (`client/src/cerrojo.js`, `render/arma.js`, `render/brazos.js`). Termina a los 1,04 s, antes del tiro siguiente (1,15 s): no cambia la cadencia ni el daño. El visor baja unos 0,6 s y vuelve solo si se sigue apuntando.
+- **Comprobado** con pruebas automáticas, fotos de la animación y navegadores reales en práctica y en línea. Falta escucharlo con audífonos y probarlo en un teléfono.
+
 ### Mapa y arma dentro de la sala, e invitar amigos con «+» · 28 de diciembre de 2026
 
 **Publicado el 28 de diciembre de 2026** (`06beab1`) en https://dommo-three.vercel.app, con el servidor del PC reiniciado. En línea se comprobó una sala entre dos invitados sin cuenta: crear, unirse y ver al instante el cambio de mapa y arma. La invitación entre amigos se probó en el servidor local, no en línea, porque necesita dos cuentas.

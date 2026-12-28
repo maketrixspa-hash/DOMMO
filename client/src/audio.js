@@ -3,9 +3,11 @@ import { crearQuejido } from './quejido.js';
 // quedan de respaldo mientras el banco carga o si no se pudo bajar.
 import { BANCO } from './bancoSonidos.js';
 import { crearMusica } from './musica.js';
+import { CERROJO } from './cerrojo.js';
 
 const ARCHIVOS = {
   disparo: 'm4a1.wav',
+  sniper: 'francotirador.wav',
   inicio: 'radio-inicio.wav',
   headshot: 'radio-headshot.wav',
 };
@@ -38,11 +40,12 @@ export const ALCANCE = {
   cuchillo: { lleno: 1.5, max: 12, curva: 1.5, filtro: 300 },
   recarga: { lleno: 1.5, max: 14, curva: 1.4, filtro: 320 }, // la recarga del rival se oye solo de cerca
   disparo: { referencia: 7, filtro: 0 }, // el disparo trae su propio filtro por distancia
+  disparo_grande: { referencia: 10, filtro: 0 }, // el francotirador retumba en todo el mapa
 };
 
 // Volumen de las grabaciones (vienen niveladas), calibrado con los efectos que reemplazan.
-const NIVEL = { disparo: .9, casquillo: .12, cuchillo: .32, recarga: .34, vacio: .24, paso: .5, rebote: .35, rotura: .5, puerta: .22, humo: .3, estallido: 1.5,
-  explosion: 1.15, balazo: 1.1, quejido: 1.35, desplome: .4, silbido: .4 };
+const NIVEL = { disparo: .9, sniper: 1, cerrojo: 1.3, casquillo: .12, cuchillo: .32, recarga: .34, vacio: .24, paso: .5, rebote: .35, rotura: .5, puerta: .22, humo: .3, estallido: 1.5,
+  explosion: 1.15, balazo: 1.1, quejido: 1.35, desplome: .4, silbido: 1 };
 const NIVEL_ARMA = { ak47: 1.12, pistola: .95, subfusil: .85, escopeta: 1.3 };
 // Cada piso conserva su carácter: el pasto y la tierra delatan menos que la grava, la chapa o el vidrio.
 const NIVEL_PASO = { tierra: .5, pasto: .48, nieve: .55, hormigon: .64, baldosa: .62, madera: .82, metro: .74, metal: .74, grava: .76, agua: .84, chapa: 1.4 };
@@ -338,16 +341,18 @@ export class Audio {
 
   disparo(distancia = 0, pan = 0, id = 'm4a1', tapado = false) {
     if (!this.ctx) return;
-    const s = this.salida(distancia, pan, 'disparo', tapado);
+    const sniper = id === 'sniper', s = this.salida(distancia, pan, sniper ? 'disparo_grande' : 'disparo', tapado);
     if (!s) return;
     const lejos = Math.min(1, distancia / 50);
-    if (this.real('disparo_' + id, s, { ganancia: NIVEL.disparo * (NIVEL_ARMA[id] ?? 1), variar: .025, frecuencia: distancia > 2 ? 10000 - lejos * 8200 : null })) {
+    const grande = sniper && this.muestras.sniper;
+    if (grande) this.reproducir(grande, s, { ganancia: NIVEL.sniper, velocidad: .985 + Math.random() * .03, frecuencia: distancia > 2 ? 14000 - lejos * 10500 : null });
+    if (grande || this.real('disparo_' + id, s, { ganancia: NIVEL.disparo * (NIVEL_ARMA[id] ?? 1), variar: .025, frecuencia: distancia > 2 ? 10000 - lejos * 8200 : null })) {
       // De cerca se oye también el mecanismo y el casquillo al caer.
       if (distancia < 9 && !tapado) {
         const cerca = 1 - distancia / 9;
         if (id === 'escopeta') this.real('corredera', s, { ganancia: .5 * cerca, demora: .3 });
-        if (id === 'sniper') this.real('cerrojo', s, { ganancia: .5 * cerca, demora: .38 });
-        if (CASQUILLOS[id]) this.real(CASQUILLOS[id], s, { ganancia: NIVEL.casquillo * cerca, demora: (id === 'sniper' ? .95 : .42) + Math.random() * .1 });
+        if (sniper) this.real('cerrojo', s, { ganancia: NIVEL.cerrojo * cerca, demora: CERROJO.abre, variar: .015 });
+        if (CASQUILLOS[id]) this.real(CASQUILLOS[id], s, { ganancia: NIVEL.casquillo * cerca, demora: (sniper ? .95 : .42) + Math.random() * .1 });
       }
       return;
     }
@@ -561,9 +566,25 @@ export class Audio {
     if (s) this.real('desplome', s, { ganancia: NIVEL.desplome, demora: .32 });
   }
 
-  // Bala que pasa al lado de la cabeza sin dar.
-  silbido(pan = 0) {
-    if (this.ctx) this.real('silbido', this.salida(1, pan, 'impacto'), { ganancia: NIVEL.silbido });
+  // Bala que pasa al lado de la cabeza sin dar: chasquido y zumbido que cruzan el oído por donde pasó (ver balaCerca.js).
+  // No usa salida(): esa centra lo que suena muy cerca, y aquí lo importante es el lado.
+  silbido({ cerca, pan }) {
+    const t = this.ctx?.currentTime;
+    if (t === undefined || t - (this.ultimoSilbido ?? -1) < .045) return; // perdigones y ráfagas: uno a la vez
+    this.ultimoSilbido = t;
+    const g = this.ctx.createGain(), nivel = .3 + .7 * cerca;
+    g.gain.value = nivel;
+    if (this.ctx.createStereoPanner) {
+      const p = this.ctx.createStereoPanner(), [llega, pasa, seVa] = pan.map((x) => Math.max(-.95, Math.min(.95, x)));
+      p.pan.setValueAtTime(llega, t);
+      p.pan.linearRampToValueAtTime(pasa, t + .06);
+      p.pan.linearRampToValueAtTime(seVa, t + .34);
+      g.connect(p); p.connect(this.efectos);
+    } else g.connect(this.efectos);
+    if (this.envioEco) g.connect(this.envioEco);
+    if (this.real('silbido', g, { ganancia: NIVEL.silbido, velocidad: .94 + .14 * cerca })) return;
+    this.rafaga(g, t, .05, { frec: 5200, tipo: 'highpass', ganancia: .5, caida: .03 });
+    this.rafaga(g, t + .03, .3, { frec: 3600, tipo: 'bandpass', q: 2.2, ganancia: .55, caida: .24 });
   }
 
   aviso(tipo = 'inicio') {

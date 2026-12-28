@@ -224,6 +224,60 @@ function crearM4A1() {
   });
 }
 
+// Cerrojo móvil del francotirador en primera persona. En el GLB la palanca viene unida al cajón: se separan sus
+// triángulos y se arman el cilindro que corre por dentro, la ventana abierta y el cartucho que se ve en ella.
+const EJE_ANIMA = 0.043;
+const piezasSeparadas = new WeakMap();
+function separarPalanca(geo) {
+  if (piezasSeparadas.has(geo)) return piezasSeparadas.get(geo);
+  const p = geo.attributes.position, n = geo.index?.count ?? p.count, palanca = [], resto = [];
+  const v = (i) => (geo.index ? geo.index.getX(i) : i);
+  for (let i = 0; i < n; i += 3) {
+    const t = [v(i), v(i + 1), v(i + 2)];
+    (t.some((k) => p.getX(k) > 0.02) ? palanca : resto).push(...t);
+  }
+  const con = (indice) => { const g = geo.clone(); g.setIndex(indice); return g; };
+  const r = palanca.length ? { palanca: con(palanca).translate(0, -EJE_ANIMA, 0), resto: con(resto) } : null;
+  piezasSeparadas.set(geo, r);
+  return r;
+}
+let cartucho = null;
+export function crearCartucho(conBala = true) {
+  cartucho ??= {
+    laton: new THREE.MeshStandardMaterial({ color: 0xd6a548, metalness: .55, roughness: .3, emissive: 0x3a2508 }),
+    cobre: new THREE.MeshStandardMaterial({ color: 0xa85f35, metalness: .5, roughness: .35, emissive: 0x1c0d05 }),
+    vaina: new THREE.LatheGeometry([[0, .029], [.0068, .029], [.0068, .0265], [.0058, .0255], [.0066, .024], [.0061, -.018], [.0044, -.024], [.0044, -.031]].map(([r, y]) => new THREE.Vector2(r, y)), 14).rotateX(Math.PI / 2),
+    bala: new THREE.LatheGeometry([[.0043, -.03], [.0043, -.038], [.0026, -.049], [0, -.055]].map(([r, y]) => new THREE.Vector2(r, y)), 12).rotateX(Math.PI / 2),
+  };
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(cartucho.vaina, cartucho.laton));
+  if (conBala) g.add(new THREE.Mesh(cartucho.bala, cartucho.cobre));
+  return g;
+}
+function conCerrojo(rifle) {
+  const cajon = [], dz = ARMAS_BLENDER.sniper.desplazar;
+  rifle.grupo.traverse((o) => { if (o.isMesh && [o.name, o.parent?.name].some((n) => /^Caj.n_?.*cerrojo/i.test(n ?? ''))) cajon.push(o); });
+  const cerrojo = new THREE.Group();
+  cerrojo.position.set(0, EJE_ANIMA, dz);
+  for (const pieza of cajon) {
+    const r = separarPalanca(pieza.geometry);
+    if (!r) continue;
+    cerrojo.add(new THREE.Mesh(r.palanca, pieza.material));
+    if (r.resto.index.count) pieza.geometry = r.resto; else pieza.visible = false;
+  }
+  if (!cerrojo.children.length) return rifle;
+  cerrojo.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0092, 0.0092, 0.11, 18).rotateX(Math.PI / 2).translate(0, 0, 0.027), mats().brillo));
+  const ventana = new THREE.Mesh(new THREE.CylinderGeometry(0.0189, 0.0189, 0.066, 12, 1, true, Math.PI / 2 + 0.12, 0.86).rotateX(Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x060606, side: THREE.DoubleSide }));
+  ventana.position.set(0, EJE_ANIMA, dz - 0.0025);
+  const vaina = crearCartucho(false), bala = crearCartucho(true);
+  for (const c of [vaina, bala]) c.position.set(0.0135, EJE_ANIMA + 0.0105, dz);
+  ventana.visible = vaina.visible = bala.visible = false;
+  rifle.grupo.add(cerrojo, ventana, vaina, bala);
+  // pomo: dónde lo toma la mano, en el marco del cerrojo.
+  return Object.assign(rifle, { cerrojo: { grupo: cerrojo, z: dz, ventana, vaina, bala, pomo: new THREE.Vector3(0.05, -0.019, 0.054) } });
+}
+
 // Armas modeladas en tools/blender/armas.py (medidas del juego en el GLB). desplazar corre el modelo en z para
 // que la empuñadura quede donde la usan las manos en tercera persona.
 const ARMAS_BLENDER = {
@@ -496,7 +550,7 @@ function crearSniper(detalle) {
 export function teñirArma(modelo, color) {
   if (!color) return modelo;
   const tinte = new THREE.Color(color);
-  modelo.traverse((pieza) => {
+  (modelo.grupo ?? modelo).traverse((pieza) => {
     if (!pieza.isMesh || pieza.material?.transparent) return;
     const lista = Array.isArray(pieza.material) ? pieza.material : [pieza.material];
     const nuevos = lista.map((m) => {
@@ -513,7 +567,10 @@ export function teñirArma(modelo, color) {
 // Modelos de Blender cuando están cargados; si no, las versiones armadas en código.
 export function crearArma(arma, { detalle = 'alto' } = {}) {
   if (arma === 'pistola') return crearDesdeBlender('pistola') ?? crearPistola(detalle);
-  if (arma === 'sniper') return crearDesdeBlender('sniper') ?? crearSniper(detalle);
+  if (arma === 'sniper') {
+    const rifle = crearDesdeBlender('sniper');
+    return rifle ? (detalle === 'alto' ? conCerrojo(rifle) : rifle) : crearSniper(detalle);
+  }
   if (arma === 'ak47') return crearDesdeBlender('ak47') ?? crearAK(detalle);
   if (arma === 'subfusil') return crearSubfusil(detalle);
   if (arma === 'escopeta') return crearEscopeta(detalle);
