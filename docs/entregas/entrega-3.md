@@ -5,6 +5,20 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### La app agregada al inicio del iPhone recuerda la cuenta · 27 de diciembre de 2026
+
+Pedido del usuario: «que cuando se agregue al inicio en el celular que recuerde la cuenta».
+
+- **Causa:** en iPhone, la app agregada al inicio tiene un almacenamiento separado del de Safari y no ve la sesión guardada. En Android con Chrome es el mismo.
+- **Pase de un solo uso:** con la cuenta abierta y «Recordarme» marcado, Safari pide al servidor un pase (`POST /api/pase`) que vence en una hora y se renueva mientras el juego está abierto. `client/src/pase.js` lo deja en la dirección de inicio del manifiesto y, como respaldo, en una cookie y en la caché. Al abrirse, la app lo cambia por su propia sesión (`POST /api/pase/usar`).
+- **Seguridad:** no viajan la clave ni la sesión de Safari. El servidor guarda solo la huella del pase, en memoria. Se anula al usarlo, al cerrar sesión o al cambiar la clave. Un enlace con pase abierto en el navegador se ignora.
+- **Sesión más larga:** dura 90 días desde la última vez que se usó (antes, 30 días fijos desde el ingreso).
+- **Túnel:** `tools/tunel.js` vuelve a levantar el servidor si se cierra, sin cambiar la dirección. Falta probarlo con el túnel real.
+
+**Comprobado imitando un iPhone en Chrome, con almacenamientos separados:** la app entra con la cuenta la primera vez y las siguientes; un pase usado no sirve; el respaldo por cookie funciona; cerrar sesión en Safari borra el pase y no saca a la app. Pasan las 241 pruebas. **Falta probarlo en un iPhone real:** Apple no documenta qué toma iOS al agregar la página al inicio.
+
+**Sin publicar todavía:** necesita reiniciar el servidor del PC.
+
 ### Actualizar la app con un toque y fondo corregido en Vercel · 27 de diciembre de 2026
 
 Pedido del usuario: que el juego se actualice solo y pida permiso, para no tener que eliminar la app con cada cambio.

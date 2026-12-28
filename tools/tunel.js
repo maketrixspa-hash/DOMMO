@@ -1,6 +1,7 @@
 // Jugar en línea desde este PC con baja latencia: levanta el servidor de DOMMO (sirve dist/) y abre un túnel
 // gratuito de Cloudflare (sin cuenta) que le da una dirección https pública. Uso: npm run tunel
 // Puerto: PUERTO (por defecto 8790). Datos de prueba aparte: datos/tunel.json. Ctrl+C cierra todo.
+// Si el servidor se cierra (por un error o para cargar cambios) se levanta de nuevo sin perder la dirección del túnel.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,7 +19,19 @@ if (!existsSync(join(raiz, 'dist', 'index.html'))) {
 }
 const env = { ...process.env, PUERTO: puerto, DOMMO_DATOS: process.env.DOMMO_DATOS || join(raiz, 'datos', 'tunel.json') };
 delete env.VITE_SERVIDOR;
-const servidor = spawn(process.execPath, [join(raiz, 'server', 'servidor.js')], { env, stdio: ['ignore', 'inherit', 'inherit'] });
+let servidor, cerrando = false, caidas = [];
+function levantar() {
+  servidor = spawn(process.execPath, [join(raiz, 'server', 'servidor.js')], { env, stdio: ['ignore', 'inherit', 'inherit'] });
+  servidor.on('exit', (codigo) => {
+    if (cerrando) return;
+    const ahora = Date.now();
+    caidas = [...caidas.filter((t) => ahora - t < 60_000), ahora];
+    if (caidas.length > 4) { console.error('El servidor se cierra una y otra vez: se cierra también el túnel.'); cerrando = true; tunel.kill(); process.exit(codigo || 1); }
+    console.log('  El servidor se cerró: se levanta de nuevo con la misma dirección.');
+    setTimeout(levantar, 1000);
+  });
+}
+levantar();
 const tunel = spawn(cloudflared, ['tunnel', '--no-autoupdate', '--url', `http://localhost:${puerto}`], { stdio: ['ignore', 'pipe', 'pipe'] });
 
 let avisado = false;
@@ -37,10 +50,11 @@ tunel.stdout.on('data', leer);
 tunel.stderr.on('data', leer);
 tunel.on('error', () => {
   console.error('No se encontró cloudflared. Instálalo con: winget install --id Cloudflare.cloudflared -e');
+  cerrando = true;
   servidor.kill();
   process.exit(1);
 });
-const cerrar = () => { tunel.kill(); servidor.kill(); process.exit(0); };
+const cerrar = () => { cerrando = true; tunel.kill(); servidor.kill(); process.exit(0); };
 process.on('SIGINT', cerrar);
 process.on('SIGTERM', cerrar);
-servidor.on('exit', (codigo) => { tunel.kill(); process.exit(codigo ?? 0); });
+tunel.on('exit', (codigo) => { if (cerrando) return; cerrando = true; servidor.kill(); process.exit(codigo ?? 0); });

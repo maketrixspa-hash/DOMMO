@@ -163,6 +163,8 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
     'POST /api/torneo/ausencia': async (req, b) => torneos.ausencia(b.codigo, b.cruce, requerirCuenta(req)),
     'POST /api/registro': async (req, b) => cuentas.registrar(b),
     'POST /api/sesion': async (req, b) => cuentas.iniciarSesion(b),
+    'POST /api/pase': async (req) => cuentas.crearPase(tokenDe(req)),
+    'POST /api/pase/usar': async (req, b) => cuentas.usarPase(b.pase),
     'POST /api/salir': async (req) => { cuentas.cerrarSesion(tokenDe(req)); return { ok: true }; },
     'POST /api/recuperar': async (req, b) => {
       const codigo = cuentas.pedirRecuperacion(b.correo);

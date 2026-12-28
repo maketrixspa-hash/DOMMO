@@ -5,12 +5,14 @@
 import { scryptSync, randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto';
 import { HABILIDAD, rangoDe, actualizarPuntajes } from '../shared/habilidad.js';
 
-const SESION_DIAS = 30;
+const SESION_DIAS = 90; // desde la última vez que se usó: quien juega no vuelve a escribir la clave
+const PASE_MS = 3600_000;
 const RECUPERACION_MIN = 15;
 const INTENTOS_MAX = 5;
 
 const normCorreo = (c) => String(c ?? '').trim().toLowerCase();
 const normAlias = (a) => String(a ?? '').trim().toLowerCase();
+const huellaPase = (p) => createHash('sha256').update(String(p ?? '')).digest('base64');
 const correoValido = (c) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(c);
 const aliasValido = (a) => /^[A-Za-z0-9_áéíóúñÁÉÍÓÚÑ]{3,16}$/.test(a);
 
@@ -35,6 +37,7 @@ export class Cuentas {
     this.ahora = ahora;
     this.entregarCodigo = entregarCodigo;
     this.pimienta = pimienta;
+    this.pases = new Map(); // huella → { cuenta, token, expira }
   }
   get d() { return this.al.datos; }
 
@@ -89,10 +92,33 @@ export class Cuentas {
     const s = token && this.d.sesiones[token];
     if (!s) return null;
     if (s.expira < this.ahora()) { delete this.d.sesiones[token]; return null; }
-    return this.d.cuentas[s.cuenta] ? s.cuenta : null;
+    if (!this.d.cuentas[s.cuenta]) return null;
+    const hasta = this.ahora() + SESION_DIAS * 864e5;
+    if (hasta - s.expira > 864e5) { s.expira = hasta; this.al.guardar(); } // se extiende a lo más una vez al día
+    return s.cuenta;
   }
 
-  cerrarSesion(token) { delete this.d.sesiones[token]; this.al.guardar(); }
+  // Pase de un solo uso para que la app agregada al inicio del iPhone abra su propia sesión (client/src/pase.js).
+  // Solo en memoria y como huella; cada sesión tiene a lo más uno y muere con ella.
+  crearPase(token) {
+    const cuenta = this.sesion(token);
+    if (!cuenta) throw new ErrorCuenta('sin_sesion', 401);
+    this.borrarPases((p) => p.token === token || p.expira < this.ahora());
+    const pase = randomBytes(24).toString('base64url');
+    this.pases.set(huellaPase(pase), { cuenta, token, expira: this.ahora() + PASE_MS });
+    return { pase };
+  }
+
+  usarPase(pase) {
+    const h = huellaPase(pase), p = this.pases.get(h);
+    this.pases.delete(h);
+    if (!p || p.expira < this.ahora() || this.sesion(p.token) !== p.cuenta) throw new ErrorCuenta('pase_invalido', 401);
+    return { token: this.nuevaSesion(p.cuenta), cuenta: this.privado(p.cuenta) };
+  }
+
+  borrarPases(f) { for (const [h, p] of this.pases) if (f(p)) this.pases.delete(h); }
+
+  cerrarSesion(token) { delete this.d.sesiones[token]; this.borrarPases((p) => p.token === token); this.al.guardar(); }
 
   // Recuperación: siempre responde igual (no revela si el correo existe). El código vale 15 min y 5 intentos.
   pedirRecuperacion(correo) {

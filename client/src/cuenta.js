@@ -3,6 +3,8 @@
 // dura hasta cerrar la pestaña o la app (sessionStorage). Nunca se guarda la clave.
 import { clp, desglose, REGLA_REDONDEO, APUESTA } from '../../shared/apuesta.js';
 import { urlServidor } from './servidor.js';
+import { enApp, esIos } from './instalable.js';
+import { tomarPases, prepararPase } from './pase.js';
 
 const CLAVE = 'dommo.cuenta.v1';
 const CLAVE_USUARIO = 'dommo.ultimoUsuario'; // solo el alias, para no tener que escribirlo de nuevo
@@ -101,6 +103,30 @@ export async function refrescarCuenta() {
   avisar();
   return actual;
 }
+
+// App recién agregada al inicio del iPhone: cambia el pase que dejó Safari por su propia sesión.
+async function entrarConPase() {
+  if (!enApp()) return; // un enlace con pase abierto en el navegador no puede meter a nadie en otra cuenta
+  for (const pase of await tomarPases()) {
+    if (token) return;
+    try {
+      const r = await api('pase/usar', { pase });
+      fijarToken(r.token);
+      recordarUsuario(r.cuenta?.perfil?.alias);
+    } catch { /* usado o vencido: se pide la clave */ }
+  }
+}
+
+// En Safari de iPhone, con la cuenta recordada, deja listo un pase por si se agrega el juego al inicio.
+function mantenerPase() {
+  if (enApp() || !esIos()) return;
+  let guardada = false;
+  try { guardada = !!token && localStorage.getItem(CLAVE) === token; } catch { /* sin almacenamiento */ }
+  void prepararPase(guardada && actual ? actual.cuenta.id : null, async () => (await api('pase', {})).pase);
+}
+alCambiarCuenta(mantenerPase);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mantenerPase(); });
+setInterval(mantenerPase, 5 * 60_000);
 
 // ------------------------------------------------------------------ barra del menú
 function pintarBarra() {
@@ -215,6 +241,7 @@ export async function exigirCuenta(continuar) {
   $('#titulo-cuenta').textContent = '';
   $('#cargando-cuenta').hidden = false;
   mostrarAviso('');
+  await entrarConPase();
   await refrescarCuenta();
   $('#cargando-cuenta').hidden = true;
   if (actual) { entrarAlJuego(); return; }

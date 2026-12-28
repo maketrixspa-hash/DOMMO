@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 
 export const enApp = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
-const esIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const esIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function conectarInstalable({ aviso }) {
   const seguro = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -11,7 +11,10 @@ export function conectarInstalable({ aviso }) {
     addEventListener('load', () => { navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* sin instalación */ }); });
   }
   const boton = $('#instalar-app');
-  if (enApp()) return;
+  if (enApp()) {
+    navigator.storage?.persist?.().catch(() => {}); // que el sistema no borre la cuenta guardada por falta de espacio
+    return;
+  }
   let pedido = null;
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
