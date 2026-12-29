@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Juego más fluido, hasta 120 FPS · 28 de diciembre de 2026
 
-Sin publicar todavía. No hace falta reiniciar el servidor del PC (solo cambia el cliente).
+Publicado en GitHub (`d224eab`) y Vercel (`dpl_AocFGyC4DVPMmc2ZGDtBPXzvhLvW`), sin reiniciar el servidor del PC (solo cambia el cliente). En el sitio publicado, una práctica en Torres del Paine (Media, 960×540) pasó por disparo, sangre, humo, cegadora, cuchillo, mira y muerte: ya comenzada la partida, el peor cuadro fue de 52 ms, en la muerte. Sin errores.
 
 - **Límite de la pantalla.** El juego dibuja hasta 120 cuadros por segundo, pero se ven los que muestra la pantalla: en una de 60 Hz, 60. El PC de desarrollo solo admite 48 y 60 Hz. El contador de FPS ahora dice también los Hz de la pantalla.
 - **Clips.** El juego grababa la pantalla completa todo el tiempo con VP9, que comprime el procesador. Ahora graba una copia de hasta 540 líneas y prefiere H.264, que suele tener chip propio (`clip.js`).
@@ -15,13 +15,13 @@ Sin publicar todavía. No hace falta reiniciar el servidor del PC (solo cambia e
 - **Sombras.** Se rehacen a lo más 40 veces por segundo; de noche, en cada cuadro, por la linterna.
 - **Resolución automática (nueva opción por defecto).** Parte al 100 % y baja a 85, 72 o 60 % solo si el equipo no alcanza los cuadros de la pantalla. Si bajar no sirve, devuelve la nitidez. Reemplaza la regla anterior de no tocar la resolución; quien la eligió a mano la conserva. No actúa en Lite ni Ahorro, que siguen en 24 y 30 FPS.
 - **Rival de práctica.** Avanzaba a 60 pasos por segundo sin puntos intermedios; ahora se dibuja entre un paso y otro.
-- **Congelamientos de la primera vez.** La tarjeta gráfica preparaba cada efecto al verlo por primera vez: el primer disparo congelaba 140 a 225 ms y la primera muerte unos 860 a 890 ms. Ahora todo se prepara en la carga (`prepararEfectos` en `juego.js`) y no queda ningún cuadro de más de 30 ms en esa prueba. A cambio, la carga sube alrededor de 1 segundo, y entre 1 y 4 la primera vez.
+- **Congelamientos de la primera vez.** La tarjeta gráfica preparaba cada efecto al verlo por primera vez: el primer disparo congelaba 140 a 225 ms y la primera muerte unos 860 a 890 ms. Ahora todo se prepara en la carga (`prepararEfectos` en `juego.js`) y no queda ningún cuadro de más de 30 ms en esa prueba. A cambio, la carga sube entre 1 y 2 segundos, y entre 1 y 5 la primera vez. Al publicar, con el PC más lento que en la medición inicial, Torres del Paine en Media tardó 18,7 → 23,4 s la primera vez y 10,9 → 12,5 s las siguientes; hubo una carga aislada de 32 s. Acortar la carga queda pendiente.
 - **Medido** en el PC de desarrollo (Iris Xe, 1920×1080, calidad Media, pantalla de 60 Hz simulada): Patio Ferroviario de 28 a 59 FPS y Torres del Paine de 46 a 54, con la escala en 72 y 85 %. Sin el techo de la pantalla: Patio 26 → 49 a 53 y Torres 44 → 70 a 83; este equipo no llega a 120 en Media.
 - **Comprobado.** 305 pruebas (nueva: `tests/fluidez.test.js`), clip de video, Ultra de noche con linterna y partidas en línea en Costa Larga y Rapa Nui, sin errores.
 
 ### Montañas nítidas con la mira del francotirador · 28 de diciembre de 2026
 
-Sin publicar todavía. Solo cambia la parte visual: no hace falta reiniciar el servidor del PC.
+Publicado junto con la mejora de fluidez (`d224eab`), sin reiniciar el servidor del PC. Las cuatro imágenes nuevas del sitio son idénticas a las del repositorio.
 
 - **Causa.** La foto del horizonte reparte 1.536 puntos en media vuelta y la mira la agranda unas 7 veces.
 - **Arreglo.** La franja donde están los cerros usa ahora una versión 4 veces más grande (6.144 puntos; 4.096 en la calidad liviana). El detalle fino se saca de la misma foto con `tools/horizonte-nitido.js`, en el equipo y sin servicios externos: busca trozos parecidos de roca, nieve o pasto y copia su textura. Reducida, sigue siendo la misma imagen.
