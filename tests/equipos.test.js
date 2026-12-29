@@ -8,7 +8,7 @@ import { MAPAS } from '../shared/mapas/index.js';
 
 test('2 vs 2 solo en mapas amplios y con cuatro salidas libres y separadas', () => {
   const mapas = Object.values(MAPAS).filter(admiteEquipos);
-  assert.equal(mapas.length, 10);
+  assert.equal(mapas.length, 11);
   assert.equal(admiteEquipos(MAPAS.torre_de_agua), false);
   assert.equal(admiteEquipos(MAPAS.entre_dos_casas), false);
   for (const mapa of mapas) {

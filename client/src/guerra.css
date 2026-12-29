@@ -71,7 +71,11 @@
 .menu .tarjeta, .panel-domo .tarjeta { border-radius: 0 16px; corner-shape: bevel; background-color: #2f3624; }
 .menu .tarjeta.activo, .panel-domo .tarjeta.activo { border: 2px solid var(--ambar); background-color: #4a4a2a; }
 .panel-domo .modos-domo .tarjeta.activo { border: 0; }
-.panel-domo #mapas .tarjeta { background-image: linear-gradient(90deg, #171a11f0, #171a1155), var(--imagen-mapa, none); }
+/* La foto se ve arriba y el texto queda abajo, sobre un velo oscuro. */
+.panel-domo #mapas .tarjeta {
+  flex-basis: 158px; display: flex; flex-direction: column; justify-content: flex-end; min-height: 150px; padding-top: 58px;
+  background-image: linear-gradient(0deg, #171a11f7 25%, #171a11c4 58%, #171a1100 88%), var(--imagen-mapa, none);
+}
 #equipo-sala button, .lista-opciones-sala button { border-radius: 0 18px; corner-shape: bevel; }
 #equipo-sala [data-cambiar=arma], #equipo-sala [data-cambiar=arma]:hover:not(:disabled) { background: radial-gradient(#7b8262, #3b432c 75%); }
 #equipo-sala button:hover:not(:disabled) { border-color: var(--ambar); }

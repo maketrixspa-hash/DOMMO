@@ -5,7 +5,7 @@ import { CALIDADES } from '../calidades.js';
 export { CALIDADES } from '../calidades.js';
 
 let calidad = CALIDADES.completa;
-export function fijarCalidad(nombre) { calidad = CALIDADES[nombre] ?? CALIDADES.completa; cache.clear(); }
+export function fijarCalidad(nombre) { calidad = CALIDADES[nombre] ?? CALIDADES.completa; cache.clear(); imagenes.clear(); }
 export function calidadActual() { return calidad; }
 
 // ------------------------------------------------------------------ ruido
@@ -18,23 +18,30 @@ function azar(semilla) {
 function crearRuido(semilla, celdas = 8) {
   const r = azar(semilla);
   const tablas = [];
-  for (let o = 0; o < 6; o++) {
-    const n = celdas << o;
-    const t = new Float32Array(n * n);
-    for (let i = 0; i < t.length; i++) t[i] = r();
-    tablas.push({ n, t });
-  }
-  const liso = (x) => x * x * (3 - 2 * x);
+  // Cada octava cuadruplica la tabla (hasta millones de números): se preparan solo las que la receta llega a usar.
+  const preparar = (cuantas) => {
+    while (tablas.length < cuantas) {
+      const n = celdas << tablas.length;
+      const t = new Float32Array(n * n);
+      for (let i = 0; i < t.length; i++) t[i] = r();
+      tablas.push({ n, t });
+    }
+  };
+  // Se llama millones de veces al cargar: sin funciones internas ni restos de división cuando no hacen falta.
   const valor = ({ n, t }, u, v) => {
     const x = u * n, y = v * n;
-    const x0 = Math.floor(x), y0 = Math.floor(y);
-    const fx = liso(x - x0), fy = liso(y - y0);
-    const i = (a, b) => t[((b % n + n) % n) * n + ((a % n + n) % n)];
-    const a = i(x0, y0), b = i(x0 + 1, y0), c = i(x0, y0 + 1), d = i(x0 + 1, y0 + 1);
+    let x0 = Math.floor(x), y0 = Math.floor(y);
+    let fx = x - x0, fy = y - y0;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    if (x0 < 0 || x0 >= n) x0 = (x0 % n + n) % n;
+    if (y0 < 0 || y0 >= n) y0 = (y0 % n + n) % n;
+    const x1 = x0 + 1 === n ? 0 : x0 + 1, f0 = y0 * n, f1 = y0 + 1 === n ? 0 : f0 + n;
+    const a = t[f0 + x0], b = t[f0 + x1], c = t[f1 + x0], d = t[f1 + x1];
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   };
   return (u, v, octavas = 4, persistencia = 0.5) => {
     let s = 0, amp = 1, tot = 0;
+    if (tablas.length < octavas) preparar(octavas);
     for (let o = 0; o < octavas; o++) { s += valor(tablas[o], u, v) * amp; tot += amp; amp *= persistencia; }
     return s / tot;
   };
@@ -235,12 +242,16 @@ const RECETAS = {
 };
 
 const cache = new Map();
+const CON_COLOR = new Set(['pasto', 'acero', 'tela', 'cuero', 'camuflaje', 'chapa', 'polimero']); // a las demás recetas el color no las cambia
+const imagenes = new Map(); // las mismas texturas sirven a materiales que solo cambian en brillo, tinte o reflejos
 // Devuelve un MeshStandardMaterial. opciones: { color (para recetas con color), metalico, escala (metros por repetición), extra }
 export function material(receta, { color, metalico = 0, normal = 2, rugosidad = 1, envio = 1, tam, extra = {} } = {}) {
   const clave = `${receta}|${color}|${metalico}|${normal}|${rugosidad}|${tam}|${JSON.stringify(extra)}`;
   if (cache.has(clave)) return cache.get(clave);
   const n = Math.min(tam ?? calidad.tex, calidad.tex);
-  const t = generar(n, RECETAS[receta](color), normal);
+  const dibujo = `${receta}|${CON_COLOR.has(receta) ? color : ''}|${normal}|${n}`;
+  if (!imagenes.has(dibujo)) imagenes.set(dibujo, generar(n, RECETAS[receta](color), normal));
+  const t = imagenes.get(dibujo);
   const m = new THREE.MeshStandardMaterial({
     map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: rugosidad, metalness: metalico,
     envMapIntensity: calidad.reflejos * envio, ...extra,

@@ -20,6 +20,7 @@ export const climaDeMapa = (mapa) => CLIMA_DE_MAPA[mapa.id] ?? 'despejado';
 
 // Cambia sol, cielo, rebote y niebla del escenario ya armado. 'dia' no toca nada.
 export function aplicarHora(escenario, escena, mapa, hora, { ligero = false } = {}) {
+  escenario.fijarHora?.(hora);
   if (!hora || hora === 'dia' || !escenario.sol) return [];
   const { sol, hemi, cielo } = escenario;
   const noche = hora === 'noche';

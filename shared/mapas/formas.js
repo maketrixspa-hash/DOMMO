@@ -1,7 +1,9 @@
+import { cajasMuralla } from './muralla.js';
+
 // Colisión ajustada al dibujo. Las piezas que no son cajas (rocas, autos volcados, turbinas, cercos, el carrito,
 // el andamio) chocaban con su caja entera: las esquinas eran un borde invisible que paraba balas y jugadores en el
 // aire. Aquí la pieza queda solo como dibujo (no choca) y su forma se arma con varias cajas que siguen el modelo
-// de client/src/render (arenas.js y props.js). Si cambia un modelo, cambia también su forma aquí.
+// de client/src/render (arenas.js, props.js y guerra.js). Si cambia un modelo, cambia también su forma aquí.
 //
 // Cada forma da cajas en coordenadas locales de la pieza (antes de girar), en metros:
 // { x, z, w, d, y0, h, material? } con x en el ancho (w), z en el fondo (d) e y0 sobre la base de la pieza.
@@ -21,29 +23,77 @@ function roca(w, d, h) {
   return CAPAS_ROCA.flatMap(([a, b, escala, desv]) => contorno(CONTORNO_ROCA, w / 2 * escala * .94, d / 2 * escala * .94, a * h, (b - a) * h, desv * w));
 }
 
-// Auto con las ruedas arriba (autoVolcado sin lateral): carrocería al medio, cabina abajo, ruedas arriba.
-function autoTecho(w, d, h) {
+// Autos quemados (tools/blender/guerra.py), medidos sobre el modelo: la carrocería entera para balas y vista; por las
+// ventanas sin vidrios se ve y se dispara, pero no se pasa. Fracciones del ancho, el largo (frente hacia -z) y el alto.
+const AUTOS = {
+  sedan: { cuerpo: [.05, .67], cabina: [-.2, .33], techo: [-.17, .25] },
+  camioneta: { cuerpo: [.06, .64], cabina: [-.22, .49], techo: [-.17, .47] },
+};
+// Medidas reales de cada modelo de pie: ancho, largo y alto.
+export const MEDIDAS = { sedan: [1.91, 4.73, 1.44], camioneta: [1.98, 4.9, 1.77], tanque: [3.6, 6.76, 2.4], sacos: [2, .62, 1], escombros: [2.4, 2.1, .5], esfinge: [2.44, 6.29, 3.44] };
+
+const partesAuto = (m) => {
+  const { cuerpo: [a, b], cabina: [c, d], techo: [e, f] } = AUTOS[m];
   return [
-    { x: 0, z: 0, w: w * .99, d: d * .97, y0: .37 * h, h: .34 * h },
-    { x: 0, z: 0, w: w * .8, d: d * .82, y0: .71 * h, h: .08 * h },
-    { x: 0, z: d * .045, w: w * .79, d: d * .49, y0: .24 * h, h: .13 * h },
-    { x: 0, z: d * .065, w: w * .79, d: d * .37, y0: .1 * h, h: .14 * h },
-    { x: 0, z: d * .075, w: w * .83, d: d * .33, y0: 0, h: .11 * h },
-    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: sx * .404 * w, z: sz * .315 * d, w: .18 * w, d: .3 * h, y0: .63 * h, h: .35 * h }))),
+    { x: 0, z: 0, w: .95, d: .97, y0: a, h: b - a },
+    { x: 0, z: (c + d) / 2, w: .8, d: d - c, y0: b, h: 1 - b, opaca: false },
+    { x: 0, z: (e + f) / 2, w: .74, d: f - e, y0: .91, h: .09 },
+    ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: sx * .42, z: sz * .3, w: .13, d: .14, y0: 0, h: .3 }))),
+  ];
+};
+// pie: sobre sus ruedas. techo: dado vuelta. lado: de costado, con el techo hacia -x y las ruedas hacia +x.
+const autoEn = (modelo, pose) => (w, d, h) => partesAuto(modelo).map((p) => {
+  const y0 = pose === 'pie' ? p.y0 : 1 - p.y0 - p.h, resto = p.opaca === false ? { opaca: false } : {};
+  if (pose !== 'lado') return { ...resto, x: p.x * w * (pose === 'pie' ? 1 : -1), z: p.z * d, w: p.w * w, d: p.d * d, y0: y0 * h, h: p.h * h };
+  return { ...resto, x: (y0 + p.h / 2 - .5) * w, z: p.z * d, w: p.h * w, d: p.d * d, y0: (.5 + p.x - p.w / 2) * h, h: p.w * h };
+});
+
+// Tanque destruido: casco sobre las orugas, torre y cañón caído hacia un costado.
+function tanque(w, d, h) {
+  return [
+    { x: 0, z: 0, w: w * .92, d: d * .86, y0: 0, h: h * .3 },
+    { x: 0, z: 0, w: w * .98, d: d * .98, y0: h * .3, h: h * .4 },
+    { x: -.02 * w, z: .03 * d, w: w * .74, d: d * .52, y0: h * .7, h: h * .27 },
+    { x: .42 * w, z: -.56 * d, w: .45, d: 1, y0: h * .6, h: .28 }, { x: .56 * w, z: -.68 * d, w: .45, d: .9, y0: h * .6, h: .28 },
   ];
 }
 
-// Auto de costado (autoVolcado lateral): el techo mira a −x y las ruedas a +x; el ancho del auto va en el alto.
-function autoLado(w, d, h) {
-  const xDe = (a, b) => ({ x: w / 2 - (a + b) / 2 * w, w: (b - a) * w }); // alto del auto (fracción de w) → x local
+// Muro de sacos de arena: base ancha y las dos corridas de arriba más angostas.
+function sacos(w, d, h) {
+  return [{ x: 0, z: 0, w, d: d * .97, y0: 0, h: h * .7 }, { x: 0, z: 0, w: w * .97, d: d * .7, y0: h * .7, h: h * .25 }];
+}
+
+function escombros(w, d, h) {
+  return [{ x: 0, z: 0, w: w * .9, d: d * .84, y0: 0, h: h * .4 }, { x: 0, z: 0, w: w * .66, d: d * .6, y0: h * .4, h: h * .38 }];
+}
+
+// Esfinge: garras adelante (-z), pecho y cabeza con su tocado, y el lomo.
+function esfinge(w, d, h) {
   return [
-    { ...xDe(.29, .63), z: 0, d: d * .97, y0: .005 * h, h: .99 * h },
-    { ...xDe(.215, .29), z: 0, d: d * .82, y0: .095 * h, h: .81 * h },
-    { ...xDe(.63, .76), z: d * .045, d: d * .49, y0: .105 * h, h: .79 * h },
-    { ...xDe(.76, .89), z: d * .065, d: d * .37, y0: .105 * h, h: .79 * h },
-    { ...xDe(.89, 1), z: d * .075, d: d * .33, y0: .085 * h, h: .83 * h },
-    ...[-1, 1].flatMap((sy) => [-1, 1].map((sz) => ({ ...xDe(.02, .37), z: sz * .315 * d, d: .3 * w, y0: h / 2 + sy * .404 * h - .09 * h, h: .18 * h }))),
+    { x: 0, z: -.41 * d, w: w * .68, d: .19 * d, y0: 0, h: h * .24 },
+    { x: 0, z: -.2 * d, w: w * .8, d: .24 * d, y0: 0, h: h * .62 }, { x: 0, z: -.2 * d, w: w * .72, d: .22 * d, y0: h * .62, h: h * .36 },
+    { x: 0, z: .06 * d, w: w * .72, d: .3 * d, y0: 0, h: h * .47 }, { x: 0, z: .34 * d, w: w * .92, d: .3 * d, y0: 0, h: h * .47 },
   ];
+}
+
+// Redondo visto desde arriba: tres cajas siguen el contorno de la columna en vez de dejar cuatro esquinas invisibles.
+const redondo = (r, y0, h, dx = 0, dz = 0) => [[.95, .42], [.42, .95], [.74, .74]].map(([a, b]) => ({ x: dx, z: dz, w: r * 2 * a, d: r * 2 * b, y0, h }));
+function columnaTemplo(w, d, h) {
+  const r = w / 2;
+  return [...redondo(r, 0, .3), ...redondo(r * .8, .3, h - .85), { x: 0, z: 0, w: w * .9, d: d * .9, y0: h - .55, h: .55 }];
+}
+const columnaRota = (w, d, h) => [...redondo(w / 2, 0, .3), ...redondo(w * .4, .3, h - .45)];
+// Tambor de columna tumbado a lo largo de z.
+const tamborCaido = (w, d, h) => [{ x: 0, z: 0, w: w * .6, d: d * .97, y0: 0, h: h * .95 }, { x: 0, z: 0, w: w * .95, d: d * .97, y0: h * .2, h: h * .6 }];
+// Obelisco sobre un basamento de tres gradas en talud.
+function obelisco(w, d, h) {
+  return [{ x: 0, z: 0, w, d, y0: 0, h: .5 }, { x: 0, z: 0, w: w * .86, d: d * .86, y0: .5, h: 1.1 }, { x: 0, z: 0, w: w * .7, d: d * .7, y0: 1.6, h: 1 },
+    ...[0, 1, 2].map((i) => ({ x: 0, z: 0, w: w * (.3 - i * .036), d: d * (.3 - i * .036), y0: 2.6 + i * (h - 3.4) / 3, h: (h - 3.4) / 3 }))];
+}
+
+// Erizo antitanque: tres vigas cruzadas. Ataja al que camina; entre las vigas pasan las balas y la vista.
+function erizo(w, d, h) {
+  return [{ x: 0, z: 0, w: w * .72, d: d * .72, y0: 0, h: h * .9, opaca: false }];
 }
 
 // Turbina: placa base, carcasa espiral (toro), generador y tapa amarilla.
@@ -115,10 +165,13 @@ function techoAnden(w, d, h) {
 }
 
 export const FORMAS = {
-  'peñasco': roca, auto_techo: autoTecho, auto_lado: autoLado, turbina, empalizada: cerco,
+  'peñasco': roca, turbina, tanque, sacos, escombros, esfinge, erizo, columna_templo: columnaTemplo, columna_rota: columnaRota, tambor_caido: tamborCaido, obelisco, empalizada: cerco,
   carrito_sopaipillas: carrito, andamio, techo_casa: techoCasa, mesa, jardinera_mall: jardinera,
   vagon_abierto: vagonAbierto, techo_anden: techoAnden,
 };
+
+for (const modelo of ['sedan', 'camioneta']) for (const pose of ['pie', 'techo', 'lado']) FORMAS[`${modelo}_${pose}`] = autoEn(modelo, pose);
+for (const tipo of [1, 2, 3]) FORMAS[`muralla_rota_${tipo}`] = (w, d, h) => cajasMuralla(tipo, w, d, h);
 
 // Cambia cada pieza con forma por su dibujo (sin choque) más las cajas que chocan, ya giradas y en su lugar.
 export function ajustarFormas(defs) {
@@ -129,7 +182,7 @@ export function ajustarFormas(defs) {
     if (!forma || def.colision === false || def.vida || def.puerta) return [def];
     const rot = def.rot ?? 0, c = Math.cos(rot), s = Math.sin(rot), y0 = def.y0 ?? 0;
     const partes = forma(def.w, def.d, def.h).map((p, i) => ({
-      tipo: def.tipo, nombre: def.nombre, material: p.material ?? def.material, opaca: def.opaca ?? true,
+      tipo: def.tipo, nombre: def.nombre, material: p.material ?? def.material, opaca: p.opaca ?? def.opaca ?? true,
       id: def.id ? `${def.id}_f${i}` : undefined, visual: 'ninguno',
       x: def.x + c * p.x + s * p.z, z: def.z - s * p.x + c * p.z, w: p.w, d: p.d, y0: y0 + p.y0, h: p.h, rot,
     }));

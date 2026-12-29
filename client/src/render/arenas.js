@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { calidadActual, liso, material } from './materiales.js';
 import { conResplandor } from './sombreado.js';
 import { conFoto } from './fotos.js';
+import { azarDe, calco } from './guerra.js';
+import { palmera } from './vegetacionBarrios.js';
 import { alturaTerreno, normalTerreno } from '../../../shared/terreno.js';
 import { huellaToca } from '../../../shared/geometria.js';
 
@@ -27,6 +29,11 @@ function materiales() {
     pintura: mate(0xd5ccae), techoRojo: mate(0x854b45), techoAzul: mate(0x3f5968),
     marco: mate(0x303c42), metal: liso(0x777d83, { rugosidad: .5, metalico: .45 }), goma: mate(0x22262b),
     optica: mate(0xe3e4db), rojo: mate(0xb44033), verde: mate(0x5c7360),
+    // Egipto: arena, sillares de arenisca y muros tallados (tools/blender/guerra.py).
+    arena: suelo('tierra', 0xe2c18a, 3.4), sillar: suelo('bloques', 0xd9b784, 2.6), jeroglifo: suelo('hormigon', 0xd0a868, 3.2),
+    sillarLejos: suelo('bloques', 0xd9b784, 9), dunaArena: suelo('tierra', 0xe2c18a, 6),
+    dorado: liso(0xb08a3c, { rugosidad: .45, metalico: .7 }),
+    quemado: liso(0x12100e, { rugosidad: 1 }), cortina: suelo('chapa', 0x74706a, 1.1, 1),
     tablaVerde: suelo('madera', 0xa48967, 1.4),
     contenedorVerde: suelo('chapa', 0x5d8f74, 1.7, 1), contenedorAzul: suelo('chapa', 0x4f86ad, 1.7, 1),
     mancha: new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: .45, transparent: true, opacity: .32, depthWrite: false }),
@@ -58,6 +65,11 @@ function materiales() {
   conFoto(m.tablaVerde, 'madera', { tinte: 0x7fa88c, luz: 1.2 });
   conFoto(m.tablon, 'madera', { tinte: 0xe0c5a2, luz: 1.1 });
   conFoto(m.asfalto, 'asphalt_02', { carpeta: 'barrios', tinte: 0xd8dae0, luz: 1.25 });
+  conFoto(m.arena, 'coast_sand_01', { carpeta: 'barrios', tinte: 0xffe0a8, luz: 1.75, relieve: .55 });
+  conFoto(m.sillar, 'sandstone_blocks_05', { carpeta: 'barrios', tinte: 0xf2d3a0, luz: 1.12 });
+  conFoto(m.sillarLejos, 'sandstone_blocks_05', { carpeta: 'barrios', tinte: 0xe8c793, luz: 1.05 });
+  conFoto(m.dunaArena, 'coast_sand_01', { carpeta: 'barrios', tinte: 0xffe0a8, luz: 1.75, relieve: .4 });
+  conFoto(m.jeroglifo, 'jeroglifos', { carpeta: 'guerra', tinte: 0xffeccb, luz: 1.1, relieve: 1 });
   conFoto(m.ladrillo, 'red_brick_03', { carpeta: 'barrios', tinte: 0xe6cdbd, luz: 1.15 });
   cache.set(q, m);
   return m;
@@ -145,30 +157,6 @@ function muroPiedra(g, w, d, h, M, volcanico) {
   }
 }
 
-function autoVolcado(g, w, d, h, M, lateral, color) {
-  const coche = new THREE.Group();
-  const ac = lateral ? h : w, alto = lateral ? w : h;
-  const cilindroEje = (radio, ancho) => new THREE.CylinderGeometry(radio, radio, ancho, 12).rotateZ(Math.PI / 2);
-  caja(coche, ac * .995, alto * .34, d * .98, color, 0, alto * .46, 0, .15);
-  caja(coche, ac * .81, alto * .09, d * .82, M.chapa, 0, alto * .26, 0, .04);
-  const perfil = [[-d * .31, alto * .61], [-d * .23, alto * .91], [d * .08, alto * .91], [d * .25, alto * .61]];
-  perfilExtrudido(coche, perfil, ac * .79, M.vidrio).rotation.y = Math.PI / 2;
-  caja(coche, ac * .83, alto * .11, d * .33, color, 0, alto * .945, d * .075, .06);
-  for (const s of [-1, 1]) {
-    caja(coche, .066, alto * .29, .09, color, s * ac * .41, alto * .754, d * .038);
-    caja(coche, .055, alto * .235, .07, M.marco, s * ac * .43, alto * .729, d * .17);
-    for (const k of [-1, 1]) {
-      colocar(coche, cilindroEje(alto * .194, ac * .18), M.goma, s * ac * .404, alto * .195, k * d * .315);
-      colocar(coche, cilindroEje(alto * .112, .025), M.metal, s * ac * .491, alto * .195, k * d * .315);
-    }
-    caja(coche, ac * .21, alto * .095, .044, M.optica, s * ac * .335, alto * .469, -d * .484);
-    caja(coche, ac * .196, alto * .095, .044, M.rojo, s * ac * .34, alto * .46, d * .484);
-  }
-  coche.rotation.z = lateral ? Math.PI / 2 : Math.PI;
-  coche.position.set(lateral ? w / 2 : 0, lateral ? h / 2 : h, 0); // de costado: el auto llena su caja (antes quedaba corrido medio ancho)
-  g.add(coche);
-}
-
 function fachada(g, w, d, h, M, mall) {
   const transversal = w < d;
   const ancho = Math.max(w, d), espesor = Math.min(w, d);
@@ -193,6 +181,119 @@ function fachada(g, w, d, h, M, mall) {
     }
   }
   for (const y of [h * .63, h - .2]) caja(pared, ancho, .19, espesor + .12, mall ? M.perfileriaMall : M.cemento, 0, y);
+}
+
+// Cuadra bombardeada: segundo piso con vanos vacíos, tapiados o caídos (el borde queda dentado) y locales saqueados.
+function fachadaRota(g, w, d, h, M, b) {
+  const transversal = w < d, ancho = Math.max(w, d), e = Math.min(w, d), azar = azarDe(b.id), pared = new THREE.Group();
+  pared.rotation.y = transversal ? Math.PI / 2 : 0;
+  g.add(pared);
+  const y1 = h * .63, v0 = h * .67, v1 = h * .87, modulos = Math.max(1, Math.round(ancho / 4)), vano = ancho / modulos;
+  const toldos = [M.techoAzul, M.estuco, M.rojo, M.verde];
+  const tabla = (largo, x, y, z, giro) => { caja(pared, largo, .17, .05, M.tablon, x, y, z).rotation.z = giro; };
+  caja(pared, ancho, y1, e, M.ladrillo);
+  caja(pared, ancho, .19, e + .12, M.cemento, 0, y1);
+  for (let i = 0; i < modulos; i++) {
+    const x = ((i + .5) / modulos - .5) * ancho, largo = transversal ? b.cz - x : b.cx + x, conMural = transversal && Math.abs(largo - Math.sign(b.cx) * 10) < 6;
+    const hueco = vano * .52, pilar = (vano - hueco) / 2;
+    if (!conMural && azar() < .45) { // paño caído
+      const n = 8, p = vano / n, medio = (azar() - .5) * n * .6;
+      for (let k = 0; k < n; k++) {
+        const alto = (h - y1) * Math.min(1, .1 + Math.abs(k - n / 2 + .5 - medio) * .2 + azar() * .24);
+        caja(pared, p + .002, alto, e * (.8 + azar() * .2), M.ladrillo, x - vano / 2 + (k + .5) * p, y1 + alto / 2);
+        if (azar() < .3) caja(pared, .03, .5 + azar() * .7, .03, M.metal, x - vano / 2 + (k + .5) * p, y1 + alto + .25, (azar() - .5) * e * .6).rotation.set((azar() - .5) * .9, 0, (azar() - .5) * .9);
+      }
+    } else {
+      for (const s of [-1, 1]) caja(pared, pilar, h - y1, e, M.ladrillo, x + s * (vano - pilar) / 2, (h + y1) / 2);
+      caja(pared, hueco, v0 - y1, e, M.ladrillo, x, (v0 + y1) / 2);
+      caja(pared, hueco, h - v1, e, M.ladrillo, x, (h + v1) / 2);
+      caja(pared, hueco, v1 - v0, e * .5, M.quemado, x, (v0 + v1) / 2);
+      caja(pared, vano, .19, e + .12, M.cemento, x, h - .1);
+      for (const cara of [-1, 1]) {
+        const z = cara * (e / 2 + .02), tipo = azar();
+        caja(pared, hueco + .2, .1, .16, M.cemento, x, v0 - .03, z);
+        if (tipo < .4) for (let k = 0; k < 3; k++) tabla(hueco + .3, x, v0 + (v1 - v0) * (.2 + k * .3), z + cara * .03, (azar() - .5) * .22);
+        else for (const s of [-1, 1]) caja(pared, .06, v1 - v0, .08, M.marco, x + s * (hueco / 2 - .03), (v0 + v1) / 2, z - cara * .05);
+        if (tipo > .55) { // incendio: el humo tiznó el muro sobre la ventana
+          const m = colocar(pared, new THREE.PlaneGeometry(hueco * 1.5, h - v0 + .1), calco('hollin'), x, (h + v0) / 2 + .1, cara * (e / 2 + .07));
+          m.rotation.y = cara > 0 ? 0 : Math.PI;
+        }
+      }
+    }
+    for (const cara of [-1, 1]) {
+      const z = cara * (e / 2 + .012), estado = azar(), sube = estado < .3 ? .35 + azar() * .4 : 0, ab = h * .3;
+      caja(pared, vano * .81, h * .34, .08, M.marco, x, h * .31, z, .015);
+      caja(pared, vano * .75, ab, .086, M.quemado, x, h * .31, z + cara * .02);
+      if (estado < .62) { const c = caja(pared, vano * .75, ab * (1 - sube), .06, M.cortina, x, h * .31 + ab * sube / 2, z + cara * .05); if (sube) c.rotation.z = (azar() - .5) * .1; }
+      else for (let k = 0; k < 4; k++) if (azar() < .8) tabla(vano * .8, x, h * .31 + (k - 1.5) * ab * .24, z + cara * .08, (azar() - .5) * .16);
+      const toldo = azar();
+      if (toldo < .4) caja(pared, vano * .79, .05, .5, toldos[(i + modulos) % 4], x, h * .51, z + cara * .16).rotation.x = cara * .3;
+      else if (toldo < .72) { const t = caja(pared, vano * .7, .05, .45, toldos[i % 4], x + vano * .05, h * .46, z + cara * .16); t.rotation.set(cara * .8, 0, (azar() < .5 ? -1 : 1) * .2); }
+    }
+  }
+}
+
+// Tronco de pirámide de base cuadrada, con las caras hacia los ejes.
+const piramide = (abajo, arriba, alto) => new THREE.CylinderGeometry(arriba * Math.SQRT2, abajo * Math.SQRT2, alto, 4, 1).toNonIndexed().rotateY(Math.PI / 4);
+
+// Muro bajo de sillares comidos por el viento: el borde de arriba queda disparejo.
+function muroSillares(g, w, d, h, M, b) {
+  const enX = w >= d, largo = Math.max(w, d), n = Math.round(largo / 1.6), azar = azarDe(b.id);
+  caja(g, w, h - .3, d, M.sillar);
+  for (let i = 0; i < n; i++) {
+    const alto = .3 * (.55 + azar() * .45), l = largo / n - .03, u = ((i + .5) / n - .5) * largo;
+    if (azar() > .1) caja(g, enX ? l : w * (.9 + azar() * .1), alto, enX ? d * (.9 + azar() * .1) : l, M.sillar, enX ? u : 0, h - .3 + alto / 2, enX ? 0 : u);
+  }
+}
+
+// Columna papiriforme: basa, fuste con relieves, collarín y capitel abierto. La rota termina en un corte disparejo.
+function columnaEgipcia(g, w, h, M, rota, semilla) {
+  const r = w / 2, lados = 22, azar = azarDe(semilla);
+  colocar(g, new THREE.CylinderGeometry(r, r * 1.02, .3, lados), M.sillar, 0, .15, 0);
+  if (rota) {
+    const geo = new THREE.CylinderGeometry(r * .8, r * .84, h - .3, lados, 3), p = geo.attributes.position, corte = Array.from({ length: lados }, () => azar() * .3);
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > (h - .3) / 2 - .01) p.setY(i, p.getY(i) - (Math.hypot(p.getX(i), p.getZ(i)) < .1 ? .16 : corte[Math.round((Math.atan2(p.getX(i), p.getZ(i)) + Math.PI) / 6.2832 * lados) % lados]));
+    geo.computeVertexNormals();
+    colocar(g, geo, M.jeroglifo, 0, .3 + (h - .3) / 2, 0);
+    return;
+  }
+  colocar(g, new THREE.CylinderGeometry(r * .76, r * .84, h - 1.35, lados), M.jeroglifo, 0, .3 + (h - 1.35) / 2, 0);
+  for (let i = 0; i < 3; i++) colocar(g, new THREE.CylinderGeometry(r * .8, r * .8, .07, lados), M.sillar, 0, h - 1.05 + i * .11, 0);
+  colocar(g, new THREE.LatheGeometry([[.76, 0], [.78, .16], [.86, .3], [.98, .42], [.99, .47], [0, .47]].map(([a, y]) => new THREE.Vector2(a * r, y)), lados), M.jeroglifo, 0, h - .76, 0);
+  caja(g, w * .9, .3, w * .9, M.sillar, 0, h - .15);
+}
+
+// Desierto alrededor: dunas, tres pirámides por lado, un templo derruido detrás de cada base, colosos de columnas y palmeras.
+function desierto(g, M, mapa, ligero) {
+  const { maxX, maxZ } = mapa.limites, azar = azarDe('desierto');
+  for (const s of [-1, 1]) {
+    for (const [x, z, base, alto] of [[-62, 118, 86, 56], [38, 146, 74, 47], [104, 108, 42, 26]]) {
+      const p = colocar(g, piramide(base / 2, .4, alto), M.sillarLejos, s * x, alto / 2 - .6, s * z);
+      p.rotation.y = .08;
+      if (base > 80) colocar(g, piramide(base * .065, .3, alto * .125), M.pintura, s * x, alto * .94 - .5, s * z).rotation.y = .08; // resto del revestimiento
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = -1.3 + i * .33 + azar() * .2, r = 50 + azar() * 46, w = 30 + azar() * 34;
+      piedra(g, w, 3 + azar() * 4.5, w * .5, [[0, 1, 0], [.4, .8, .04], [.8, .36, .12], [1, 0, .2]], 0xe0bd86, s * Math.cos(a) * r, -.4, s * Math.sin(a) * r, i, ligero).material = M.dunaArena;
+    }
+    // Pilonos del templo detrás de la base: dos torres en talud, una de ellas partida.
+    const z = s * (maxZ + 9);
+    for (const [x, alto] of [[-8, 13], [8, 8.5]]) {
+      const t = new THREE.Group(); t.position.set(s * x, 0, z); g.add(t);
+      const torre = colocar(t, piramide(1, .86, alto), M.jeroglifo, 0, alto / 2, 0); torre.scale.set(5.6, 1, 2.3);
+      if (alto > 10) { const c = colocar(t, piramide(.88, .98, .8), M.sillar, 0, alto + .4, 0); c.scale.set(5.6, 1, 2.3); }
+      else for (let i = 0; i < 9; i++) caja(t, .9 + azar(), .5 + azar() * 2.2, 2.4 + azar() * 1.6, M.sillar, -4.4 + i * 1.1, alto + .2, 0);
+    }
+    caja(g, 5.6, 1.5, 3, M.sillar, 0, 7.4, z);
+    // Columnata exterior a un costado y bloques caídos.
+    for (let i = 0; i < 6; i++) {
+      const c = new THREE.Group(); c.position.set(s * (maxX + 7), 0, s * (-20 + i * 6)); g.add(c);
+      columnaEgipcia(c, 2, i % 3 === 1 ? 3.2 : 7, M, i % 3 === 1, 'fuera' + i);
+      if (i % 3 !== 1) caja(g, 1.5, 1, 2.4, M.jeroglifo, s * (maxX + 7), 7.5, s * (-20 + i * 6));
+      caja(g, 1.3, .9, 2, M.sillar, s * (maxX + 4 + azar() * 7), .3, s * (-17 + i * 6)).rotation.set(azar() * .5, azar() * 3, azar() * .3);
+    }
+    for (const [x, zp] of [[-27, -6], [-29, 4], [-26.5, 17], [30, 24], [-14, 35], [16, 36], [-31, 26]]) palmera(g, { madera: M.madera, sombra: calco('quemado') }, s * x, s * zp, 5.4 + azar() * 2.6, azar, ligero);
+  }
 }
 
 function casa(g, w, d, h, M, colorAlterno) {
@@ -236,8 +337,40 @@ export function modeloArena(b, mapa) {
     }
     case 'murete_volcanico': case 'murete_piedra': muroPiedra(g, w, d, h, M, b.visual === 'murete_volcanico'); break;
     case 'empalizada': cerco(g, w, d, h, M); break;
-    case 'auto_techo': case 'auto_lado': autoVolcado(g, w, d, h, M, b.visual === 'auto_lado', b.id.startsWith('utilitario') ? M.autoAzul : M.autoRojo); break;
-    case 'fachada_urbana': case 'fachada_mall': fachada(g, w, d, h, M, b.visual === 'fachada_mall'); break;
+    case 'talud_trinchera': { // tablas de pie sujetas con postes por dentro de la zanja y una franja de tierra removida arriba
+      const enX = w >= d, largo = Math.max(w, d), n = Math.max(1, Math.round(largo / 1.5));
+      caja(g, w, h - .07, d, M.tablon, 0, (h - .07) / 2);
+      caja(g, w, .07, d, M.tierra, 0, h - .035);
+      for (let i = 0; i < n; i++) { const u = ((i + .5) / n - .5) * largo; caja(g, enX ? .12 : w + .09, h - .16, enX ? d + .09 : .12, M.madera, enX ? u : 0, (h - .16) / 2, enX ? 0 : u); }
+      for (const y of [.42, .86]) caja(g, enX ? w : w + .05, .13, enX ? d + .05 : d, M.madera, 0, y * h, 0);
+      break;
+    }
+    // ------------------------------------------------ Egipto
+    case 'muro_desierto': muroSillares(g, w, d, h, M, b); break;
+    case 'muro_templo': {
+      const enX = w >= d;
+      caja(g, w, h, d, M.jeroglifo);
+      if (b.y0 === 0) caja(g, enX ? w : w + .08, .34, enX ? d + .08 : d, M.sillar, 0, .17);
+      if (b.y1 > 2.9 && h > .6) caja(g, enX ? w : w + .12, .2, enX ? d + .12 : d, M.sillar, 0, h - .1);
+      break;
+    }
+    case 'losa_templo': caja(g, w, h, d, M.sillar); break;
+    case 'arquitrabe': caja(g, w, h, d, M.jeroglifo); caja(g, w + .1, .14, d + .1, M.sillar, 0, h - .07); break;
+    case 'columna_templo': case 'columna_rota': columnaEgipcia(g, w, h, M, b.visual === 'columna_rota', b.id); break;
+    case 'tambor_caido': {
+      const c = colocar(g, new THREE.CylinderGeometry(w / 2, w / 2, d, 20).rotateX(Math.PI / 2), M.jeroglifo, 0, h / 2, 0);
+      colocar(g, new THREE.CylinderGeometry(w * .49, w * .49, d + .02, 20).rotateX(Math.PI / 2), M.sillar, 0, h / 2, 0);
+      c.rotation.z = .6;
+      break;
+    }
+    case 'obelisco': {
+      for (const [k, y, alto] of [[1, 0, .5], [.86, .5, 1.1], [.7, 1.6, 1]]) colocar(g, piramide(w * k * .5, w * (k - .04) * .5, alto), alto > 1 ? M.jeroglifo : M.sillar, 0, y + alto / 2, 0);
+      colocar(g, piramide(w * .15, w * .1, h - 3.4), M.jeroglifo, 0, 2.6 + (h - 3.4) / 2, 0);
+      colocar(g, piramide(w * .1, .001, .8), M.dorado, 0, h - .4, 0);
+      break;
+    }
+    case 'fachada_urbana': fachadaRota(g, w, d, h, M, b); break;
+    case 'fachada_mall': fachada(g, w, d, h, M, b.visual === 'fachada_mall'); break;
     case 'casa_vecinal': casa(g, w, d, h, M, b.cx > 0); break;
     case 'muro_vecinal': {
       caja(g, w, h, d, M.bloque);
@@ -261,7 +394,13 @@ export function modeloArena(b, mapa) {
         caja(g, .21, .19, d, M.perfileriaMall, x - 2.5, -.065);
         for (let z = -21; z <= 21; z += 7) {
           caja(g, 3.86, .138, 2.36, M.perfileriaMall, x, -.044, z, .025);
-          caja(g, 3.7, .07, 2.21, M.luz, x, -.087, z, .024);
+          // Uno de cada tres tableros quedó sin luz, colgando de un lado; la mitad de esos, con el cielo quemado.
+          const roto = Math.abs(x * 3 + z * 5 + (x * z) / 7) % 3 < 1;
+          caja(g, 3.7, .07, 2.21, roto ? M.quemado : M.luz, x, -.087, z, .024);
+          if (!roto) continue;
+          const panel = caja(g, 3.7, .05, 2.21, M.cieloMall, x + .5, -.95, z);
+          panel.rotation.z = -.5;
+          caja(g, .03, .9, .03, M.metal, x + 2.1, -.5, z + .9); caja(g, .02, 1.5, .02, M.marco, x - 1.2, -.8, z - .5);
         }
       }
       break;
@@ -364,7 +503,7 @@ export function modeloArena(b, mapa) {
       }
       break;
     }
-    case 'panel_paradero': caja(g, w, h, d, M.marco); caja(g, w - .3, h - .7, d + .02, M.luz, 0, h / 2 + .15); break;
+    case 'panel_paradero': caja(g, w, h, d, M.marco); caja(g, w - .3, h - .7, d + .02, M.quemado, 0, h / 2 + .15); caja(g, (w - .3) * .4, (h - .7) * .55, d + .03, M.optica, -w * .24, h / 2 + .4); break;
     case 'peldano_vagon': caja(g, w, h, d, M.marco); caja(g, w + .02, .05, d + .02, M.metal, 0, h - .025); break;
     // ------------------------------------------------ puertas (se abren con Usar; el escenario las corre o las sube)
     case 'puerta_metal': case 'puerta_vidrio': case 'puerta_casa': case 'puerta_vagon':
@@ -551,10 +690,11 @@ export function decoracionArena(mapa, ligero) {
   const g = new THREE.Group(), M = materiales();
   switch (mapa.ambiente) {
     case 'paine': case 'rapanui': paisaje(g, M, mapa, ligero); break;
+    case 'egipto': desierto(g, M, mapa, ligero); break;
     case 'calle': {
       // Murales comunitarios en el segundo piso de las fachadas interiores (uno por lado, simétricos).
       for (const s of [-1, 1]) {
-        const mural = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.3), new THREE.MeshStandardMaterial({ map: texturaMural(s > 0 ? 1 : 2), roughness: .9 }));
+        const mural = new THREE.Mesh(new THREE.PlaneGeometry(8, 3.3), new THREE.MeshStandardMaterial({ map: texturaMural(s > 0 ? 1 : 2), roughness: .95, color: 0xa59a8c, alphaTest: .5 }));
         mural.position.set(s * 15.5, 4.75, s * 10); // segundo piso: sobre los toldos de los locales
         mural.rotation.y = -s * Math.PI / 2;
         g.add(mural);
@@ -564,9 +704,6 @@ export function decoracionArena(mapa, ligero) {
         caja(g, 4.3, .08, 55.3, M.cemento, s * 13.96, .029, 0);
         caja(g, .11, .004, 53, M.pintura, s * 9.8, .004, 0);
         for (let k = -5; k <= 5; k++) caja(g, .55, .006, 2.7, M.pintura, k * 1.21, .006, s * 21.4);
-        for (const [x, z, w, h] of [[19, 32, 11, 13], [27, -6, 8, 19], [22, -22, 9, 9]]) {
-          caja(g, w, h, 12, M.estucoFrio, s * x, h / 2, s * z, .12);
-        }
       }
       for (let z = -17; z <= 17; z += 4) caja(g, .10, .005, 1.95, M.pintura, 0, .006, z);
       break;
@@ -585,7 +722,6 @@ export function decoracionArena(mapa, ligero) {
         caja(g, 3, .01, .12, M.pintura, s * 5, .006, s * 12);
         colocar(g, new THREE.CylinderGeometry(1.1, 1.1, .005, 16), M.mancha, s * 6, .004, s * -9);
       }
-      for (const [x, z, w, h] of [[-24, -10, 12, 9], [25, 8, 10, 12], [0, 30, 26, 7], [-6, -31, 18, 10]]) caja(g, w, h, 8, M.estucoFrio, x, h / 2, z, .1);
       // Estanque arriba de la torre central y patas metálicas.
       colocar(g, new THREE.CylinderGeometry(3.1, 3.1, 3.2, ligero ? 12 : 24), M.chapa, 0, 8.1, 0);
       colocar(g, new THREE.ConeGeometry(3.3, 1.2, ligero ? 12 : 24), M.techoRojo, 0, 10.3, 0);
@@ -638,7 +774,8 @@ export function ambienteArena(mapa, ligero) {
     // Mapas largos de francotirador: la niebla empieza más lejos y la sombra cubre todo el largo.
     case 'paine': return { panorama: { nombre: 'cielo_paine', horizonte: .64 }, piso: M.tierra, exterior: M.pasto, cielo: 0x6796bf, horizonte: 0xd4d2c6, extra: .9, niebla: [0x9bacb5, largo(mapa) ? 110 : 59, 290], sombra: sombraDe(mapa) };
     case 'rapanui': return { panorama: { nombre: 'cielo_rapanui', horizonte: .93 }, piso: M.pasto, exterior: M.pasto, cielo: 0x5a9ac3, horizonte: 0xc1d6db, extra: .9, niebla: [0xa4bac5, largo(mapa) ? 110 : 68, 280], sombra: sombraDe(mapa) };
-    case 'calle': return { panorama: { nombre: 'cielo_rapanui', horizonte: .84 }, piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, niebla: [0xaeb0b2, 46, 145] };
+    case 'egipto': return { piso: M.arena, exterior: M.arena, cielo: 0x7ea6c8, horizonte: 0xecd2a4, extra: .75, niebla: [0xdcc198, 80, 420], sombra: sombraDe(mapa) };
+    case 'calle': return { panorama: { nombre: 'cielo_rapanui', horizonte: .84 }, piso: M.asfalto, exterior: M.cemento, cielo: 0x8b92ac, horizonte: 0xdabcae, extra: .55, niebla: [0xaeb0b2, 46, 145] };
     case 'mall': return { piso: M.pisoMall, exterior: M.cemento, cielo: 0xa6b4c3, interior: true, extra: ligero ? .36 : .48 };
     case 'torre': case 'propio': return { panorama: { nombre: 'cielo_rapanui', horizonte: .84 }, piso: M.cemento, exterior: M.tierra, cielo: 0x8aa7c4, horizonte: 0xe2d6c2, extra: .5, niebla: [0xb4b8b6, 48, 160] };
     case 'muelle': return { panorama: { nombre: 'cielo_rapanui', horizonte: .93 }, piso: M.madera, exterior: M.agua, cielo: 0x7fa9cf, horizonte: 0xd3e2e8, extra: .5, niebla: [0xa9bfc9, 52, 200] };
@@ -671,10 +808,10 @@ function banderines(g, M, [x1, y1, z1], [x2, y2, z2], comba = 1) {
 function micro(g, M, x, z, giro) {
   const m = new THREE.Group();
   m.position.set(x, 0, z); m.rotation.y = giro;
-  const amarillo = liso(0xd8a634, { rugosidad: .6, metalico: .2 });
+  const amarillo = liso(0x8f7440, { rugosidad: .85, metalico: .2 });
   caja(m, 2.5, 2.2, 10, amarillo, 0, 1.55, 0, .25);
   caja(m, 2.4, .25, 9.8, M.pintura, 0, 2.72, 0, .1);
-  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) caja(m, .04, .75, 1.05, M.vidrio, s * 1.26, 2.05, -4 + i * 1.3);
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) caja(m, .04, .75, 1.05, M.quemado, s * 1.26, 2.05, -4 + i * 1.3);
   caja(m, 2.2, .9, .05, M.vidrio, 0, 2.05, 5.01);
   for (const zr of [-3.2, 3.4]) for (const s of [-1, 1]) colocar(m, new THREE.CylinderGeometry(.48, .48, .3, 14).rotateZ(Math.PI / 2), M.goma, s * 1.18, .48, zr);
   caja(m, 2.52, .12, 10.02, M.marco, 0, .62, 0);
@@ -720,6 +857,18 @@ function texturaMural(variante) {
   }
   x.fillStyle = 'rgba(0,0,0,.65)'; x.font = 'bold 22px sans-serif';
   x.fillText(variante === 1 ? 'LA CALLE ES DE TODOS' : 'NUESTRO BARRIO', 24, 34);
+  // Metralla y fuego: pedazos caídos por los bordes, hollín y desconchones.
+  const azar = azarDe('mural' + variante);
+  for (let i = 0; i < 7; i++) {
+    const px = azar() * 512, py = azar() < .5 ? 232 : 0, r = 40 + azar() * 60, sombra = x.createRadialGradient(px, py, r * .4, px, py, r * 2);
+    sombra.addColorStop(0, 'rgba(16,13,11,.9)'); sombra.addColorStop(1, 'rgba(16,13,11,0)');
+    x.fillStyle = sombra; x.fillRect(0, 0, 512, 232);
+  }
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
+  for (let i = 0; i < 34; i++) {
+    const borde = i < 12, px = azar() * 512, py = borde ? (azar() < .5 ? 0 : 232) : azar() * 232, r = borde ? 16 + azar() * 42 : 2 + azar() * 9;
+    x.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, q = r * (.6 + azar() * .7); x.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); } x.fill();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   murales.set(variante, t);

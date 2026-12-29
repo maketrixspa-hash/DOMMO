@@ -1,6 +1,8 @@
 // CENTRAL INVERNAL — estación hidroeléctrica nevada (segundo mapa, habilitado en la entrega 3).
 // Casas de máquinas al norte y al sur (apariciones), sala de turbinas central cerrada y dos pasarelas laterales elevadas.
 import { definirMapa, muro, espejoPunto, espejoX, recinto } from './construir.js';
+import { parapetos, taludes } from './guerra.js';
+import { zanjasGemelas } from '../trincheras.js';
 
 const PASARELA = 1.6;
 
@@ -78,7 +80,15 @@ const coberturasA = [
   { tipo: 'cobertura_baja', visual: 'bloque', x: 3.6, z: 24.5, w: 1.6, d: 1.0, h: 1.1 },
 ];
 
+// Trincheras en la nieve del lado A (el B recibe las mismas giradas): frente a la sala de turbinas y a lo largo del patio este.
+const TRINCHERAS = [
+  { x: -4, z: 21.5, w: 8, d: 2 }, { x: 1.5, z: 21.5, w: 3, d: 2, rampa: '+x' }, { x: -7, z: 24, w: 2, d: 3, rampa: '+z' },
+  { x: 13, z: 0, w: 2, d: 8 }, { x: 13, z: 5.5, w: 2, d: 3, rampa: '+z' }, { x: 13, z: -5.5, w: 2, d: 3, rampa: '-z' },
+];
+const PARAPETOS = parapetos([[-5.6, 20.22, 4, 0], [11.72, 1.4, 4, Math.PI / 2]]);
+
 const defs = [
+  ...taludes(TRINCHERAS), ...PARAPETOS, ...PARAPETOS.map((b) => ({ ...espejoPunto(b), rot: b.rot + Math.PI })),
   ...casaDeMaquinas(1, 'Casa de Máquinas Sur'),
   ...casaDeMaquinas(-1, 'Casa de Máquinas Norte'),
   ...sala,
@@ -104,6 +114,7 @@ export const centralInvernal = definirMapa(
     habilitado: true,
     resumen: 'Central hidroeléctrica nevada',
     ambiente: 'nieve',
+    relieve: { alto: 0, largo: 20, fase: 0, zanjas: zanjasGemelas(TRINCHERAS) }, // piso parejo: solo trincheras
     limites: { minX: -26, maxX: 26, minZ: -40, maxZ: 40 },
     suelo: [[-11.5, 30], [-24, 20], [-24, -20], [-11.5, -30], [11.5, -30], [24, -20], [24, 20], [11.5, 30]],
     apariciones: {

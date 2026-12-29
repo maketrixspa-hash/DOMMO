@@ -1,6 +1,6 @@
 import { rayoMundo } from '../../../shared/geometria.js';
 import { alturaApoyo } from './detalle.js';
-import { alturaTerreno } from '../../../shared/terreno.js';
+import { alturaTerreno, ladera } from '../../../shared/terreno.js';
 import * as THREE from 'three';
 import { crearArma, crearCuchillo } from './arma.js';
 import { texturaDestello } from './texturas.js';
@@ -174,7 +174,7 @@ export class Personaje {
     const t = this.mapa?.cajas.terreno;
     if (!t || peso < .001) return;
     const {x,y,z} = this.grupo.position, yaw = this.grupo.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
-    const h = (lx,lz) => alturaTerreno(t, x+lx*c+lz*s, z-lx*s+lz*c), centro = h(0,0);
+    const centro = alturaTerreno(t,x,z), h = (lx,lz) => centro + ladera(t, x,z, x+lx*c+lz*s, z-lx*s+lz*c);
     if (Math.abs(y-centro) > .3) return; // sobre una caja o en el aire
     const largo = (h(0,.8)-h(0,-.8))/1.6, ancho = (h(.45,0)-h(-.45,0))/.9;
     _q.setFromUnitVectors(_ejeY, _v1.set(-ancho,1,-largo).normalize());

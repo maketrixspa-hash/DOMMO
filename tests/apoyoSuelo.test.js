@@ -38,7 +38,7 @@ test('el bot de práctica va con los pies en el suelo en todas las rutas de todo
 test('en una loma los pies apoyan en el suelo y el cuerpo tendido recibe balas donde se ve', () => {
   for (const m of Object.values(MAPAS)) {
     const t = m.cajas.terreno;
-    if (!t) continue;
+    if (!t?.max) continue; // sin lomas (la central nevada solo tiene trincheras)
     let k = 0, x, z, desnivel = 0;
     t.alto.forEach((h, i) => { if (h > t.alto[k]) k = i; });
     const cx = t.minX + (k % t.nx) * t.celda, cz = t.minZ + Math.floor(k / t.nx) * t.celda;

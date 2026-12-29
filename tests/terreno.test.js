@@ -12,18 +12,20 @@ import { construirRejilla, buscarRuta } from '../shared/nav.js';
 import { crearEstadoJugador, pasoFisico } from '../shared/fisica.js';
 import { JUGADOR } from '../shared/constantes.js';
 
-const NATURALEZA = ['torres_del_paine', 'rapa_nui', 'valle_del_glaciar', 'costa_larga'];
+const NATURALEZA = ['torres_del_paine', 'rapa_nui', 'egipto', 'valle_del_glaciar', 'costa_larga'];
+// Junto a una trinchera el corte es vertical a propósito: ahí no rige la pendiente de las lomas.
+const juntoAZanja = (t, x, z, r = .7) => t.min < 0 && [-r, 0, r].some((a) => [-r, 0, r].some((b) => alturaTerreno(t, x + a, z + b) < -.01));
 const cima = (t) => { let k = 0; t.alto.forEach((h, i) => { if (h > t.alto[k]) k = i; }); return [t.minX + (k % t.nx) * t.celda, t.minZ + Math.floor(k / t.nx) * t.celda]; };
 
 test('solo los mapas de naturaleza tienen lomas, y son iguales para los dos bandos', () => {
-  for (const m of Object.values(MAPAS)) assert.equal(!!m.cajas.terreno, NATURALEZA.includes(m.id), m.id);
+  for (const m of Object.values(MAPAS)) assert.equal((m.cajas.terreno?.max ?? 0) > 0, NATURALEZA.includes(m.id), m.id);
   for (const id of NATURALEZA) {
     const m = MAPAS[id], t = m.cajas.terreno;
     assert.ok(t.max > .9 && t.max < 2, `${id}: ${t.max}`);
     for (let i = 0; i < 400; i++) {
       const x = Math.sin(i * 3.7) * m.limites.maxX, z = Math.sin(i * 5.3) * m.limites.maxZ;
       assert.ok(Math.abs(alturaTerreno(t, x, z) - alturaTerreno(t, -x, -z)) < 1e-4);
-      assert.ok(Math.abs(alturaTerreno(t, x + .1, z) - alturaTerreno(t, x, z)) < .06, `${id}: ladera muy empinada`);
+      if (!juntoAZanja(t, x, z)) assert.ok(Math.abs(alturaTerreno(t, x + .1, z) - alturaTerreno(t, x, z)) < .06, `${id}: ladera muy empinada`);
     }
     for (const a of Object.values(m.apariciones)) assert.equal(alturaTerreno(t, a.x, a.z), 0);
     // Pegado a una roca o a un muro el suelo sigue plano: la cobertura mide lo mismo que antes.
@@ -54,7 +56,7 @@ test('se corre por las lomas pegado al suelo y sin quedar trabado', () => {
       const suelo = alturaTerreno(t, s.x, s.z);
       maxima = Math.max(maxima, s.y);
       assert.ok(s.y >= suelo - .02, `${id}: bajo el suelo`);
-      separado = Math.max(separado, mundo.cajas.some((b) => b.colision && huellaToca(b, s.x, s.z, .5)) ? 0 : s.y - suelo);
+      separado = Math.max(separado, mundo.cajas.some((b) => b.colision && huellaToca(b, s.x, s.z, .5)) || juntoAZanja(t, s.x, s.z, 2.5) ? 0 : s.y - suelo);
     }
     assert.ok(maxima > .2, `${id}: no subió ninguna loma (${maxima})`);
     assert.ok(separado < .12, `${id}: queda en el aire (${separado})`);
@@ -83,10 +85,10 @@ test('la granada rueda y queda apoyada en la ladera; los bots encuentran ruta', 
 });
 
 test('las superficies y cielos están completos, con versión liviana y peso acotado', () => {
-  const nombres = [...readFileSync('client/src/render/arenas.js', 'utf8').matchAll(/conFoto\(m\.\w+, '(\w+)'(?:, \{ (carpeta: 'barrios')?)?/g)];
+  const nombres = [...readFileSync('client/src/render/arenas.js', 'utf8').matchAll(/conFoto\(m\.\w+, '(\w+)'(?:, \{ (?:carpeta: '(\w+)')?)?/g)];
   assert.ok(nombres.length >= 10);
   let total = 0;
-  for (const [, n, barrio] of nombres) for (const s of ['_diff', '_nor_gl']) for (const c of [barrio ? 'barrios' : 'mapas', 'ahorro']) {
+  for (const [, n, carpeta] of nombres) for (const s of ['_diff', '_nor_gl']) for (const c of [carpeta ?? 'mapas', 'ahorro']) {
     assert.ok(existsSync(`client/public/${c}/${n}${s}.webp`), `${c}/${n}${s}`);
   }
   for (const n of ['cielo_paine', 'cielo_rapanui']) assert.ok(existsSync(`client/public/mapas/${n}.webp`) && existsSync(`client/public/ahorro/${n}.webp`));

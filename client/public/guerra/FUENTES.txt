@@ -1,0 +1,4 @@
+DOMO — Modelos y texturas de guerra
+Obra propia: autos, camioneta, tanque, sacos, escombros, esfinge y jeroglifos se modelan y pintan con código en
+Blender (tools/blender/guerra.py) y se comprimen con tools/modelos-guerra.js. Sin marcas, sin modelos de terceros.
+Las versiones livianas para celular están en client/public/ahorro/.

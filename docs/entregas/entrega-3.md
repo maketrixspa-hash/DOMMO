@@ -5,6 +5,45 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Fotos de los mapas mejoradas con IA · 29 de diciembre de 2026
+
+Sin publicar todavía. Solo cambia el cliente, pero sale junto con "Mapas en guerra", que sí pide reiniciar el servidor del PC.
+
+- **Qué cambió.** Las 17 fotos de `client/public/portada/` (fondo de carga y miniatura al escoger mapa) son ahora capturas del juego mejoradas con Nano Banana 3, un modelo de Google, desde la cuenta de ElevenLabs del dueño. Gemini está restringido en su cuenta de Google. El dueño autorizó subir esas 17 capturas; no se subió nada más.
+- **Instrucción.** Cambiar solo los materiales y la luz, y conservar cámara, colores y cada objeto en su lugar, sin personas, armas ni textos nuevos. Se comparó cada foto con su original.
+- **Son más realistas que el mapa jugado.** Diferencias: en Costa Larga los moáis tienen cara más definida; en Patio Ferroviario falta un techo café del fondo; en DUBAI un edificio de la izquierda aparece en ruinas; en la Central no hay nieve bajo techo; en el Mall hay vitrinas quebradas y un rayado chico de más.
+- **Costo.** 504 créditos por foto: 8.568 en total, sin repeticiones. Peso: 1,85 MB las 17 (antes 1,56 MB).
+- **Al repetir una foto.** `tools/fotos-mapas.js` saca la captura sin mejorar y reemplaza la publicada. Por eso ahora exige nombrar el mapa.
+- **Comprobado** en PC (1280×720) y tamaño celular (844×390): selector de Entrenar y pantalla de carga, sin errores. No se probó en un teléfono real.
+
+### Mapas en guerra, Egipto y trincheras · 29 de diciembre de 2026
+
+Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar el servidor del PC.
+
+- **Calle Volcada rehecha.** Los autos de cajas se cambiaron por modelos con carrocería, ruedas, vidrios rotos, óxido y pintura quemada (sedán y camioneta: de pie, de lado y volcados). La cuadra quedó bombardeada: fachadas rotas, vitrinas tapiadas, murales quemados, paradero roto, sacos, erizos antitanque y edificios en ruinas alrededor.
+- **Rapa Nui con trincheras.** Dos trincheras iguales por bando, de 1,1 m: de pie se dispara por encima, agachado no lo ven a ras de suelo. Tienen rampas, parapeto de sacos y piso de tablas; también se sale de un salto. La física, las balas, las granadas, los rivales de práctica y los cuerpos usan el mismo suelo hundido (`shared/trincheras.js`, `shared/terreno.js`).
+- **Mapa nuevo: Egipto · Templo del Desierto** (`egipto`, en `shared/mapas/arenas.js`). Obelisco al centro, esfinges, sala de columnas, capilla que se cruza por dentro, tanques, trincheras y, afuera, pirámides, pilonos, dunas y palmeras. Tres rutas de largo parejo entre bandos; sirve para 2 vs 2. Ya son 17 mapas contando los barrios. "Gharb Soheil" (`el_cairo`) sigue siendo otro mapa.
+- **Todos los mapas en guerra.** Sacos y autos quemados que cubren (`shared/mapas/guerra.js`, iguales para ambos bandos), y adornos que no estorban: humo, fuego, hoyos en los muros, impactos, hollín, alambre de púas, ruinas y tanques fuera del área de juego (`client/src/render/guerra.js`).
+- **Trincheras en los mapas naturales.** Además de Rapa Nui y Egipto, ahora las tienen Torres del Paine, Valle del Glaciar, Costa Larga y la Central Invernal. Mismas reglas: 1,1 m, rampas, parapeto de sacos e iguales para los dos bandos.
+- **Murallas reventadas por bombas.** 74 trozos de muralla repartidos en los 17 mapas, de 2 a 6 en cada uno (`shared/mapas/muralla.js`, tabla `MURALLAS` en `shared/mapas/guerra.js`). Hay tres formas: brecha que se cruza, boquete por el que se ve y se dispara, y derrumbe a medias. Cubren de verdad: el muro para balas y el hueco las deja pasar. En Sidney solo cupo un par.
+- **Impactos de bomba en los muros que siguen en pie.** 155 en total, con ladrillo a la vista, hollín, esquirlas y escombros al pie (`crateres` en `client/src/render/guerra.js`). Son dibujo: no se atraviesan. Los cuatro mapas naturales sin muros altos no los llevan. En Egipto los bloques son de piedra.
+- **Puntos de paso.** Se movieron hasta un metro en Torres del Paine, Valle del Glaciar y Costa Larga para que las rutas sigan parejas.
+- **Modelos propios.** `tools/blender/guerra.py` y `tools/modelos-guerra.js` los crean con código. No se usó Gemini: su página pide iniciar sesión.
+- **Carga más rápida en todos los mapas.** Al cargar se dibujaban varias veces las mismas texturas y se preparaban millones de números que nadie usaba (`materiales.js`). El dibujo es el mismo. Rapa Nui, la primera vez en el PC de desarrollo: de 24 a 12 segundos.
+- **Fotos.** Se repitieron las de los 17 mapas, ya con murallas y trincheras. Sidney y Rapa Nui cambiaron de ángulo.
+- **Medido** en el PC de desarrollo (1920×1080, Media, 60 Hz): Egipto, Rapa Nui, Torres del Paine, Valle del Glaciar y Central Invernal 60 FPS, ITALY 58, Mall 57 y Calle Volcada 54 (antes de estos cambios, 58). La Central baja a unos 50 en los primeros segundos y después se estabiliza. El juego ajusta solo la resolución para sostenerlo: en esa primera medición la Central quedó en 0,72 (publicada: 0,85).
+- **Comprobado.** 313 pruebas (nueva: `tests/guerra.test.js`, que cruza cada brecha y mira por cada boquete). Partidas en línea entre PC y celular simulado en Egipto, Rapa Nui, Torres del Paine, Valle del Glaciar y Central Invernal. Trincheras en calidad Media, Ahorro y Lite, y de noche en Costa Larga. Sin errores. No se probó en un teléfono real.
+
+### Fotos nuevas de los mapas al cargar y al escoger · 28 de diciembre de 2026
+
+Sin publicar todavía. No hace falta reiniciar el servidor del PC (solo cambia el cliente).
+
+- **Qué cambió.** Once fotos de `client/public/portada/` mostraban los mapas de antes de las superficies y los cielos nuevos y de las lomas: Patio Ferroviario, Central Invernal, Torres del Paine, Rapa Nui, Calle Volcada, Mall, Entre Dos Casas, Torre de Agua, Muelle de Vidrio, Valle del Glaciar y Costa Larga. Ahora son capturas del juego actual en Ultra, a 1280×720. Los cinco barrios (Valpo, ITALY, DUBAI, Gharb Soheil y Kirribilli) no cambiaron de aspecto y conservan la suya.
+- **Dónde se ven.** La misma foto es el fondo de la pantalla de carga y la miniatura al escoger mapa, en Entrenar y en la sala privada.
+- **Tarjetas de Entrenar.** Un velo oscuro tapaba casi toda la foto. Ahora se ve arriba y el texto queda abajo (`guerra.css`); las tarjetas son un poco más grandes.
+- **Herramienta.** `node tools/fotos-mapas.js <mapa>` repite la foto desde la misma pose cuando un mapa cambie. Calle Volcada se fotografía sin el evento de Año Nuevo.
+- **Comprobado** en PC (1280×720) y celular (844×390): selector, sala privada y pantalla de carga, sin errores. 305 pruebas.
+
 ### Juego más fluido, hasta 120 FPS · 28 de diciembre de 2026
 
 Publicado en GitHub (`d224eab`) y Vercel (`dpl_AocFGyC4DVPMmc2ZGDtBPXzvhLvW`), sin reiniciar el servidor del PC (solo cambia el cliente). En el sitio publicado, una práctica en Torres del Paine (Media, 960×540) pasó por disparo, sangre, humo, cegadora, cuchillo, mira y muerte: ya comenzada la partida, el peor cuadro fue de 52 ms, en la muerte. Sin errores.

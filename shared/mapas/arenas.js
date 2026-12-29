@@ -1,4 +1,6 @@
 import { definirMapa, recinto } from './construir.js';
+import { auto, erizo, escombros, parapetos, sacos, taludes, tanque } from './guerra.js';
+import { zanjasGemelas } from '../trincheras.js';
 
 const colores = ['#57bbed', '#ff865e', '#88d3a5'];
 const pieza = (id, visual, x, z, w, d, h, extra = {}) => ({ id, tipo: 'estructura', visual, x, z, w, d, h, ...extra });
@@ -117,35 +119,52 @@ function perimetro(x, z, visual, h, w = .65) {
   ].flatMap((b) => [b, gemela(b)]);
 }
 
+// Trincheras del lado A de Torres del Paine: la del frente, detrás del monolito, y la del flanco oeste, junto al sendero.
+const TRINCHERAS_PAINE = [
+  { x: -3, z: 11, w: 8, d: 2 }, { x: 2.5, z: 11, w: 3, d: 2, rampa: '+x' }, { x: -6, z: 13.5, w: 2, d: 3, rampa: '+z' },
+  { x: -18, z: 0, w: 2, d: 6 }, { x: -18, z: 4.5, w: 2, d: 3, rampa: '+z' }, { x: -18, z: -4.5, w: 2, d: 3, rampa: '-z' },
+];
+
 export const torresDelPaine = arena({
   id: 'torres_del_paine', nombre: 'Torres del Paine', resumen: 'Macizo de granito y senderos patagónicos', ambiente: 'paine',
-  extremos: ['Refugio Sur', 'Refugio Norte'], relieve: { alto: 1.5, largo: 15, fase: .5 },
+  extremos: ['Refugio Sur', 'Refugio Norte'], relieve: { alto: 1.5, largo: 15, fase: .5, zanjas: zanjasGemelas(TRINCHERAS_PAINE) },
 }, {
   ancho: 43, largo: 56, base: 24,
-  bordes: perimetro(21.5, 28, 'murete_piedra', 1.57, 1.0),
+  bordes: [...perimetro(21.5, 28, 'murete_piedra', 1.57, 1.0), ...taludes(TRINCHERAS_PAINE)],
   medios: [roca('monolito', 0, 0, 6.4, 5.8, 4.2, .24)],
   lado: [
     roca('granito_ladera', -12, 8, 6, 5, 3.3, -.2), roca('granito_canal', 8, 11, 4.7, 6.2, 3.45, .42),
     roca('pedrera', -8, -11, 3.2, 4, 1.2, -.25), roca('granito_mirador', 12.6, -1.8, 3.3, 4.7, 2.95, .37),
     madera('refugio', 0, 16.6, 6.1, .32, 2.55),
+    ...parapetos([[-4.6, 9.72, 4, 0], [-16.72, 0, 4, Math.PI / 2]]),
   ],
-  pasos: [['Sendero de la laguna', -17, 0], ['Paso del granito', -5.4, 0], ['Cornisa seca', 17, 0]],
+  pasos: [['Sendero de la laguna', -18, 0], ['Paso del granito', -5.4, 0], ['Cornisa seca', 18, 0]],
   carteles: [['REFUGIO SUR', 0, 2.22, 16.79, 0], ['REFUGIO NORTE', 0, 2.22, -16.79, Math.PI]],
 });
 
+// Trincheras del lado A de Rapa Nui (el lado B recibe las mismas giradas): la del frente, en zigzag delante de la pirca, y
+// la del flanco, a lo largo del borde costero.
+const TRINCHERAS_RAPANUI = [
+  { x: -3, z: 9, w: 12, d: 2 }, { x: 4.5, z: 9, w: 3, d: 2, rampa: '+x' },
+  { x: -8, z: 11.5, w: 2, d: 3 }, { x: -8, z: 14.5, w: 2, d: 3, rampa: '+z' },
+  { x: -18, z: 0, w: 2, d: 6 }, { x: -18, z: 4.5, w: 2, d: 3, rampa: '+z' }, { x: -18, z: -4.5, w: 2, d: 3, rampa: '-z' },
+];
+
 export const rapaNui = arena({
   id: 'rapa_nui', nombre: 'Rapa Nui · Costa de los Moáis', resumen: 'Pradera costera y roca volcánica', ambiente: 'rapanui', superficie: 'pasto',
-  extremos: ['Senda Sur', 'Senda Norte'], relieve: { alto: 1.4, largo: 17, fase: 1.1 },
+  extremos: ['Senda Sur', 'Senda Norte'], relieve: { alto: 1.4, largo: 17, fase: 1.1, zanjas: zanjasGemelas(TRINCHERAS_RAPANUI) },
 }, {
   ancho: 44, largo: 52, base: 22,
-  bordes: perimetro(22, 26, 'murete_volcanico', 1.57, .95),
+  bordes: [...perimetro(22, 26, 'murete_volcanico', 1.57, .95), ...taludes(TRINCHERAS_RAPANUI)],
   medios: [roca('basalto_central', 0, 0, 6, 4.6, 3.5, -.34)],
   lado: [
     roca('basalto_costa', -13.2, 5.9, 4.8, 6.25, 2.9, -.12), roca('basalto_pasto', 11.2, 10.5, 6.5, 4.5, 3.3, .15),
     roca('basalto_bajo', -8.7, -7.3, 3.7, 2.9, 1, .32),
+    // Parapetos bajos de sacos (asoman 35 cm): de pie en la zanja se dispara por encima; donde no hay, se sale de un salto.
+    ...parapetos([[-6.4, 7.72, 4, 0], [1, 7.72, 4, 0], [-16.7, .4, 4, Math.PI / 2]]),
     pieza('pirca', 'murete_volcanico', 0, 14.8, 6.1, .86, 2.35, { tipo: 'cobertura_alta' }),
   ],
-  pasos: [['Borde costero', -18, 0], ['Paso de lava', -5.8, 0], ['Senda de la pradera', 17, 0]],
+  pasos: [['Borde costero', -18, 0], ['Paso de lava', -5.8, 0], ['Senda de la pradera', 18, 0]],
 });
 
 export const calleVolcada = arena({
@@ -156,9 +175,11 @@ export const calleVolcada = arena({
   bordes: perimetro(17, 29, 'fachada_urbana', 6.4, 1.35),
   medios: paradero('paradero', 0, 0),
   lado: [
-    pieza('sedan', 'auto_techo', -5.8, 9.3, 1.91, 4.55, 1.48, { tipo: 'cobertura_baja', rot: .57 }),
-    pieza('utilitario', 'auto_lado', 6.8, 3.9, 1.63, 4.75, 1.94, { tipo: 'cobertura_alta', rot: -.39 }),
-    pieza('sedan_vereda', 'auto_techo', -12, -9.5, 1.86, 4.3, 1.46, { tipo: 'cobertura_baja', rot: 1.05 }),
+    // Autos quemados: volcados, de costado y sobre lo que queda de sus ruedas.
+    auto('sedan', 'sedan', 'techo', -5.8, 9.3, .57), auto('utilitario', 'camioneta', 'lado', 6.8, 3.9, -.39),
+    auto('sedan_vereda', 'sedan', 'pie', -12, -9.5, 1.05), auto('camioneta_esquina', 'camioneta', 'pie', 4.6, 12.6, 2.2),
+    sacos('sacos_calzada', -1.6, 6.6, 4, .12), sacos('sacos_vereda', -14, 13.4, 2, 0), erizo('erizo_calzada', 2.6, 21.2, .5),
+    escombros('escombros_vereda', 14.6, 9.4, .8),
     madera('cierre_obra', 0, 17.2, 6.4, .31, 2.6),
     ...contenedorAbierto('contenedor_esquina', 9.9, 17, 2.2, 3.8, 2.66),
     // Andamio de obra a 2,5 m sobre la vereda este: domina la calzada, pero arriba no hay dónde esconderse.
@@ -182,6 +203,7 @@ export const mall = arena({
     ...localMall('local', -10, 7.5, 5.5, 6.3, 3.45),
     pieza('columna', 'columna_mall', 10.9, 1.4, 1.35, 1.35, 7.05, { tipo: 'pilar' }),
     pieza('jardinera', 'jardinera_mall', 6, -6.6, 4, 1.5, 1.07, { tipo: 'cobertura_baja' }),
+    escombros('derrumbe', 14.6, -9.2, .5), escombros('derrumbe_centro', -4.6, 11.2, 2.1),
     pieza('acceso', 'isla_mall', 0, 14.7, 7.5, 2.3, 3.25),
   ],
   pasos: [['Galería oeste', -16.5, 0], ['Atrio central', -5.2, 0], ['Galería este', 16.5, 0]],
@@ -261,40 +283,82 @@ export const muelleDeVidrio = {
 // Solo se juegan con el francotirador: la fila competitiva de francotirador usa únicamente estos mapas.
 const soloFrancotirador = { soloArma: 'sniper', francotirador: true };
 
+// Trincheras largas del lado A: una cruza el valle de costado y la otra acerca al frente sin exponerse.
+const TRINCHERAS_VALLE = [
+  { x: 1, z: 14, w: 12, d: 2 }, { x: 8.5, z: 14, w: 3, d: 2, rampa: '+x' }, { x: -6.5, z: 14, w: 3, d: 2, rampa: '-x' },
+  { x: -7, z: 32, w: 2, d: 10 }, { x: -7, z: 38.5, w: 2, d: 3, rampa: '+z' }, { x: -7, z: 25.5, w: 2, d: 3, rampa: '-z' },
+];
+const TRINCHERAS_COSTA = [
+  { x: 2, z: 19, w: 12, d: 2 }, { x: 9.5, z: 19, w: 3, d: 2, rampa: '+x' }, { x: -5, z: 17, w: 2, d: 6 }, { x: -5, z: 12.5, w: 2, d: 3, rampa: '-z' },
+  { x: 4, z: 38, w: 2, d: 10 }, { x: 4, z: 44.5, w: 2, d: 3, rampa: '+z' }, { x: 4, z: 31.5, w: 2, d: 3, rampa: '-z' },
+];
+
 export const valleDelGlaciar = arena({
   id: 'valle_del_glaciar', nombre: 'Valle del Glaciar', resumen: 'Solo francotirador · valle largo con morrenas', ambiente: 'paine',
-  extremos: ['Campamento Sur', 'Campamento Norte'], relieve: { alto: 1.8, largo: 21, fase: .35 }, ...soloFrancotirador,
+  extremos: ['Campamento Sur', 'Campamento Norte'], relieve: { alto: 1.8, largo: 21, fase: .35, zanjas: zanjasGemelas(TRINCHERAS_VALLE) }, ...soloFrancotirador,
 }, {
   ancho: 40, largo: 110, base: 50,
-  bordes: perimetro(20, 55, 'murete_piedra', 1.57, 1.0),
+  bordes: [...perimetro(20, 55, 'murete_piedra', 1.57, 1.0), ...taludes(TRINCHERAS_VALLE)],
   medios: [roca('morrena_central', 0, 0, 7, 5, 4.4, .2)],
   lado: [
     madera('refugio_valle', 0, 46, 6, .32, 2.55),
     roca('bloque_campamento', -11, 40, 4, 3.5, 2.9, .1), roca('pedrera_campamento', 14, 37, 3, 3, 1.2, -.3),
     roca('bloque_bajo', 8, 30, 5, 3, 1.3, -.2), roca('bloque_ladera', -4, 22, 3.6, 4, 3.2, .3),
     roca('bloque_este', 13, 15, 4.2, 4.8, 3.4, -.15), roca('pedrera_oeste', -13, 9, 3.2, 3, 1.1, .2),
+    ...parapetos([[-2.4, 12.72, 4, 0], [4.4, 12.72, 4, 0], [-5.72, 32, 4, Math.PI / 2]]),
   ],
-  pasos: [['Ladera oeste', -15, 0], ['Morrena central', -5.5, 0], ['Ladera este', 15, 0]],
+  pasos: [['Ladera oeste', -15.4, 0], ['Morrena central', -5.5, 0], ['Ladera este', 15.4, 0]],
 });
 
 export const costaLarga = arena({
   id: 'costa_larga', nombre: 'Costa Larga · Rapa Nui', resumen: 'Solo francotirador · pradera costera de punta a punta', ambiente: 'rapanui', superficie: 'pasto',
-  extremos: ['Caleta Sur', 'Caleta Norte'], relieve: { alto: 1.6, largo: 24, fase: .9 }, ...soloFrancotirador,
+  extremos: ['Caleta Sur', 'Caleta Norte'], relieve: { alto: 1.6, largo: 24, fase: .9, zanjas: zanjasGemelas(TRINCHERAS_COSTA) }, ...soloFrancotirador,
 }, {
   ancho: 44, largo: 120, base: 55,
-  bordes: perimetro(22, 60, 'murete_volcanico', 1.57, .95),
+  bordes: [...perimetro(22, 60, 'murete_volcanico', 1.57, .95), ...taludes(TRINCHERAS_COSTA)],
   medios: [], // sin roca central (la sacó el usuario): las rocas de los costados dan la cobertura
   lado: [
     pieza('pirca_caleta', 'murete_volcanico', 0, 51, 6.1, .86, 2.35, { tipo: 'cobertura_alta' }),
     roca('basalto_caleta', -12, 45, 4.5, 4, 3, -.1), roca('basalto_bajo_caleta', 10, 38, 5, 3.2, 1.2, .2),
     roca('basalto_medio', -6, 27, 3.8, 4.4, 3.3, .35), roca('basalto_pradera', 14, 18, 4.6, 5, 3.4, -.2),
     roca('basalto_costa_baja', -15, 12, 3.4, 2.8, 1.1, .1), roca('basalto_chico', 5, 9, 3, 2.6, 1, .3),
+    ...parapetos([[-1.6, 17.72, 4, 0], [5, 17.72, 4, 0], [5.28, 38, 4, Math.PI / 2]]),
   ],
-  pasos: [['Borde costero', -18, 0], ['Ahu central', -6, 0], ['Senda de la pradera', 18, 0]],
+  pasos: [['Borde costero', -18, 0], ['Ahu central', -7, 0], ['Senda de la pradera', 18.4, 0]],
 });
 
 export const mapasFrancotirador = [valleDelGlaciar, costaLarga];
-export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas, torreDeAgua, muelleDeVidrio, ...mapasFrancotirador];
+// Trinchera del lado A de Egipto: cruza el patio del obelisco de costado, con salida en rampa por los dos extremos.
+const TRINCHERAS_EGIPTO = [{ x: 6, z: 5, w: 8, d: 2 }, { x: 11.5, z: 5, w: 3, d: 2, rampa: '+x' }, { x: .5, z: 5, w: 3, d: 2, rampa: '-x' }];
+const columna = (id, x, z, h = 4.7, w = 1.35) => pieza(id, h < 4 ? 'columna_rota' : 'columna_templo', x, z, w, w, h, { tipo: 'pilar' });
+
+export const egipto = arena({
+  id: 'egipto', nombre: 'Egipto · Templo del Desierto', resumen: 'Ruinas, esfinges y trincheras frente a las pirámides', ambiente: 'egipto', superficie: 'tierra',
+  extremos: ['Campamento Sur', 'Campamento Norte'], relieve: { alto: 2.4, largo: 19, fase: .8, zanjas: zanjasGemelas(TRINCHERAS_EGIPTO) },
+}, {
+  ancho: 46, largo: 60, base: 26,
+  bordes: [...perimetro(23, 30, 'muro_desierto', 1.75, 1), ...taludes(TRINCHERAS_EGIPTO)],
+  medios: [pieza('obelisco', 'obelisco', 0, 0, 5, 5, 11.5)],
+  lado: [
+    pieza('pilono', 'muro_templo', 0, 18.4, 7, 1, 3, { tipo: 'cobertura_alta' }),
+    pieza('esfinge', 'esfinge', -7.6, 10.6, 2.6, 6.7, 3.66, { tipo: 'cobertura_alta', rot: -.12 }),
+    // Sala hipóstila en ruinas: ocho columnas (dos quebradas) y los dinteles que siguen en pie.
+    ...[[9.6, 10, 4.7], [13.4, 10, 4.7], [17.2, 10, 2.1], [9.6, 14.4, 1.5], [13.4, 14.4, 4.7], [17.2, 14.4, 4.7]].map(([x, z, h], i) => columna(`columna_${i}`, x, z, h)),
+    pieza('arquitrabe_a', 'arquitrabe', 11.5, 10, 5.2, 1.2, .75, { y0: 4.7, tipo: 'techo' }),
+    pieza('arquitrabe_b', 'arquitrabe', 15.3, 14.4, 5.2, 1.2, .75, { y0: 4.7, tipo: 'techo' }),
+    pieza('tambor', 'tambor_caido', 5.4, 13.6, 1.35, 2.4, 1.35, { tipo: 'cobertura_baja', rot: .7 }),
+    // Capilla: se cruza por dentro, con una ventana hacia el patio.
+    ...recinto({ id: 'capilla', nombre: 'Capilla', x: -17.4, z: 13.5, w: 6.4, d: 7.6, h: 3.5, grosor: .5, visual: 'muro_templo',
+      caras: { '-z': [{ c: 0, ancho: 1.7, y1: 2.5 }], '+z': [{ c: .8, ancho: 1.7, y1: 2.5 }], '+x': [{ c: -.6, ancho: 1.5, y0: 1.05, y1: 2.1 }] },
+      techo: { h: .4, visual: 'losa_templo', alero: .12 } }),
+    tanque('tanque', 13.2, -3, 1.2), sacos('sacos_patio', -3, 13.6, 4, .1), sacos('sacos_flanco', -18.6, 4.6, 4, 0), sacos('sacos_columnas', 19.4, 6.4, 2, 0),
+    ...parapetos([[2.6, 3.72, 2, 0], [7.4, 3.72, 4, 0]]),
+    erizo('erizo_a', -12, 20.5, .3), escombros('bloques_caidos', 18.4, 18.6, .5),
+  ],
+  pasos: [['Capilla y esfinges', -19, 0], ['Patio del obelisco', -5, 0], ['Sala de columnas', 19, 0]],
+});
+
+export const arenasNuevas = [torresDelPaine, rapaNui, calleVolcada, mall, entreDosCasas, torreDeAgua, muelleDeVidrio, egipto, ...mapasFrancotirador];
 
 // Mapa hecho en el editor: piezas del lado A ({tipo, x, z, w, d, rot}) que se reflejan por el centro.
 // Tipos: muro (3,2 m), alta (1,9 m), baja (1,1 m), vidrio (se rompe), madera (se rompe), puerta (corrediza).

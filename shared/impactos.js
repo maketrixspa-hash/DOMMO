@@ -1,12 +1,11 @@
 // Zonas de impacto en el mundo y resolución de disparos (mismo código en cliente y servidor).
 import { ARMA, CUCHILLO, JUGADOR, ZONAS_IMPACTO, armaPorId, danoPorZona } from './constantes.js';
 import { caja, rayoVsCaja, rayoMundo } from './geometria.js';
-import { alturaTerreno } from './terreno.js';
+import { ladera as ladearSuelo } from './terreno.js';
 
 // Cajas de impacto en coordenadas de mundo para un jugador { x, y, z, yaw, agachado }.
 // Tendido en una loma, el cuerpo sigue la ladera (igual que se dibuja): cada zona sube o baja con el suelo que pisa.
 export function cajasDeImpacto(j, terreno = null) {
-  const base = terreno && j.tendido ? alturaTerreno(terreno, j.x, j.z) : 0;
   const zonas = j.tendido ? ZONAS_IMPACTO.tendido : j.agachado ? ZONAS_IMPACTO.agachado : ZONAS_IMPACTO.dePie;
   const c = Math.cos(j.yaw), s = Math.sin(j.yaw);
   // Asomado: la cabeza se corre entera hacia el lado, el torso a medias y las piernas no se mueven.
@@ -16,7 +15,7 @@ export function cajasDeImpacto(j, terreno = null) {
     const lx = lx0 + corrimiento * Math.min(1, Math.max(0, (ly - .8) / .8));
     const wx = j.x + lx * c + lz * s;
     const wz = j.z - lx * s + lz * c;
-    const ladera = terreno && j.tendido ? alturaTerreno(terreno, wx, wz) - base : 0;
+    const ladera = terreno && j.tendido ? ladearSuelo(terreno, j.x, j.z, wx, wz) : 0;
     const b = caja({ x: wx, z: wz, w: zn.m[0] * 2, d: zn.m[2] * 2, h: zn.m[1] * 2, y0: j.y + ladera + ly - zn.m[1], rot: j.yaw });
     b.zona = zn.zona;
     return b;
@@ -40,9 +39,10 @@ export function resolverDisparo(mundo, jugadores, idTirador, origen, dir, alcanc
   const [ox, oy, oz] = origen, [dx, dy, dz] = dir;
   const bloquea = (b) => b.opaca && b.colision !== false;
   let pared = rayoMundo(mundo.cajas, ox, oy, oz, dx, dy, dz, alcance, (b) => bloquea(b) && (!penetrar || b.material !== 'madera'));
-  // El suelo (y = 0) también detiene la bala y deja marca.
-  if (dy < -1e-6 && oy > 0) {
-    const tSuelo = -oy / dy;
+  // El suelo (y = 0, o el fondo de las trincheras) también detiene la bala y deja marca.
+  const piso = mundo.cajas.terreno?.min ?? 0;
+  if (dy < -1e-6 && oy > piso) {
+    const tSuelo = (piso - oy) / dy;
     if (tSuelo < (pared ? pared.t : alcance)) pared = { t: tSuelo, n: [0, 1, 0], caja: { id: null } };
   }
   let tope = pared ? pared.t : alcance;

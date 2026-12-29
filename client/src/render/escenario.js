@@ -15,6 +15,8 @@ import { texturaBloqueo } from './texturas.js';
 import { texturaSombraRect, material } from './materiales.js';
 import { crearLuzTarde } from './iluminacion.js';
 import { ambienteArena, decoracionArena, modeloArena } from './arenas.js';
+import { DE_GUERRA, ajar, decoracionGuerra, vestirDeGuerra } from './guerra.js';
+import { calidadActual } from './materiales.js';
 import { BODEGA_ABIERTA, VAGON } from '../../../shared/mapas/patioFerroviario.js';
 import { esDinamica } from '../../../shared/dinamicos.js';
 import {
@@ -51,6 +53,7 @@ function carasBodega(cxSur, w) {
 
 // Modelo visible de una caja del mapa (o null si otra pieza ya lo dibuja).
 function modeloDe(b, mapa) {
+  if (DE_GUERRA.test(b.visual)) return null; // autos, sacos y escombros van aparte, en copias (guerra.js)
   if (b.tipo === 'mobiliario') {
     if (b.nombre !== 'foco') return null;
     const g = new THREE.Group();
@@ -281,6 +284,7 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   else if (ambiente) crudo.add(decoracionArena(mapa, ligero));
   else if (!ligero) crudo.add(construirDecoracion(mapa));
   if (!barrio && !portuario) crudo.add(arteArena(mapa));
+  crudo.add(decoracionGuerra(mapa));
   const estilo = hornear(crudo, { sombras, ligero, tipo: 'estilo' });
   const techos = hornear(crudoTechos, { sombras, ligero, tipo: 'techo' });
   for (const m of [...estilo, ...techos]) grupo.add(m);
@@ -315,7 +319,7 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   // En los barrios recortamos el exterior para que nunca cubra la calzada
   // al mirar de frente a ras de suelo con poca precisión de profundidad.
   let geoExterior;
-  if (barrio) {
+  if (barrio || relieve?.min < 0) { // con trincheras, el plano de afuera taparía la zanja
     const contorno = new THREE.Shape([
       new THREE.Vector2(-450, -450), new THREE.Vector2(-450, 450),
       new THREE.Vector2(450, 450), new THREE.Vector2(450, -450),
@@ -329,9 +333,9 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
   exterior.rotation.x = -Math.PI / 2;
   exterior.position.y = -0.02;
   const uvE = exterior.geometry.attributes.uv;
-  const escalaExterior = (barrio ? 1 : 900) / 3.2;
+  const calado = geoExterior.type === 'ShapeGeometry', escalaExterior = (calado ? 1 : 900) / 3.2;
   for (let i = 0; i < uvE.count; i++) {
-    uvE.setXY(i, uvE.getX(i) * escalaExterior, uvE.getY(i) * (barrio ? -1 : 1) * escalaExterior);
+    uvE.setXY(i, uvE.getX(i) * escalaExterior, uvE.getY(i) * (calado ? -1 : 1) * escalaExterior);
   }
   exterior.receiveShadow = sombras;
   grupo.add(exterior);
@@ -367,12 +371,20 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
     }
   }
 
+  // Cielo algo sucio de humo (aplicarHora pone el suyo al atardecer y de noche).
+  if (!fondo?.interior && luz.cielo.material.color && !luz.cielo.material.uniforms) luz.cielo.material.color.multiply(new THREE.Color(0xdcd2c8));
+  if (luz.niebla) luz.niebla.color.lerp(new THREE.Color(0x857c74), .3);
+  if (barrio || portuario) ajar(grupo);
+  const guerra = vestirDeGuerra(mapa, { sombras, ligero, ahorro: !!calidadActual().fps, niebla: luz.niebla });
+  grupo.add(guerra.grupo);
+
   let modo = 'estilo';
   function aplicarModo(nuevo) {
     modo = nuevo;
     const est = modo === 'estilo';
     for (const m of [...estilo, ...techos]) m.visible = est && m.userData.oculta !== false;
     for (const m of bloqueo) m.visible = !est;
+    guerra.grupo.visible = est;
     suelo.material = est ? pisoSuelo : matBloqueo(nieve ? 0xc9d2da : 0xa8977a);
     exterior.material = est ? pisoExterior : matBloqueo(0x5e5346);
   }
@@ -399,7 +411,9 @@ export function construirEscenario(mapa, { sombras = true, ligero = false } = {}
       for (const p of piezas.values()) { p.g.visible = true; p.objetivo = p.actual = p.b.abiertaInicial ? 1 : 0; colocarPuerta(p); }
       for (const m of esquirlas.splice(0)) grupo.remove(m);
     },
+    fijarHora: guerra.hora,
     animar(dt) {
+      guerra.animar(dt);
       for (const p of piezas.values()) {
         if (p.actual === p.objetivo) continue;
         p.actual += Math.sign(p.objetivo - p.actual) * Math.min(Math.abs(p.objetivo - p.actual), dt * 2.6);

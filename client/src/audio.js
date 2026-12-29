@@ -26,7 +26,7 @@ const DISPAROS = {
 export const AMBIENTES = {
   patio_ferroviario: 'tren', central_invernal: 'ventisca', torres_del_paine: 'glaciar', valle_del_glaciar: 'glaciar',
   rapa_nui: 'olas', costa_larga: 'olas', calle_volcada: 'calle', mall: 'mall', entre_dos_casas: 'campo', torre_de_agua: 'campo',
-  muelle_de_vidrio: 'puerto', cerro_portuario: 'puerto', napoles: 'italia', dubai: 'dubai', el_cairo: 'nilo', sidney: 'sidney',
+  muelle_de_vidrio: 'puerto', cerro_portuario: 'puerto', napoles: 'italia', dubai: 'dubai', el_cairo: 'nilo', egipto: 'nilo', sidney: 'sidney',
 };
 const CASQUILLOS = { m4a1: 'casquillo_556', ak47: 'casquillo_762', sniper: 'casquillo_762', pistola: 'casquillo_9', subfusil: 'casquillo_9' };
 

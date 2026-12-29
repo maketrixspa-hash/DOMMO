@@ -2,6 +2,7 @@
 // cliente usan la misma rejilla. Es igual para los dos bandos (giro de 180°) y queda plano junto a las rocas, los
 // muros y las bases, para que las coberturas midan lo mismo que antes y nadie pueda saltar el borde.
 import { JUGADOR } from './constantes.js';
+import { fondoZanja } from './trincheras.js';
 
 const CELDA = 0.5;
 const PENDIENTE = 0.42; // metros que sube por metro: se corre sin frenar
@@ -29,7 +30,7 @@ function distanciaCaja({ b, c, s }, x, z) {
 
 const suave = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 
-// relieve: { alto: metros, largo: metros entre lomas, fase }
+// relieve: { alto: metros, largo: metros entre lomas, fase, zanjas?: trincheras excavadas (trincheras.js) }
 export function crearTerreno({ limites, cajas, apariciones, relieve }) {
   const { minX, maxX, minZ, maxZ } = limites;
   const nx = Math.round((maxX - minX) / CELDA) + 1, nz = Math.round((maxZ - minZ) / CELDA) + 1;
@@ -75,8 +76,14 @@ export function crearTerreno({ limites, cajas, apariciones, relieve }) {
       alto[i] = Math.min(a[i], a[i] / 4 + (a[i - 1] + a[i + 1] + a[i - nx] + a[i + nx]) / 8 + (a[i - nx - 1] + a[i - nx + 1] + a[i + nx - 1] + a[i + nx + 1]) / 16);
     }
   }
-  for (const h of alto) max = Math.max(max, h);
-  return { celda: CELDA, nx, nz, minX, minZ, alto, max };
+  // Las trincheras se excavan al final: sus taludes son verticales y no entran en los topes de arriba.
+  if (relieve.zanjas) for (let i = 0; i < n; i++) {
+    const hondo = fondoZanja(relieve.zanjas, minX + (i % nx) * CELDA, minZ + Math.floor(i / nx) * CELDA);
+    if (hondo) alto[i] = -hondo;
+  }
+  let min = 0;
+  for (const h of alto) { max = Math.max(max, h); min = Math.min(min, h); }
+  return { celda: CELDA, nx, nz, minX, minZ, alto, max, min };
 }
 
 // Altura del suelo en (x, z). Fuera de la rejilla, o sin relieve, 0.
@@ -88,6 +95,12 @@ export function alturaTerreno(t, x, z) {
   return (t.alto[k] * (1 - a) + t.alto[k + 1] * a) * (1 - b) + (t.alto[k + t.nx] * (1 - a) + t.alto[k + t.nx + 1] * a) * b;
 }
 
+// Cuánto sube o baja el suelo entre dos puntos cercanos. El talud de una trinchera no es una ladera: ahí no cuenta.
+export function ladera(t, x0, z0, x, z) {
+  const d = alturaTerreno(t, x, z) - alturaTerreno(t, x0, z0);
+  return t?.min < 0 && Math.abs(d) > .75 * Math.hypot(x - x0, z - z0) ? 0 : d;
+}
+
 export function normalTerreno(t, x, z) {
   const e = .25, dx = alturaTerreno(t, x + e, z) - alturaTerreno(t, x - e, z), dz = alturaTerreno(t, x, z + e) - alturaTerreno(t, x, z - e);
   const l = Math.hypot(dx, 2 * e, dz);
@@ -96,11 +109,11 @@ export function normalTerreno(t, x, z) {
 
 // Primer punto donde el rayo entra al suelo: { t, n } o null. Solo mira el tramo por debajo de la loma más alta.
 export function rayoTerreno(terreno, ox, oy, oz, dx, dy, dz, tMax) {
-  if (!terreno?.max) return null;
+  if (!terreno || !terreno.max && !terreno.min) return null;
   let desde = 0, hasta = tMax;
   if (oy > terreno.max) { if (dy >= -1e-9) return null; desde = (terreno.max - oy) / dy; }
   else if (dy > 1e-9) hasta = Math.min(hasta, (terreno.max - oy) / dy);
-  if (dy < -1e-9) hasta = Math.min(hasta, -oy / dy);
+  if (dy < -1e-9) hasta = Math.min(hasta, (terreno.min - oy) / dy);
   hasta = Math.min(hasta, 400);
   const sobre = (t) => oy + dy * t - alturaTerreno(terreno, ox + dx * t, oz + dz * t);
   const paso = Math.max(.12, .35 / Math.max(.2, Math.hypot(dx, dz)));

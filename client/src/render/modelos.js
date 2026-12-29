@@ -1,6 +1,7 @@
 import { texturaParaNivel } from './memoria.js';
 import { calidadActual } from './materiales.js';
 import * as THREE from 'three';
+import { recursosGuerra } from './guerra.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import urlM4A1 from '../../../docs/modelos/M4A1.glb?url';
 import urlAK47 from '../../../docs/modelos/AK47.glb?url';
@@ -53,12 +54,13 @@ export async function cargarModelos({ ahorro = false, mapa = 'patio_ferroviario'
     mapas.add('chaleco');
   }
   const recursos = [...Array.from(mallas, (id) => [id, false]), ...Array.from(mapas, (id) => [id, true])];
+  const guerra = mapa ? recursosGuerra(mapa, ahorro) : [], total = recursos.length + guerra.length;
   let listos = 0;
-  avance?.(0, recursos.length);
-  const estados = await Promise.allSettled(recursos.map(([id, textura]) => cargar(id, textura).finally(() => {
-    avance?.(++listos, recursos.length);
+  avance?.(0, total);
+  const estados = await Promise.allSettled([...recursos.map(([id, textura]) => cargar(id, textura)), ...guerra.map((pedir) => pedir())].map((carga) => carga.finally(() => {
+    avance?.(++listos, total);
   })));
-  if (estricto && estados.some(({ status }, i) => status === 'rejected' && [...armas, 'dommo-base', 'rostros', 'chaleco'].includes(recursos[i][0]))) {
+  if (estricto && estados.some(({ status }, i) => status === 'rejected' && (i >= recursos.length || [...armas, 'dommo-base', 'rostros', 'chaleco'].includes(recursos[i][0])))) {
     throw new Error('No se pudo cargar un modelo del duelo.');
   }
 }
