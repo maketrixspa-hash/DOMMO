@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Fotos de los mapas mejoradas con IA · 29 de diciembre de 2026
 
-Sin publicar todavía. Solo cambia el cliente, pero sale junto con "Mapas en guerra", que sí pide reiniciar el servidor del PC.
+Publicado junto con "Mapas en guerra" (`52687fd`). Las 17 fotos del sitio son idénticas a las del repositorio.
 
 - **Qué cambió.** Las 17 fotos de `client/public/portada/` (fondo de carga y miniatura al escoger mapa) son ahora capturas del juego mejoradas con Nano Banana 3, un modelo de Google, desde la cuenta de ElevenLabs del dueño. Gemini está restringido en su cuenta de Google. El dueño autorizó subir esas 17 capturas; no se subió nada más.
 - **Instrucción.** Cambiar solo los materiales y la luz, y conservar cámara, colores y cada objeto en su lugar, sin personas, armas ni textos nuevos. Se comparó cada foto con su original.
@@ -18,7 +18,7 @@ Sin publicar todavía. Solo cambia el cliente, pero sale junto con "Mapas en gue
 
 ### Mapas en guerra, Egipto y trincheras · 29 de diciembre de 2026
 
-Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar el servidor del PC.
+Publicado en GitHub (`52687fd`) y Vercel (`dpl_D2T7vkfdWqnyDsaknR1PfZrXSCXx`), con el servidor del PC reiniciado sin nadie jugando y la misma dirección del túnel. En el sitio publicado, dos invitados (PC y celular simulado) jugaron en Egipto: uno bajó a la trinchera (1,1 m) y el otro lo vio a la misma altura. Calle Volcada y Mall abren en práctica. Sin errores.
 
 - **Calle Volcada rehecha.** Los autos de cajas se cambiaron por modelos con carrocería, ruedas, vidrios rotos, óxido y pintura quemada (sedán y camioneta: de pie, de lado y volcados). La cuadra quedó bombardeada: fachadas rotas, vitrinas tapiadas, murales quemados, paradero roto, sacos, erizos antitanque y edificios en ruinas alrededor.
 - **Rapa Nui con trincheras.** Dos trincheras iguales por bando, de 1,1 m: de pie se dispara por encima, agachado no lo ven a ras de suelo. Tienen rampas, parapeto de sacos y piso de tablas; también se sale de un salto. La física, las balas, las granadas, los rivales de práctica y los cuerpos usan el mismo suelo hundido (`shared/trincheras.js`, `shared/terreno.js`).
@@ -36,7 +36,7 @@ Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar 
 
 ### Fotos nuevas de los mapas al cargar y al escoger · 28 de diciembre de 2026
 
-Sin publicar todavía. No hace falta reiniciar el servidor del PC (solo cambia el cliente).
+Publicado en `52687fd`, ya con las fotos mejoradas que las reemplazaron.
 
 - **Qué cambió.** Once fotos de `client/public/portada/` mostraban los mapas de antes de las superficies y los cielos nuevos y de las lomas: Patio Ferroviario, Central Invernal, Torres del Paine, Rapa Nui, Calle Volcada, Mall, Entre Dos Casas, Torre de Agua, Muelle de Vidrio, Valle del Glaciar y Costa Larga. Ahora son capturas del juego actual en Ultra, a 1280×720. Los cinco barrios (Valpo, ITALY, DUBAI, Gharb Soheil y Kirribilli) no cambiaron de aspecto y conservan la suya.
 - **Dónde se ven.** La misma foto es el fondo de la pantalla de carga y la miniatura al escoger mapa, en Entrenar y en la sala privada.
