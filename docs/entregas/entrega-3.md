@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Mejor de 7, búsqueda por tiempo, caída natural, balas que atraviesan muros y M4A1 nuevo · 29 de diciembre de 2026
 
-Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar el servidor del PC.
+Publicado el 29 de diciembre de 2026 (`a482ce7`) en GitHub, Vercel y el servidor del PC, reiniciado sin nadie jugando y con la misma dirección. Desde el sitio publicado empezó una sala privada entre PC y celular simulado, sin errores. Falta probarlo en teléfonos reales.
 
 - **Búsqueda de rival.** Ya no dice cuántos rivales hay. Muestra una cuenta regresiva: 30 segundos con alguien del mismo rango, luego rangos cercanos hasta los 50 y después cualquiera (`shared/emparejamiento.js`).
 - **Pegón al verse por primera vez.** La tarjeta gráfica preparaba la sombra del rival recién al verlo: 116 ms de congelamiento. Ahora se prepara en la carga, igual que la linterna ajena de noche y los personajes del 2 vs 2. Medido después en el PC: ningún cuadro pasa de 17,1 ms en Torre de Agua. No se probó en el equipo donde ocurría ni en un teléfono real.
