@@ -333,8 +333,8 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
   $('#calidad').addEventListener('change', describirCalidad);
   $('#controles').addEventListener('change', describirCalidad);
   const resolucion = $('#escalaResolucion');
-  resolucion.value = String([1, 0.85, 0.7, 0.5].includes(Number(opciones.escalaResolucion)) ? Number(opciones.escalaResolucion) : 1);
-  resolucion.onchange = () => { opciones.escalaResolucion = Number(resolucion.value); guardar(); alCambiarImagen?.(); };
+  resolucion.value = [1, 0.85, 0.7, 0.5].includes(Number(opciones.escalaResolucion)) ? String(Number(opciones.escalaResolucion)) : 'auto';
+  resolucion.onchange = () => { opciones.escalaResolucion = resolucion.value === 'auto' ? 'auto' : Number(resolucion.value); guardar(); alCambiarImagen?.(); };
   rango('brillo', porcentaje, (v) => { opciones.brillo = v; alCambiarImagen?.(); })(opciones.brillo ?? 1);
   const aplicarMira = () => document.documentElement.style.setProperty('--escala-mira', String(limitar(Number(opciones.tamMira) || 1, 0.6, 2)));
   rango('tamMira', porcentaje, (v) => { opciones.tamMira = v; aplicarMira(); })(opciones.tamMira ?? 1);
@@ -352,7 +352,9 @@ export function conectarConfiguracion({ opciones, guardar, usaTactil, voz, alAbr
       const total = j?.cuadrosPresentados ?? 0;
       const fps = Math.round(Math.max(0,total-cuadros)*1000/(t-desde));
       const redTexto = red?.latencia == null ? '' : ` · ${Math.round(red.latencia)} ms · ±${Math.round(red.variacion)} ms`;
-      contador.textContent = fps + ' FPS' + redTexto;
+      // Los cuadros que se ven tienen el techo de la pantalla: se dice cuál es para no buscar un problema donde no lo hay.
+      const hz = j?.fluidez?.hz;
+      contador.textContent = fps + ' FPS' + (hz ? ` · pantalla ${hz} Hz` : '') + redTexto;
       cuadros = total; desde = t;
     }
     contador.hidden = !document.body.classList.contains('en-partida');

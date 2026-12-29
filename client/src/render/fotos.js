@@ -38,11 +38,31 @@ export function cargarFotos(raiz, ligero) {
   });
 }
 
+// Franja del horizonte de cada cielo en alta resolución (tools/horizonte-nitido.js): qué parte de la foto cubre, desde
+// arriba. Sin ella, la mira del francotirador agranda la foto unas 7 veces y los cerros se ven borrosos.
+export const FRANJAS = { cielo_paine: [.2393, .6799], cielo_rapanui: [.6997, .9604] };
+
+function ponerFranja(mat, lejos, [arriba, abajo]) {
+  lejos.wrapS = THREE.MirroredRepeatWrapping; lejos.wrapT = THREE.ClampToEdgeWrapping;
+  const dato = mat.userData.franja = { nitida: { value: 1 } };
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { lejos: { value: lejos }, nitida: dato.nitida, franja: { value: new THREE.Vector2(1 - abajo, 1 - arriba) } });
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D lejos; uniform float nitida; uniform vec2 franja;')
+      .replace('#include <map_fragment>', `vec4 fondo = texture2D( map, vMapUv );
+        float enFranja = ( vMapUv.y - franja.x ) / ( franja.y - franja.x );
+        vec3 cerca = texture2D( lejos, vec2( vMapUv.x, enFranja ) ).rgb;
+        fondo.rgb = mix( fondo.rgb, cerca, nitida * smoothstep( 0., .04, enFranja ) * ( 1. - smoothstep( .92, 1., enFranja ) ) );
+        diffuseColor *= fondo;`);
+  };
+  mat.customProgramCacheKey = () => 'cielo-con-franja';
+  mat.needsUpdate = true;
+}
+
 // Cielo con foto panorámica: ocupa media vuelta y la otra mitad es su reflejo, así cierra sin costura y los dos bandos
 // ven lo mismo al fondo. horizonte: fracción de la foto, desde arriba, que queda a la altura de los ojos.
 // Con neblina o lluvia se dibuja un velo del color de la niebla encima.
 export function prepararPanorama(cielo, { nombre, horizonte, velo = 0xb9c6cc }, ligero, alListo) {
-  let turbio = 0, foto = null;
+  let turbio = 0, foto = null, lejos = null;
   const pintar = () => {
     if (!foto) return;
     const { width: w, height: h } = foto.image, mat = cielo.material;
@@ -64,8 +84,12 @@ export function prepararPanorama(cielo, { nombre, horizonte, velo = 0xb9c6cc }, 
     uv.needsUpdate = true;
     cielo.userData.panorama = true;
     mat.map = mapa; mat.vertexColors = false; mat.needsUpdate = true;
+    if (lejos && !mat.userData.franja) ponerFranja(mat, lejos, FRANJAS[nombre]);
+    if (mat.userData.franja) mat.userData.franja.nitida.value = turbio ? 0 : 1; // el velo de niebla tapa los cerros
     alListo?.();
   };
   cielo.userData.enturbiar = (cuanto) => { turbio = cuanto; pintar(); };
-  pedir(import.meta.env.BASE_URL + (ligero ? 'ahorro' : 'mapas') + '/' + nombre + '.webp', true).then((t) => { foto = t; pintar(); });
+  const base = import.meta.env.BASE_URL + (ligero ? 'ahorro' : 'mapas') + '/' + nombre;
+  pedir(base + '.webp', true).then((t) => { foto = t; pintar(); });
+  pedir(base + '_lejos.webp', true).then((t) => { lejos = t; pintar(); });
 }

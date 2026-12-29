@@ -5,5 +5,8 @@ escritas: no se subió ninguna imagen de referencia ni se copió ningún juego.
 granito, pasto, madera, hormigon, bloques, tierra, nieve, estuco: textura de color y normales sacadas del brillo.
 cielo_paine: horizonte de Torres del Paine. cielo_rapanui: nubes, cerros bajos y mar.
 
+cielo_*_lejos: la franja del horizonte de esas mismas fotos, 4 veces más grande, para la mira del francotirador.
+El detalle añadido sale de la propia foto (tools/horizonte-nitido.js); no se usó ningún servicio ni imagen externa.
+
 Preparadas con tools/superficies-mapas.js (bordes fundidos para que se repitan sin costura). Las versiones de 512
 puntos para celulares están en client/public/ahorro/.

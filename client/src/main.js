@@ -581,6 +581,7 @@ addEventListener('keydown', (e) => { if (e.code === 'F8' && juego && !e.repeat) 
 
 function liberarJuego() {
   grabador?.detener();
+  if (juego) juego.alPresentar = null;
   grabador = null;
   dejarDeVigilar();
   desconectar?.();
@@ -637,7 +638,7 @@ function iniciarVistaJuego() {
       nivel: nivelGrafico(opciones.calidad, partida.movil), alAvisar: (t) => avisoBreve(t) });
     if (clipsDisponibles() && !partida.desafio && !partida.calidad?.fps) {
       grabador = new GrabadorClip(lienzo, partida.movil ? { fps: 24, bits: 2_000_000 } : {});
-      grabador.iniciar();
+      if (grabador.iniciar()) partida.alPresentar = (t) => grabador?.cuadro(t);
     }
   }
   $('#guardar-video').hidden = !grabador;

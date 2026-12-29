@@ -76,10 +76,62 @@ export function vigilarRendimiento(juego, { automatico, nivel, alAvisar }) {
   return () => { activo = false; };
 }
 
+// ¿A cuántos hercios trabaja la pantalla? Se deduce de los avisos del navegador (ms entre uno y otro). Con el equipo
+// cargado se pierden avisos, así que vale la velocidad más alta que aparezca en al menos un cuarto de ellos.
+const PANTALLAS = [120, 100, 90, 75, 60];
+export function hzDePantalla(deltas) {
+  const calzan = (hz) => deltas.filter((d) => Math.abs(d - 1000 / hz) < 1000 / hz * .05 || (hz === 120 && d > 1 && d < 7.9)).length;
+  return PANTALLAS.find((hz) => calzan(hz) >= deltas.length / 4) ?? 0;
+}
+
+// Resolución automática: parte nítida y baja un escalón solo si el equipo no llega a los cuadros que muestra la pantalla
+// (hasta 120). Si bajar no sirve (el límite es otro: ahorro de batería, procesador), devuelve la nitidez y no insiste.
+// Tras un rato estable prueba subir; si no aguanta, vuelve y tarda el doble en probar otra vez.
+export const ESCALAS = [1, .85, .72, .6];
+export function crearFluidez({ inicial = 1, hz = 60, tope = FPS_MAX } = {}) {
+  let i = Math.max(0, ESCALAS.indexOf(inicial)), pantalla = hz, techo = Infinity;
+  let desde = null, ultimo = 0, n = 0, malos = 0, buenos = 0, espera = 8, probando = false, bajada = null, saltar = false;
+  const cambiar = (j) => { i = j; malos = buenos = 0; saltar = true; };
+  return {
+    get escala() { return ESCALAS[i]; },
+    get hz() { return pantalla; },
+    pantalla(v) { if (v > pantalla) { pantalla = v; techo = Infinity; } },
+    // Tras cada cuadro presentado en el instante t (ms): devuelve la escala que corresponde.
+    cuadro(t) {
+      if (desde === null || t - ultimo > 400) { desde = ultimo = t; n = 0; return ESCALAS[i]; } // pausa o cambio de pestaña
+      ultimo = t; n++;
+      if (t - desde < 1000) return ESCALAS[i];
+      const logrado = n * 1000 / (t - desde), meta = Math.min(pantalla, tope, techo);
+      desde = t; n = 0;
+      if (saltar) { saltar = false; return ESCALAS[i]; } // el segundo del cambio no cuenta
+      if (logrado < meta * .9) { malos++; buenos = 0; } else { buenos++; malos = 0; if (buenos > 3) bajada = null; }
+      if (malos >= 2) {
+        const ultimoEscalon = i === ESCALAS.length - 1;
+        if (bajada && (i - bajada.i >= 2 || ultimoEscalon) && logrado < bajada.fps * 1.08) {
+          techo = logrado; cambiar(bajada.i); bajada = null;
+        } else if (!ultimoEscalon) {
+          if (probando) espera = Math.min(240, espera * 2);
+          bajada ??= { i, fps: logrado };
+          probando = false; cambiar(i + 1);
+        }
+      } else if (buenos >= espera && i > 0) { probando = true; bajada = null; cambiar(i - 1); }
+      return ESCALAS[i];
+    },
+  };
+}
+
 // Interpolar únicamente la posición de cámara entre los dos últimos pasos.
 // Mantener la orientación actual del ratón y evitar arrastre en reapariciones.
 export function posicionSuave(s, anterior, fraccion) {
   if (!anterior || Math.hypot(s.x-anterior.x,s.z-anterior.z) > .5) return s;
   const f = Math.max(0, Math.min(1, fraccion));
   return { ...s, x: anterior.x+(s.x-anterior.x)*f, z: anterior.z+(s.z-anterior.z)*f };
+}
+
+// Lo mismo para otro personaje: además la altura y el giro, por el lado más corto.
+export function poseSuave(s, anterior, fraccion) {
+  const v = posicionSuave(s, anterior, fraccion);
+  if (v === s) return s;
+  const f = Math.max(0, Math.min(1, fraccion)), giro = Math.atan2(Math.sin(s.yaw - anterior.yaw), Math.cos(s.yaw - anterior.yaw));
+  return { ...v, y: anterior.y + (s.y - anterior.y) * f, yaw: anterior.yaw + giro * f };
 }

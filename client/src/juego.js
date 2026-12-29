@@ -33,7 +33,8 @@ import { ALCANCE } from './audio.js';
 import { Particulas, superficieDe } from './render/particulas.js';
 import { enviarCaptura } from './captura.js';
 import { fijarCalidad, calidadActual } from './render/materiales.js';
-import { CALIDADES, nivelGrafico, escalaGrafica, posicionSuave, limitarCuadros, topeFps } from './calidades.js';
+import { CALIDADES, nivelGrafico, escalaGrafica, posicionSuave, poseSuave, limitarCuadros, topeFps, crearFluidez, hzDePantalla } from './calidades.js';
+import './render/luces.js'; // antes de compilar materiales
 import { Linternas } from './render/linterna.js';
 import { ESCENARIOS_BOT } from '../../shared/academia.js';
 import { entornoCielo } from './render/iluminacion.js';
@@ -51,6 +52,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const brilloDe = (opciones) => Math.min(1.5, Math.max(0.7, Number(opciones?.brillo) || 1));
 
 const PASO = 1 / 60;
+const RESOLUCIONES = [1, .85, .7, .5]; // las que se eligen a mano; cualquier otro valor es «automática»
+const CLAVE_ESCALA = 'domo.escalaFluida.v1.';
 const f1 = (n) => n.toFixed(1).replace('.', ',');
 const PERFILES_RIVAL = {
   inicial: { reaccion: .56, giro: 3.0, error: .054, intervalo: .62, alcance: 29 },
@@ -76,13 +79,14 @@ function geometriaTrazadora() {
 
 
 export class Juego {
+  static hz = 60; // la pantalla más rápida vista hasta ahora en esta sesión
   constructor({ lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo }) {
     Object.assign(this, { lienzo, hud, audio, entrada, opciones, movil, alTerminarDuelo });
     // Calidad: en celular se bajan texturas, reflejos, sombras y la oclusión ambiental, nunca las siluetas.
     this.movilCreado = movil;
     const perfilInicial = CALIDADES[nivelGrafico(opciones.calidad, movil)];
     this.renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: perfilInicial !== CALIDADES.lite,
-      powerPreference: perfilInicial.fps ? 'low-power' : 'default', preserveDrawingBuffer: !perfilInicial.fps });
+      powerPreference: perfilInicial.fps ? 'low-power' : 'high-performance' });
     this.renderer.autoClear = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -107,6 +111,7 @@ export class Juego {
     this.omitirOclusion = false;
     fijarCalidad(calidad);
     this.calidad = calidadActual();
+    this.nivel = nivelGrafico(this.opciones.calidad, this.movil);
     const sombrasPrevias = this.renderer.shadowMap.enabled;
     this.sombras = this.calidad.sombras > 0;
     this.renderer.shadowMap.enabled = this.sombras;
@@ -239,16 +244,53 @@ export class Juego {
     this.corriendo = true;
     this.pausado = false;
     const toca = limitarCuadros(topeFps(this.calidad));
+    this.prepararFluidez();
+    this.prepararEfectos();
+    this.ultimo = performance.now();
     const bucle = (t) => {
       if (!this.corriendo) return;
       this.frame = requestAnimationFrame(bucle);
+      this.medirPantalla(t);
       // Solo se limita la presentación. Se siguen acumulando pasos fijos a 60 Hz.
       if (!toca(t)) return;
       const dt = Math.max(0, Math.min(0.1, (t - this.ultimo) / 1000));
       this.ultimo = t;
+      this.cuidarFluidez(t); // antes de dibujar: cambiar la resolución borra el lienzo
       this.cuadro(dt);
+      this.alPresentar?.(t);
     };
     this.frame = requestAnimationFrame(bucle);
+  }
+
+  // Resolución automática (ver crearFluidez). Con una resolución elegida a mano, o en los perfiles livianos, no actúa.
+  prepararFluidez() {
+    this.deltasPantalla = []; this.avisoPantalla = 0;
+    let inicial = 1;
+    try { inicial = Number(localStorage.getItem(CLAVE_ESCALA + this.nivel)) || 1; } catch { /* opcional */ }
+    this.fluidez = this.calidad.fps ? null : crearFluidez({ inicial, hz: Juego.hz });
+    this.escalaFluida = this.resolucionAutomatica() ? this.fluidez.escala : 1;
+    this.aplicarImagen();
+  }
+
+  resolucionAutomatica() { return !!this.fluidez && !RESOLUCIONES.includes(Number(this.opciones.escalaResolucion)); }
+
+  medirPantalla(t) {
+    if (!this.deltasPantalla) return;
+    if (this.avisoPantalla) this.deltasPantalla.push(t - this.avisoPantalla);
+    this.avisoPantalla = t;
+    if (this.deltasPantalla.length < 60) return;
+    Juego.hz = Math.max(Juego.hz, hzDePantalla(this.deltasPantalla));
+    this.fluidez?.pantalla(Juego.hz);
+    this.deltasPantalla = [];
+  }
+
+  cuidarFluidez(t) {
+    if (this.pausado || !this.resolucionAutomatica()) return;
+    const escala = this.fluidez.cuadro(t);
+    if (escala === this.escalaFluida) return;
+    this.escalaFluida = escala;
+    this.aplicarImagen();
+    try { localStorage.setItem(CLAVE_ESCALA + this.nivel, escala); } catch { /* opcional */ }
   }
 
   // Captura en el motor desde una posición fija (para comparar antes/después). pose: { x, z, yaw, pitch, agachado }
@@ -283,7 +325,7 @@ export class Juego {
   aplicarImagen() {
     this.renderer.toneMappingExposure = 0.62 * brilloDe(this.opciones);
     if (!this.calidad) return;
-    const escala = [1, 0.85, 0.7, 0.5].includes(Number(this.opciones.escalaResolucion)) ? Number(this.opciones.escalaResolucion) : 1;
+    const escala = this.resolucionAutomatica() ? this.escalaFluida ?? 1 : RESOLUCIONES.includes(Number(this.opciones.escalaResolucion)) ? Number(this.opciones.escalaResolucion) : 1;
     const proporcion = escalaGrafica(this.calidad, this.lienzo.clientWidth, this.lienzo.clientHeight, devicePixelRatio, escala);
     if (this.renderer.getPixelRatio() === proporcion) return;
     this.renderer.setPixelRatio(proporcion);
@@ -292,7 +334,7 @@ export class Juego {
 
   // ------------------------------------------------------------------ rondas
   nuevaRonda() {
-    this.posicionPrevia = null;
+    this.posicionPrevia = this.rivalPrevio = null;
     this.reiniciarCamaraMuerte();
     this.ronda++;
     reiniciarDinamicos(this.mapa);
@@ -585,13 +627,23 @@ export class Juego {
 
       this.acumulado += dt;
       let pasos = 0;
-      while (this.acumulado >= PASO && pasos < 6) { this.guardarPosicion(); this.pasoJugador(PASO); this.pasoRival(PASO); this.pasoGranadasLocal(PASO); this.acumulado -= PASO; pasos++; }
+      while (this.acumulado >= PASO && pasos < 6) { this.guardarPosicion(); this.rivalPrevio = { ...this.rival.estado }; this.pasoJugador(PASO); this.pasoRival(PASO); this.pasoGranadasLocal(PASO); this.acumulado -= PASO; pasos++; }
     } else {
       e.tomarMirada();
     }
     this.actualizarEfectos(dt);
     this.escenario?.animar?.(dt);
     this.dibujar(dt);
+  }
+
+  // Las sombras se rehacen a lo más 40 veces por segundo; de noche, en cada cuadro, porque la linterna sigue la vista.
+  repartirSombras(dt) {
+    const s = this.renderer.shadowMap;
+    this.tSombras = (this.tSombras ?? 1) + dt;
+    s.autoUpdate = !!this.linternas || !!this.tamCaptura;
+    if (s.autoUpdate || this.tSombras < .025) return;
+    this.tSombras = 0;
+    s.needsUpdate = true;
   }
 
   guardarPosicion() {
@@ -1294,6 +1346,65 @@ export class Juego {
     return this.brazosRepeticion.get(clave);
   }
 
+  crearModeloYo() {
+    if (this.modeloYo) return;
+    this.modeloYo = new Personaje(this.idPersonaje, { sombras: this.sombras, arma: this.armaPrincipal });
+    ajustarTexturas(this.modeloYo.grupo, this.calidad);
+    this.escena.add(this.modeloYo.grupo);
+  }
+
+  // La tarjeta gráfica prepara cada material la primera vez que lo dibuja, y eso congelaba el primer disparo y la primera
+  // muerte. Aquí se dibuja todo una vez durante la carga (el primer cuadro de la partida lo tapa antes de mostrarse).
+  // Queda escondida una muestra de cada efecto: si no quedara ninguna, three.js botaría su programa y habría que rehacerlo.
+  prepararEfectos() {
+    const s = this.yo.estado, escena = this.escena, cam = this.camara, conMuerte = !!this.modeloRival && !this.libre;
+    cam.position.set(...puntoOjos(s));
+    cam.rotation.set(0, s.yaw, 0);
+    cam.updateMatrixWorld();
+    const p = cam.localToWorld(new THREE.Vector3(0, 0, -3)).toArray(), n = [Math.sin(s.yaw), 0, Math.cos(s.yaw)];
+    const brazos = [this.brazos];
+    if (conMuerte) {
+      this.crearModeloYo();
+      this.modeloYo.grupo.position.set(p[0], s.y, p[2]);
+      this.modeloYo.grupo.visible = true;
+      brazos.push(this.brazosDe(this.idRival, this.armaRival));
+    }
+    const antes = new Set(escena.children);
+    this.impactoMundo(p, n);
+    this.chispas?.emitir(p, n, 1, { color: 0xfff0c0 });
+    this.sangre(p);
+    this.granadasVista.nube({ id: -1, x: p[0], y: p[1], z: p[2], edad: 1, duracion: 2 });
+    this.granadasVista.destello(...p);
+    this.trazadora(cam.position.clone(), cam.localToWorld(new THREE.Vector3(0, 0, -20)));
+    for (const t of this.trazadoras) t.m.visible = true;
+    const muestras = escena.children.filter((m) => !antes.has(m));
+
+    // Sin descartar lo que queda fuera de la vista: así tampoco se pega al girar o al ver al rival por primera vez.
+    const descartables = [];
+    for (const e of [escena, ...brazos.map((b) => b.escena)]) {
+      e.traverse((o) => { if (o.frustumCulled) { descartables.push(o); o.frustumCulled = false; } });
+    }
+    const ocultos = []; // el fogonazo, el cuchillo y las granadas en mano parten escondidos
+    for (const b of brazos) b.escena.traverse((o) => { if (!o.visible) { ocultos.push(o); o.visible = true; } });
+    this.renderer.shadowMap.needsUpdate = true;
+    if (this.composer) this.composer.render(0);
+    this.renderer.render(escena, cam);
+    for (const b of brazos) this.renderer.render(b.escena, b.camara);
+    this.renderer.clear();
+    for (const o of descartables) o.frustumCulled = true;
+    for (const o of ocultos) o.visible = false;
+
+    for (const m of muestras) m.visible = false;
+    for (const t of this.trazadoras) t.t = null;
+    for (const x of [this.chispas, this.esquirlas, this.salpicaduras]) x?.actualizar(9);
+    this.efectos = [];
+    this.agujeros = [];
+    this.granadasVista.nubes.clear();
+    this.granadasVista.destellos = [];
+    this.granadasVista.limpiar();
+    if (this.modeloYo) this.modeloYo.grupo.visible = false;
+  }
+
   dibujarMuerte(dt, aspecto) {
     // En equipos se espera el cierre de la ronda para no mostrar al rival en vivo.
     const c = this.camaraMuerte;
@@ -1306,11 +1417,7 @@ export class Juego {
     if (!pose) return false;
     const autor = this.remotos?.get(c.id);
     const principal = autor?.sim.armaPrincipal ?? this.armaRival;
-    if (!this.modeloYo) {
-      this.modeloYo = new Personaje(this.idPersonaje, { sombras: this.sombras, arma: this.armaPrincipal });
-      ajustarTexturas(this.modeloYo.grupo, this.calidad);
-      this.escena.add(this.modeloYo.grupo);
-    }
+    this.crearModeloYo();
     if (!c.brazos) {
       const personaje = autor?.personaje ?? this.idRival;
       c.brazos = this.brazosDe(personaje, principal);
@@ -1376,8 +1483,10 @@ export class Juego {
     // Rival.
     const r = this.rival.estado, mr = this.modeloRival;
     if (mr) {
-      mr.grupo.position.set(r.x, r.y, r.z);
-      mr.grupo.rotation.y = r.yaw;
+      // El rival de práctica avanza a 60 pasos por segundo: entre dos pasos se dibuja en el punto intermedio.
+      const v = this.pausado || this.tamCaptura ? r : poseSuave(r, this.rivalPrevio, this.acumulado / PASO);
+      mr.grupo.position.set(v.x, v.y, v.z);
+      mr.grupo.rotation.y = v.yaw;
       mr.equiparArma(this.rival.arma ?? this.armaRival);
       mr.actualizar(dt, {
         mapa: this.mapa, adelante: this.rival.velocidad, derecha: this.rival.velocidadLateral ?? 0,
@@ -1413,6 +1522,7 @@ export class Juego {
       this.alumbrar(visto ? !!this.viendo?.sim.linterna : this.yo.vivo && this.linterna && !this.vistaPlano,
         otros.map((sim) => ({ estado: sim.estado, encendida: sim.vivo !== false && sim.linterna })));
     }
+    this.repartirSombras(dt);
     this.renderer.clear();
     const techos = this.escenario.grupo.children.filter((m) => m.userData.tipo === 'techo');
     if (this.vistaPlano) {

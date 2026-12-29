@@ -5,6 +5,30 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Juego más fluido, hasta 120 FPS · 28 de diciembre de 2026
+
+Sin publicar todavía. No hace falta reiniciar el servidor del PC (solo cambia el cliente).
+
+- **Límite de la pantalla.** El juego dibuja hasta 120 cuadros por segundo, pero se ven los que muestra la pantalla: en una de 60 Hz, 60. El PC de desarrollo solo admite 48 y 60 Hz. El contador de FPS ahora dice también los Hz de la pantalla.
+- **Clips.** El juego grababa la pantalla completa todo el tiempo con VP9, que comprime el procesador. Ahora graba una copia de hasta 540 líneas y prefiere H.264, que suele tener chip propio (`clip.js`).
+- **Luces apagadas.** three.js calculaba en cada punto las luces del fogonazo y las granadas aunque estuvieran apagadas. Ahora se saltan; la imagen es la misma (`render/luces.js`).
+- **Sombras.** Se rehacen a lo más 40 veces por segundo; de noche, en cada cuadro, por la linterna.
+- **Resolución automática (nueva opción por defecto).** Parte al 100 % y baja a 85, 72 o 60 % solo si el equipo no alcanza los cuadros de la pantalla. Si bajar no sirve, devuelve la nitidez. Reemplaza la regla anterior de no tocar la resolución; quien la eligió a mano la conserva. No actúa en Lite ni Ahorro, que siguen en 24 y 30 FPS.
+- **Rival de práctica.** Avanzaba a 60 pasos por segundo sin puntos intermedios; ahora se dibuja entre un paso y otro.
+- **Congelamientos de la primera vez.** La tarjeta gráfica preparaba cada efecto al verlo por primera vez: el primer disparo congelaba 140 a 225 ms y la primera muerte unos 860 a 890 ms. Ahora todo se prepara en la carga (`prepararEfectos` en `juego.js`) y no queda ningún cuadro de más de 30 ms en esa prueba. A cambio, la carga sube alrededor de 1 segundo, y entre 1 y 4 la primera vez.
+- **Medido** en el PC de desarrollo (Iris Xe, 1920×1080, calidad Media, pantalla de 60 Hz simulada): Patio Ferroviario de 28 a 59 FPS y Torres del Paine de 46 a 54, con la escala en 72 y 85 %. Sin el techo de la pantalla: Patio 26 → 49 a 53 y Torres 44 → 70 a 83; este equipo no llega a 120 en Media.
+- **Comprobado.** 305 pruebas (nueva: `tests/fluidez.test.js`), clip de video, Ultra de noche con linterna y partidas en línea en Costa Larga y Rapa Nui, sin errores.
+
+### Montañas nítidas con la mira del francotirador · 28 de diciembre de 2026
+
+Sin publicar todavía. Solo cambia la parte visual: no hace falta reiniciar el servidor del PC.
+
+- **Causa.** La foto del horizonte reparte 1.536 puntos en media vuelta y la mira la agranda unas 7 veces.
+- **Arreglo.** La franja donde están los cerros usa ahora una versión 4 veces más grande (6.144 puntos; 4.096 en la calidad liviana). El detalle fino se saca de la misma foto con `tools/horizonte-nitido.js`, en el equipo y sin servicios externos: busca trozos parecidos de roca, nieve o pasto y copia su textura. Reducida, sigue siendo la misma imagen.
+- **Dónde.** Todos los mapas con esos cielos (`cielo_paine`, `cielo_rapanui`). Los barrios y el puerto usan cielos solo con nubes y no cambian. Con neblina o lluvia el velo sigue tapando los cerros.
+- **Descarga.** 555 KB y 115 KB más según el cielo (219 KB y 46 KB en la liviana). Mientras llega, se ve la foto de siempre.
+- **Comprobado** por la mira en Torres del Paine, Valle del Glaciar, Rapa Nui y Central Invernal, también en calidad liviana, de noche y con neblina, sin errores. 294 pruebas (nueva: `tests/horizonteNitido.test.js`).
+
 ### Nadie enterrado en las lomas · 28 de diciembre de 2026
 
 Publicado en GitHub (`427d5a8`) y Vercel (`dpl_4gzoZDa2uVFQpu44wzPQFW1pR7jw`), con el servidor del PC reiniciado y `VITE_SERVIDOR` en la dirección nueva del túnel (`ireland-served-wind-assembly.trycloudflare.com`; la anterior se perdió al cerrarse la aplicación). En el sitio publicado: el rival recorrió Torres del Paine y Valle del Glaciar sin hundirse, y una partida en línea en Rapa Nui funcionó sin errores.

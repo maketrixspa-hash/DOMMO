@@ -5,7 +5,8 @@ const TRAMO_MS = 8000;
 
 function tipoVideo() {
   if (typeof MediaRecorder === 'undefined') return null;
-  for (const t of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) {
+  // Primero H.264: casi todos los equipos lo graban con un chip propio. VP9 lo hace el procesador y traba el juego.
+  for (const t of ['video/mp4;codecs=avc1.42E01F', 'video/mp4;codecs=avc1', 'video/webm;codecs=h264', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) {
     if (MediaRecorder.isTypeSupported?.(t)) return t;
   }
   return null;
@@ -13,10 +14,20 @@ function tipoVideo() {
 
 export const clipsDisponibles = () => Boolean(tipoVideo() && HTMLCanvasElement.prototype.captureStream);
 
+// Lado corto de hasta `corto` puntos, misma forma que la pantalla y medidas pares (las pide H.264).
+export function medidasVideo(ancho, alto, corto) {
+  const k = Math.min(1, corto / Math.max(1, Math.min(ancho, alto))), par = (n) => Math.max(2, Math.round(n * k / 2) * 2);
+  return { ancho: par(ancho), alto: par(alto) };
+}
+
 export class GrabadorClip {
-  constructor(lienzo, { fps = 30, bits = 4_000_000 } = {}) {
+  // Se graba una copia chica, no la pantalla completa: comprimir 1080 en vivo se llevaba buena parte del cuadro.
+  constructor(lienzo, { fps = 30, bits = 3_000_000, alto = 540 } = {}) {
     this.tipo = tipoVideo();
     this.lienzo = lienzo;
+    this.alto = alto;
+    this.copia = document.createElement('canvas');
+    this.ultimo = -Infinity;
     this.fps = fps;
     this.bits = bits;
     this.anterior = null; // { partes, inicio, fin }
@@ -26,14 +37,30 @@ export class GrabadorClip {
 
   iniciar() {
     if (!this.tipo || this.activo) return false;
-    try { this.flujo = this.lienzo.captureStream(this.fps); } catch { return false; }
-    this.activo = true;
-    this.nuevoTramo();
+    this.pincel = this.copia.getContext('2d', { alpha: false });
+    try { this.flujo = this.copia.captureStream(0); } catch { return false; }
+    this.activo = true; // el primer tramo parte con el primer cuadro: antes el lienzo del juego no tiene su tamaño
     return true;
+  }
+
+  // Tamaño del video según la forma de la pantalla. Solo cambia entre un tramo y otro (al girar el celular, por ejemplo).
+  medir() {
+    const { ancho, alto } = medidasVideo(this.lienzo.clientWidth || this.lienzo.width, this.lienzo.clientHeight || this.lienzo.height, this.alto);
+    if (this.copia.width !== ancho || this.copia.height !== alto) Object.assign(this.copia, { width: ancho, height: alto });
+  }
+
+  // Se llama justo después de dibujar cada cuadro del juego; copia solo los que caben en los cuadros del video.
+  cuadro(t = performance.now()) {
+    if (!this.activo || t - this.ultimo < 1000 / this.fps - 3) return;
+    this.ultimo = t;
+    if (!this.actual) this.nuevoTramo();
+    this.pincel.drawImage(this.lienzo, 0, 0, this.copia.width, this.copia.height);
+    this.flujo.getVideoTracks()[0]?.requestFrame?.();
   }
 
   nuevoTramo() {
     if (!this.activo) return;
+    this.medir();
     const tramo = { partes: [], inicio: performance.now(), fin: null };
     const rec = new MediaRecorder(this.flujo, { mimeType: this.tipo, videoBitsPerSecond: this.bits });
     rec.ondataavailable = (e) => { if (e.data.size) tramo.partes.push(e.data); };
