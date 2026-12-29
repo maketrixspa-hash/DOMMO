@@ -46,6 +46,7 @@ export class Linternas {
     this.textura = texturaFoco();
     this.haz = geometriaHaz();
     this.aire = materialHaz();
+    for (let i = 0; i < ajenas; i++) this.foco(i).grupo.visible = false; // listos desde la carga (ver prepararEfectos)
   }
 
   crearLuz(sombra) {

@@ -5,6 +5,20 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Mejor de 7, búsqueda por tiempo, caída natural, balas que atraviesan muros y M4A1 nuevo · 29 de diciembre de 2026
+
+Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar el servidor del PC.
+
+- **Búsqueda de rival.** Ya no dice cuántos rivales hay. Muestra una cuenta regresiva: 30 segundos con alguien del mismo rango, luego rangos cercanos hasta los 50 y después cualquiera (`shared/emparejamiento.js`).
+- **Pegón al verse por primera vez.** La tarjeta gráfica preparaba la sombra del rival recién al verlo: 116 ms de congelamiento. Ahora se prepara en la carga, igual que la linterna ajena de noche y los personajes del 2 vs 2. Medido después en el PC: ningún cuadro pasa de 17,1 ms en Torre de Agua. No se probó en el equipo donde ocurría ni en un teléfono real.
+- **Al mejor de 7.** Gana quien llega a 4 rondas (`DUELO.rondasParaGanar`), en línea y en práctica.
+- **Caída al morir.** El cuerpo cae con física propia (`render/desplome.js`) según la dirección de la bala, la zona y la fuerza del arma; suelta el arma y queda en el suelo sin atravesar muros. Al revivir vuelve a la postura inicial sin restos de la caída.
+- **Francotirador.** Atraviesa madera y murallas de hasta 0,8 m de grosor, hasta tres capas por disparo, con agujero de salida. Cada muralla quita 40 % del daño y cada madera 15 %. Rocas, contenedores, lomas y coberturas macizas sí lo detienen (`ARMAS.sniper.perfora`).
+- **Plata por eliminar.** +$10 por enemigo, con aviso y el mismo tope de $60. Los avisos bajaron un poco: el interruptor del micrófono los tapaba.
+- **M4A1.** Modelo rehecho (`tools/blender/fusil.py`) con mira redonda de punto rojo. Los costados llevan una foto hecha con Nano Banana 3 de Google, por la cuenta de ElevenLabs, a partir de una imagen de nuestro propio modelo: 1.417 créditos. También cambió su ícono.
+- **Comprobado.** 317 pruebas (nueva: `tests/desplome.test.js`, que deja caer cuerpos en los 17 mapas). Partida en línea local entre PC y celular simulado: premio, caída vista por ambos y cámara de muerte, sin errores. Búsqueda en 1280×720 y 390×844. Disparo a un muro de 22 cm, con agujero en las dos caras.
+- **Qué falta para terminar el juego y salir en Steam:** lista ordenada en `lo-que-falta.md`, guardada solo en el PC del dueño (nombra puntos débiles y este repositorio es público).
+
 ### Fotos de los mapas mejoradas con IA · 29 de diciembre de 2026
 
 Publicado junto con "Mapas en guerra" (`52687fd`). Las 17 fotos del sitio son idénticas a las del repositorio.

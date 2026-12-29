@@ -24,7 +24,7 @@ import { ARMAS, esArma } from '../../shared/constantes.js';
 import { RETROCESO } from '../../shared/retroceso.js';
 import { CALIDADES, nivelGrafico, vigilarRendimiento } from './calidades.js';
 import { GrabadorClip, clipsDisponibles, entregarClip } from './clip.js';
-import { regionDe } from '../../shared/emparejamiento.js';
+import { regionDe, etapaDeBusqueda, EMPAREJAMIENTO } from '../../shared/emparejamiento.js';
 import { aviso as avisoBreve } from './progreso.js';
 import { perfilAcademia, registrarAcademia, resumenAcademia, sugerenciaAcademia, sugerenciaTrasDuelo, tendenciaAcademia } from './academia.js';
 import { EJERCICIOS_ARENA, ESCENARIOS_BOT } from '../../shared/academia.js';
@@ -1413,16 +1413,18 @@ red.addEventListener('cola', ({ detail }) => {
   $('#entrenar-en-cola').hidden = false;
   $('#estado-sala').textContent = `Buscando · ${ARMAS[opciones.arma].nombre} · ${usaTactil() ? 'Táctil' : 'PC'}${opciones.cruzado ? ' · cruzado' : ''}`;
 });
-// Cuántos esperan con la misma arma, por tipo de control. Si nadie de tu tipo busca y ya pasó un rato,
-// se ofrece aceptar el juego cruzado sin salir de la cola.
+// Cuenta atrás mientras se busca a alguien del mismo rango; después, cuánto lleva ampliando a otros rangos.
+// Si nadie de tu tipo de control busca y ya pasó ese tiempo, se ofrece el juego cruzado sin salir de la cola.
+const reloj = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const TEXTO_BUSQUEDA = { rango: 'Buscando a alguien de tu rango', cercanos: 'Ampliando la búsqueda a rangos cercanos', todos: 'Buscando en todos los rangos' };
 red.addEventListener('cola_info', ({ detail: c }) => {
   if (!salaActiva || !enColaCompetitiva) return;
-  const mio = usaTactil() ? 'tactil' : 'pc', otro = mio === 'pc' ? 'tactil' : 'pc';
-  const nombre = { pc: 'en PC', tactil: 'en celular' };
-  const mismos = Math.max(0, c[mio] - 1);
+  const etapa = etapaDeBusqueda(c.segundos), espera = EMPAREJAMIENTO.esperaRango;
   $('#info-cola').hidden = false;
-  $('#info-cola').textContent = `${c.segundos} s buscando · ${mismos} rival${mismos === 1 ? '' : 'es'} ${nombre[mio]} y ${c[otro]} ${nombre[otro]} con esta arma${c.cruzado ? ' · aceptas juego cruzado' : ''}`;
-  $('#aceptar-cruzado').hidden = c.cruzado || c.segundos < 30 || mismos > 0 || c[otro] === 0;
+  $('#info-cola b').textContent = reloj(etapa === 'rango' ? espera - c.segundos : c.segundos);
+  $('#info-cola span').textContent = TEXTO_BUSQUEDA[etapa] + (c.cruzado ? ' · aceptas juego cruzado' : '');
+  $('#info-cola').style.setProperty('--avance', etapa === 'rango' ? c.segundos / espera : 1);
+  $('#aceptar-cruzado').hidden = !c.ofrecerCruzado;
 });
 $('#aceptar-cruzado').onclick = () => {
   if (!red.cruzado(true)) return;

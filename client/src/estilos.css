@@ -134,14 +134,14 @@ body.linterna-encendida .boton-tactil.linterna { border-color: #ffe9a8; backgrou
   border-radius: 50%; background: #fff0d2; box-shadow: 0 0 0 1px #171309;
 }
 .hud-mira.mira-reflex::after { background: #ff603d; box-shadow: 0 0 0 1px #44160d, 0 0 4px #ff603da0; }
-.hud-mira.mira-m4::after { background: #fff2dc; box-shadow: 0 0 0 1px #f04423, 0 0 0 2px #38130c, 0 0 7px #ff603dcc; }
+.hud-mira.mira-m4::after { background: #ff3a22; box-shadow: 0 0 0 .5px #ffb39c, 0 0 6px 1px #ff3018d9; }
 .mira-alto-contraste .hud-mira i, .mira-alto-contraste .hud-mira::after { background: #7dfff2; box-shadow: 0 0 0 1px #101716; }
 .hud-municion.equipo-cuchillo .hud-num { font-size: 20px; }
 .hud-golpe { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; }
 .hud-golpe::before, .hud-golpe::after { content: ''; position: absolute; left: 11.5px; top: -2px; width: 3px; height: 30px; background: #fff; box-shadow: 0 0 0 1px #0008; transform: rotate(45deg); }
 .hud-golpe::after { transform: rotate(-45deg); }
 .hud-golpe.cabeza::before, .hud-golpe.cabeza::after { background: var(--rojo); }
-.hud-avisos { position: absolute; right: 16px; top: 12px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: 13px; }
+.hud-avisos { position: absolute; right: 16px; top: 46px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: 13px; }
 .hud-avisos div { background: var(--panel); padding: 3px 10px; border-left: 3px solid var(--ocre); }
 .hud-centro { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); text-align: center; font-size: 30px; color: #fff; letter-spacing: 0.06em; }
 .hud-centro small { display: block; font-size: 15px; color: var(--ocre-claro); letter-spacing: 0; }

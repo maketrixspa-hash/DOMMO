@@ -103,7 +103,7 @@ test('la ronda termina al caer todo el lado, el equipo suma sus victorias y los 
     for (let i = 0; i < RED.hz * 10 && d.fase !== fase; i++) d.paso();
     assert.equal(d.fase, fase);
   };
-  for (const [i, ganador] of ['B', 'A', 'A', 'A'].entries()) {
+  for (const [i, ganador] of ['B', 'A', 'A', 'A', 'A'].entries()) {
     avanzar('jugando');
     assert.ok(d.jugadores.every(j => j.sim.vivo));
     const [j1, j2] = d.jugadores.filter(j => j.lado === ganador);

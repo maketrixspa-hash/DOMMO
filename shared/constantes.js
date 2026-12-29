@@ -78,6 +78,9 @@ export const ARMAS = {
     dispersion: { ...ARMA.dispersion, base: 0.022, movimiento: 0.08, aire: 0.09, factorApuntar: 0.08 },
     retroceso: 0.026, zoom: 0.24, automatico: false, // visor de unos 12° de campo
     movilidad: 0.88, movilidadApuntando: 0.55, // pesado; con el visor puesto se avanza despacio
+    // Atraviesa murallas de hasta `muro` metros (medidos por donde pasa la bala) y madera; cada capa le quita daño.
+    // Rocas, contenedores, lomas y coberturas macizas la siguen deteniendo.
+    perfora: { muro: 0.8, capas: 3, solido: 0.6, madera: 0.85 },
   },
 };
 
@@ -149,7 +152,7 @@ export const ZONAS_IMPACTO = {
 
 // Reglas del duelo (la entrega 2 las ejecuta en el servidor).
 export const DUELO = {
-  rondasParaGanar: 3,
+  rondasParaGanar: 4, // al mejor de 7
   duracionRonda: 120, // al llegar a 0 explota la bomba y sigue la muerte súbita
   // Muerte súbita sin reloj tras la bomba. Tope de seguridad: si en 3 minutos más nadie cae, la ronda queda empatada
   // (evita salas eternas si los dos se esconden o dejan el control).
@@ -157,3 +160,4 @@ export const DUELO = {
   empatesConsecutivosParaCerrar: 2,
   pausaEntreRondas: 4,
 };
+export const TEXTO_META = `Al mejor de ${DUELO.rondasParaGanar * 2 - 1} · gana quien llegue a ${DUELO.rondasParaGanar}`;

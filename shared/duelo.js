@@ -5,7 +5,7 @@ import { clonarMundo, reiniciarDinamicos, danarCajas, alternarPuerta, estadoDina
 import { puntoOjos, danoCaida } from './fisica.js';
 import { crearJugadorSim, pasoSim, azarConSemilla, frenarPorImpacto } from './jugador.js';
 import { resolverAtaque, direccionDisparo } from './impactos.js';
-import { ECONOMIA, comprar, pagarRonda, danoConChaleco } from './economia.js';
+import { ECONOMIA, comprar, pagarRonda, premiarBaja, danoConChaleco } from './economia.js';
 import { GRANADAS, CUENTA_OBJETO, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, sinGranadas } from './granadas.js';
 import { zonaEn, puntoBomba } from './mapas/construir.js';
 import { aparicionEquipo, bandoDe, personajeDeBando, BANDOS, SEGUNDOS_ELECCION, SEGUNDOS_TRAS_CAMBIO } from './equipos.js';
@@ -578,7 +578,8 @@ export class Duelo {
       // Asistencia: el compañero que hirió en esta ronda a quien cayó.
       for (const o of this.jugadores) if (o !== j && o.lado === j.lado && rival.danadoPor.has(o.id)) o.cuenta[1]++;
       if (imp.zona === 'cabeza' && arma !== 'cuchillo') estadisticas.cabeza++;
-      this.emitir({ tipo: 'muerte', id: rival.id, de: j.id, zona: imp.zona, arma, autor: posicion(j.sim), victima });
+      const premio = premiarBaja(j);
+      this.emitir({ tipo: 'muerte', id: rival.id, de: j.id, zona: imp.zona, arma, ...(premio ? { premio } : {}), autor: posicion(j.sim), victima });
       if (!this.jugadores.some(o => o.lado === rival.lado && o.sim.vivo)) this.finRonda(j.lado);
     }
   }

@@ -24,7 +24,7 @@ import { MAPAS, rotacionCompetitiva } from '../shared/mapas/index.js';
 import { semanaDe } from '../shared/progreso.js';
 import { ARMA, esArma } from '../shared/constantes.js';
 import { desglose, aporteValido } from '../shared/apuesta.js';
-import { elegirRival } from '../shared/emparejamiento.js';
+import { elegirRival, EMPAREJAMIENTO } from '../shared/emparejamiento.js';
 import { HABILIDAD, rangoDe } from '../shared/habilidad.js';
 
 const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I/L: se dictan sin confusión
@@ -453,15 +453,18 @@ export function crearServidor({
     informarColas();
   }
 
-  // A quien espera se le cuenta cuántos buscan con la misma arma, por tipo de control, y cuánto lleva:
-  // así sabe si le conviene aceptar el juego cruzado sin salir de la búsqueda.
+  // A quien espera se le cuenta cuánto lleva (nunca cuántos hay buscando). Si pasó el tiempo de su rango y solo queda
+  // gente del otro tipo de control, se le ofrece el juego cruzado sin salir de la búsqueda.
   function informarColas() {
     const ahora = Date.now();
     for (const [arma, cola] of colas) {
       const esperan = { pc: 0, tactil: 0 };
       for (const p of cola.values()) if (vigente(p)) esperan[p.control]++;
       for (const p of cola.values()) {
-        if (vigente(p)) p.con.enviar({ t: 'cola_info', arma, ...esperan, segundos: Math.round((ahora - p.desde) / 1000), cruzado: p.cruzado });
+        if (!vigente(p)) continue;
+        const segundos = Math.round((ahora - p.desde) / 1000), otro = p.control === 'pc' ? 'tactil' : 'pc';
+        const ofrecerCruzado = !p.cruzado && segundos >= EMPAREJAMIENTO.esperaRango && esperan[p.control] < 2 && esperan[otro] > 0;
+        p.con.enviar({ t: 'cola_info', arma, segundos, cruzado: p.cruzado, ofrecerCruzado });
       }
     }
   }

@@ -249,3 +249,9 @@
   }
   :is(.menu, .pantalla) button:focus-visible { outline-offset: -4px; }
 }
+
+/* ---------- espera de rival ---------- */
+#info-cola:not([hidden]) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; max-width: 460px; margin: 10px 0 16px; }
+#info-cola b { font: 400 40px/1 var(--arena-titulos); letter-spacing: .02em; color: var(--ambar); font-variant-numeric: tabular-nums; }
+#info-cola i { grid-column: 1 / -1; height: 5px; background: linear-gradient(var(--ambar) 0 0) left / calc(var(--avance, 0) * 100%) 100% no-repeat, #ffffff1f; transition: background-size 1s linear; }
+@media (prefers-reduced-motion: reduce) { #info-cola i { transition: none; } }

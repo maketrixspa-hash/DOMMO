@@ -78,3 +78,26 @@ test('headshot: un solo golpe por tiro, más fuerte si mata, y sin pitidos al te
   for (const f of ['juego', 'juegoEnLinea']) assert.doesNotMatch(readFileSync(`client/src/${f}.js`, 'utf8'), /aviso\('(fin|victoria)'\)/);
   assert.ok(statSync('client/public/audio/headshot.wav').size < 80 * 1024);
 });
+
+test('el francotirador atraviesa murallas y madera con menos daño; lo macizo y las demás armas no', async () => {
+  const { resolverAtaque } = await import('../shared/impactos.js');
+  const { caja } = await import('../shared/geometria.js');
+  const { crearEstadoJugador } = await import('../shared/fisica.js');
+  const jugador = { id: 'r', vivo: true, estado: crearEstadoJugador(0, 0, -8) };
+  const pared = (z, d = .3, material) => caja({ id: `p${z}`, x: 0, z, w: 4, d, h: 3, ...(material ? { material } : {}) });
+  const tiro = (cajas, arma = 'sniper', alto = 1.21) => resolverAtaque({ cajas }, [jugador], 'a', [0, alto, 0], [0, 0, -1], arma);
+  assert.equal(tiro([]).dano, 90);
+  const muro = tiro([pared(-3)]);
+  assert.equal(muro.dano, 54);
+  assert.equal(muro.atravesadas[0].caja, 'p-3');
+  assert.ok(Math.abs(muro.atravesadas[0].punto[2] + 2.85) < 1e-9, 'marca por donde entra');
+  assert.ok(Math.abs(muro.atravesadas[0].salida.punto[2] + 3.15) < 1e-9, 'y por donde sale');
+  assert.deepEqual(muro.atravesadas[0].salida.n.map(Math.round), [0, 0, -1]);
+  assert.equal(tiro([pared(-3, .3, 'madera')]).dano, 77);
+  assert.ok(tiro([pared(-3, .3, 'madera')], 'sniper', 1.65).dano >= 100, 'a la cabeza tras madera sigue matando');
+  assert.equal(tiro([pared(-2), pared(-4), pared(-6)]).dano, 19);
+  assert.equal(tiro([pared(-1), pared(-2), pared(-4), pared(-6)]).caja, 'p-6', 'la cuarta capa la detiene');
+  assert.equal(tiro([pared(-3, 1.5)]).tipo, 'mundo', 'un bloque macizo la detiene');
+  assert.equal(tiro([pared(-2), pared(-4, 1.5)]).caja, 'p-4');
+  for (const arma of ['m4a1', 'ak47', 'pistola', 'subfusil', 'cuchillo']) assert.notEqual(tiro([pared(-3)], arma)?.tipo, 'jugador', arma);
+});

@@ -114,17 +114,18 @@ test('una ronda nueva ignora la mira acumulada y los paquetes tardíos de la ron
   assert.equal(a.sim.estado.z, 10, 'el movimiento espera el inicio de la ronda');
 });
 
-test('gana quien se lleva tres rondas; la revancha necesita a los dos', () => {
+test('al mejor de 7: gana quien se lleva cuatro rondas; la revancha necesita a los dos', () => {
   const d = nuevoDuelo();
-  for (let r = 0; r < 3; r++) {
+  for (let r = 0; r < 4; r++) {
+    assert.notEqual(d.fase, 'fin_duelo');
     hastaJugando(d);
     tiroCabeza(d, 'b');
     correr(d, DUELO.pausaEntreRondas + 0.1);
   }
   assert.equal(d.fase, 'fin_duelo');
   const { resumen, ...resultado } = d.resultado;
-  assert.deepEqual(resultado, { tipo: 'victoria', ganador: 'B', puntos: { A: 0, B: 3 }, rondas: 3 });
-  assert.deepEqual(resumen.jugadores.B, { tiros: 3, impactos: 3, dano: { cabeza: 300, torso: 0, brazos: 0, piernas: 0 }, bajas: 3, cabeza: 3, granadas: 0, rondas: 3, rondasConHumo: 0 });
+  assert.deepEqual(resultado, { tipo: 'victoria', ganador: 'B', puntos: { A: 0, B: 4 }, rondas: 4 });
+  assert.deepEqual(resumen.jugadores.B, { tiros: 4, impactos: 4, dano: { cabeza: 400, torso: 0, brazos: 0, piernas: 0 }, bajas: 4, cabeza: 4, granadas: 0, rondas: 4, rondasConHumo: 0 });
   assert.ok(resumen.rondas.every((r, i) => r.numero === i + 1 && r.puntos.B === i + 1 && r.primerDanoMs >= 0));
   d.pedirRevancha('a');
   correr(d, 0.5);
@@ -299,7 +300,7 @@ test('chaleco: pago por ronda; quien muere lo pierde y quien sobrevive lo conser
   tiroCabeza(d, 'a');
   assert.equal(d.fase, 'fin_ronda');
   const a = d.jugador('a'), b = d.jugador('b');
-  assert.equal(a.dinero, 15); assert.equal(a.chaleco, true, 'el ganador vivo conserva el chaleco');
+  assert.equal(a.dinero, 25, '$15 por la ronda y $10 por la baja'); assert.equal(a.chaleco, true, 'el ganador vivo conserva el chaleco');
   assert.equal(b.dinero, 10); assert.equal(b.chaleco, false, 'el muerto lo pierde');
   correr(d, DUELO.pausaEntreRondas + 0.1);
   assert.equal(d.fase, 'previa');

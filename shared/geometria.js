@@ -97,6 +97,13 @@ export function rayoVsCaja(b, ox, oy, oz, dx, dy, dz, tMax = Infinity) {
   return { t: tMin, n };
 }
 
+// Por dónde sale de la caja un rayo que ya entró en t (se mira el mismo rayo al revés). n apunta hacia afuera.
+export function salidaDeCaja(b, ox, oy, oz, dx, dy, dz, t) {
+  const L = t + 2 * (b.hw + b.hd) + (b.y1 - b.y0) + 1;
+  const r = rayoVsCaja(b, ox + dx * L, oy + dy * L, oz + dz * L, -dx, -dy, -dz, L);
+  return r ? { t: L - r.t, n: r.n } : { t, n: [0, 1, 0] };
+}
+
 const SUELO = Object.freeze({ id: null, tipo: 'suelo' });
 // Rayo contra todas las cajas del mundo y el relieve del suelo, si el mapa tiene (cajas.terreno).
 // filtro(b) decide qué cajas cuentan.

@@ -1,6 +1,6 @@
 // Zonas de impacto en el mundo y resolución de disparos (mismo código en cliente y servidor).
 import { ARMA, CUCHILLO, JUGADOR, ZONAS_IMPACTO, armaPorId, danoPorZona } from './constantes.js';
-import { caja, rayoVsCaja, rayoMundo } from './geometria.js';
+import { caja, rayoVsCaja, rayoMundo, salidaDeCaja } from './geometria.js';
 import { ladera as ladearSuelo } from './terreno.js';
 
 // Cajas de impacto en coordenadas de mundo para un jugador { x, y, z, yaw, agachado }.
@@ -31,14 +31,23 @@ export function rayoContraJugador(j, ox, oy, oz, dx, dy, dz, tMax = Infinity, te
   return mejor;
 }
 
-const FACTOR_MADERA = .58;
-const CAPAS_MADERA = 2;
+// Todas las armas de fuego cruzan hasta dos tablas; el francotirador también murallas (ARMAS.sniper.perfora).
+const PERFORA = { muro: 0, capas: 2, solido: 1, madera: .58 };
 
-// Primero se encuentra el blanco o muro sólido. Solo cuentan las tablas que lo preceden.
+// Primero se encuentra el blanco o muro que detiene la bala. Solo cuentan las capas que lo preceden.
 export function resolverDisparo(mundo, jugadores, idTirador, origen, dir, alcance, arma = ARMA, penetrar = true) {
   const [ox, oy, oz] = origen, [dx, dy, dz] = dir;
   const bloquea = (b) => b.opaca && b.colision !== false;
-  let pared = rayoMundo(mundo.cajas, ox, oy, oz, dx, dy, dz, alcance, (b) => bloquea(b) && (!penetrar || b.material !== 'madera'));
+  const P = arma.perfora ?? PERFORA;
+  // Capa que la bala puede cruzar: { t, n, salida } o null si no la toca o si la detiene.
+  const capa = (b, hasta) => {
+    if (b.material !== 'madera' && !P.muro) return null;
+    const r = rayoVsCaja(b, ox, oy, oz, dx, dy, dz, hasta);
+    if (!r) return null;
+    const s = salidaDeCaja(b, ox, oy, oz, dx, dy, dz, r.t);
+    return b.material === 'madera' || s.t - r.t <= P.muro ? { ...r, salida: s } : null;
+  };
+  let pared = rayoMundo(mundo.cajas, ox, oy, oz, dx, dy, dz, alcance, (b) => bloquea(b) && (!penetrar || !capa(b, alcance)));
   // El suelo (y = 0, o el fondo de las trincheras) también detiene la bala y deja marca.
   const piso = mundo.cajas.terreno?.min ?? 0;
   if (dy < -1e-6 && oy > piso) {
@@ -55,20 +64,20 @@ export function resolverDisparo(mundo, jugadores, idTirador, origen, dir, alcanc
   if (!impacto && pared) impacto = { tipo: 'mundo', t: pared.t, n: pared.n, caja: pared.caja.id };
   const punto = (t) => [ox + dx * t, oy + dy * t, oz + dz * t];
   if (penetrar) {
-    const madera = [];
+    const capas = [];
     for (const b of mundo.cajas) {
-      if (b.material !== 'madera' || !bloquea(b)) continue;
-      const r = rayoVsCaja(b, ox, oy, oz, dx, dy, dz, tope);
-      if (r && r.t < tope) madera.push({ tipo: 'mundo', t: r.t, n: r.n, caja: b.id });
+      if (!bloquea(b)) continue;
+      const r = capa(b, tope);
+      if (r && r.t < tope) capas.push({ tipo: 'mundo', t: r.t, n: r.n, caja: b.id, ...(b.material === 'madera' ? {} : { muro: true, salida: r.salida }) });
     }
-    madera.sort((a, b) => a.t - b.t);
-    if (madera.length > CAPAS_MADERA) impacto = madera[CAPAS_MADERA];
-    const entradas = madera.slice(0, CAPAS_MADERA);
+    capas.sort((a, b) => a.t - b.t);
+    if (capas.length > P.capas) impacto = capas[P.capas];
+    const entradas = capas.slice(0, P.capas);
     if (entradas.length) {
       impacto ??= entradas[0];
       const atraviesa = entradas.filter((r) => r.t < impacto.t);
-      if (atraviesa.length) impacto.atravesadas = atraviesa.map((r) => ({ ...r, punto: punto(r.t) }));
-      if (impacto.tipo === 'jugador') impacto.dano = Math.max(1, Math.round(impacto.dano * FACTOR_MADERA ** atraviesa.length));
+      if (atraviesa.length) impacto.atravesadas = atraviesa.map(({ salida, ...r }) => ({ ...r, punto: punto(r.t), ...(salida ? { salida: { punto: punto(salida.t), n: salida.n } } : {}) }));
+      if (impacto.tipo === 'jugador') impacto.dano = Math.max(1, Math.round(atraviesa.reduce((dano, r) => dano * (r.muro ? P.solido : P.madera), impacto.dano)));
     }
   }
   if (impacto) impacto.punto = punto(impacto.t);

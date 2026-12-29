@@ -9,14 +9,14 @@ import { teclaDe } from './entrada/teclado.js';
 // Prototipo jugable (entrega 1): recorrido del Patio Ferroviario con rival de práctica, rondas locales y medición.
 // La lógica de movimiento e impactos viene de /shared: la misma que usará el servidor autoritativo en la entrega 2.
 import * as THREE from 'three';
-import { JUGADOR, DUELO, CUCHILLO, armaPorId, rayosDeDisparo } from '../../shared/constantes.js';
+import { JUGADOR, DUELO, TEXTO_META, CUCHILLO, armaPorId, rayosDeDisparo } from '../../shared/constantes.js';
 import { danoCaida, tocaJugador, pasoFisico, seguirSuelo, alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { balaCerca } from './balaCerca.js';
 import { crearJugadorSim, dispersion, pasoArma, puedeApuntar, factorMovimiento, frenarPorImpacto } from '../../shared/jugador.js';
 import { resolverAtaque, direccionDisparo, rayoContraJugador } from '../../shared/impactos.js';
 import { aLocal, hayLineaDeVision, rayoMundo } from '../../shared/geometria.js';
 import { zonaEn, zonaRuidosa } from '../../shared/mapas/construir.js';
-import { ECONOMIA, CHALECO, ARTICULOS, comprar, motivoRechazo, pagarRonda, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
+import { ECONOMIA, CHALECO, ARTICULOS, comprar, motivoRechazo, pagarRonda, premiarBaja, danoConChaleco, enTiempoDeCompra, TEXTO_RECHAZO } from '../../shared/economia.js';
 import { CUENTA_OBJETO, GRANADAS, TIPOS_GRANADA, sinGranadas, crearGranada, pasoGranada, crearNube, pasoNube, cegueraDe, ocultaHumo } from '../../shared/granadas.js';
 import { EfectosGranadas } from './render/granadas.js';
 import { construirRejilla, buscarRuta, puntoEnRuta } from '../../shared/nav.js';
@@ -77,6 +77,13 @@ function geometriaTrazadora() {
   return g;
 }
 
+
+// Para la caída: por dónde venía la bala que mató y con cuánta fuerza.
+const FUERZA_BALA = { sniper: 1.7, escopeta: 1.6, ak47: 1.15, pistola: .8, subfusil: .8, cuchillo: .5 };
+export function golpeDeMuerte({ autor, victima, zona, arma, causa }) {
+  if (!autor || !victima || causa === 'caida') return null;
+  return { dir: [victima.x - autor.x, (victima.y ?? 0) - (autor.y ?? 0), victima.z - autor.z], zona, fuerza: FUERZA_BALA[arma] ?? 1 };
+}
 
 export class Juego {
   static hz = 60; // la pantalla más rápida vista hasta ahora en esta sesión
@@ -378,7 +385,7 @@ export class Juego {
     this.distPaso = 0;
     this.limpiarGranadas();
     this.avisarLinterna();
-    this.hud.centro(`Ronda ${this.ronda}<small>${this.empates ? `Empates seguidos: ${this.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
+    this.hud.centro(`Ronda ${this.ronda}<small>${this.empates ? `Empates seguidos: ${this.empates}` : TEXTO_META}</small>`, 2);
     this.audio.aviso('tic');
   }
 
@@ -548,6 +555,10 @@ export class Juego {
     const texto = articulo === 'humo' ? 'Granada de humo comprada' : articulo === 'cegadora' ? 'Cegadora comprada' : 'Chaleco puesto';
     this.hud.aviso(`${texto} (−${precio})${articulo === 'chaleco' ? '' : this.movil ? '' : ` · ${articulo === 'humo' ? 'G' : 'H'} para seleccionar`}`, 3);
     this.audio.aviso('compra');
+  }
+
+  premioBaja(premio) {
+    if (premio) this.hud.aviso(`+$${premio} por eliminar a un enemigo`, 3);
   }
 
   compraRechazada(motivo) { this.hud.aviso(TEXTO_RECHAZO[motivo] ?? (motivo === 'red' ? 'Sin conexión: no se pudo comprar' : 'No se pudo comprar'), 2); }
@@ -855,8 +866,9 @@ export class Juego {
 
       if (this.rival.salud <= 0 && this.rival.vivo) {
         this.rival.vivo = false;
-        this.modeloRival.morir();
+        this.modeloRival.morir({ dir, zona: imp.zona, fuerza: FUERZA_BALA[arma] ?? 1 });
         this.audio.desplome?.(Math.hypot(this.rival.estado.x - this.yo.estado.x, this.rival.estado.z - this.yo.estado.z));
+        this.premioBaja(premiarBaja(this.cuenta));
         this.practica.bajas++;
         if (enCabeza) this.practica.cabeza++;
         this.terminarRonda('victoria');
@@ -868,7 +880,10 @@ export class Juego {
   }
 
   impactarMadera(impacto) {
-    for (const r of impacto.atravesadas ?? []) this.impactoMundo(r.punto, r.n, r.caja);
+    for (const r of impacto.atravesadas ?? []) {
+      this.impactoMundo(r.punto, r.n, r.caja);
+      if (r.salida) this.impactoMundo(r.salida.punto, r.salida.n, r.caja); // la bala del francotirador sale por el otro lado
+    }
   }
 
   // ------------------------------------------------------------------ rival de práctica
@@ -1012,8 +1027,9 @@ export class Juego {
         frenarPorImpacto(this.yo);
         this.audio.dolor(this.idPersonaje, golpe.zona === 'cabeza' ? 'balazo_cabeza' : 'balazo'); this.hud.dano(true); this.hud.danoDesde(s.x, s.z);
         if (!this.yo.salud) {
-          this.datosMuerte = { de: 'bot', arma: r.arma, autor: { ...s }, victima: { ...objetivo } };
+          this.datosMuerte = { de: 'bot', arma: r.arma, zona: golpe.zona, autor: { ...s }, victima: { ...objetivo } };
           this.yo.vivo = false;
+          premiarBaja(this.cuentaRival);
           this.terminarRonda('derrota');
         }
       }
@@ -1315,6 +1331,7 @@ export class Juego {
     const cuadro = { t, yo: { ...copia(this.yo), linterna: this.linterna }, otros };
     if (this.datosMuerte) {
       this.camaraMuerte = prepararRepeticion(this.bufferMuerte, this.disparosMuerte, cuadro, this.datosMuerte);
+      if (this.camaraMuerte) this.camaraMuerte.golpe = golpeDeMuerte(this.datosMuerte);
       this.datosMuerte = null;
       return;
     }
@@ -1329,7 +1346,7 @@ export class Juego {
     m.grupo.position.set(s.x, s.y, s.z);
     m.grupo.rotation.y = s.yaw;
     m.equiparArma(s.arma);
-    if (muerto) m.morir(); else if (m.muerto) m.revivir();
+    if (muerto) m.morir(this.camaraMuerte?.golpe); else if (m.muerto) m.revivir();
     const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
     m.actualizar(dt, { ...s, mapa: this.mapa, adelante: -sin * s.vx - cos * s.vz, derecha: cos * s.vx - sin * s.vz });
   }
@@ -1352,6 +1369,8 @@ export class Juego {
     ajustarTexturas(this.modeloYo.grupo, this.calidad);
     this.escena.add(this.modeloYo.grupo);
   }
+
+  personajesEnEscena() { return [this.modeloRival, this.modeloYo].filter(Boolean); }
 
   // La tarjeta gráfica prepara cada material la primera vez que lo dibuja, y eso congelaba el primer disparo y la primera
   // muerte. Aquí se dibuja todo una vez durante la carga (el primer cuadro de la partida lo tapa antes de mostrarse).
@@ -1385,10 +1404,19 @@ export class Juego {
       e.traverse((o) => { if (o.frustumCulled) { descartables.push(o); o.frustumCulled = false; } });
     }
     const ocultos = []; // el fogonazo, el cuchillo y las granadas en mano parten escondidos
-    for (const b of brazos) b.escena.traverse((o) => { if (!o.visible) { ocultos.push(o); o.visible = true; } });
-    this.renderer.shadowMap.needsUpdate = true;
-    if (this.composer) this.composer.render(0);
-    this.renderer.render(escena, cam);
+    const mostrar = (o) => { if (!o.visible) { ocultos.push(o); o.visible = true; } };
+    for (const b of brazos) b.escena.traverse(mostrar);
+    // Los personajes con lo que traen escondido (cuchillo, fogonazo) y el foco de sus linternas.
+    for (const m of this.personajesEnEscena()) m.grupo.traverse(mostrar);
+    for (const f of this.linternas?.focos ?? []) f.grupo.traverse(mostrar);
+    // Dos vueltas: three.js dibuja las sombras con las luces del cuadro anterior, y en el primero todavía no hay ninguna.
+    // Con una sola, las sombras de cada personaje se preparaban de nuevo al verlo por primera vez y la partida se pegaba.
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      this.renderer.shadowMap.needsUpdate = true;
+      for (const l of this.linternas?.luces ?? []) l.shadow.needsUpdate = true;
+      if (this.composer) this.composer.render(0);
+      this.renderer.render(escena, cam);
+    }
     for (const b of brazos) this.renderer.render(b.escena, b.camara);
     this.renderer.clear();
     for (const o of descartables) o.frustumCulled = true;

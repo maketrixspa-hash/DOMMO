@@ -1,5 +1,4 @@
-import { rayoMundo } from '../../../shared/geometria.js';
-import { alturaApoyo } from './detalle.js';
+import { Desplome, ObjetoSuelto, P } from './desplome.js';
 import { alturaTerreno, ladera } from '../../../shared/terreno.js';
 import * as THREE from 'three';
 import { crearArma, crearCuchillo } from './arma.js';
@@ -17,8 +16,20 @@ const ABAJO = new THREE.Vector3(0, -1, 0);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 // Cinemática inversa de dos huesos en el espacio del padre del hombro.
 const _dirBrazo = new THREE.Vector3();
-const _poloCaida = new THREE.Vector3();
-const _hombroCaida = new THREE.Quaternion(), _codoCaida = new THREE.Quaternion();
+// Caída: puntos del cuerpo en el marco del grupo, y qué puntos mueven cada lado.
+const CENTRO_CABEZA = [0, .1, -.01], PUNTA_PIE = [0, -.105, -.17];
+const LADOS_CAIDA = [['izq', P.SI, P.EI, P.MI, P.HI, P.RI, P.TI, P.PI], ['der', P.SD, P.ED, P.MD, P.HD, P.RD, P.TD, P.PD]];
+const _puntos = [], _puntosArma = [], _lateral = new THREE.Vector3(), _ejeCabeza = new THREE.Vector3(CENTRO_CABEZA[0], CENTRO_CABEZA[1] + .06, CENTRO_CABEZA[2]).normalize();
+const [_qInicio, _qPelvis, _qPecho, _qInverso, _qNuca, _qHueso, _qMuslo, _qCanilla, _qPie] = Array.from({ length: 9 }, () => new THREE.Quaternion());
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _base = new THREE.Matrix4();
+// Orientación con x a lo largo de `x` e y hacia `y`. fijarY: manda y (huesos largos), y x se ajusta a ella.
+function marco(q, x, y, fijarY = false) {
+  if (fijarY) { _y.copy(y).normalize(); _x.copy(x).addScaledVector(_y, -x.dot(_y)).normalize(); }
+  else { _x.copy(x).normalize(); _y.copy(y).addScaledVector(_x, -y.dot(_x)).normalize(); }
+  return q.setFromRotationMatrix(_base.makeBasis(_x, _y, _z.crossVectors(_x, _y)));
+}
+// El pie apunta adelante y abajo respecto del tobillo: giro que lleva ese eje a la planta horizontal.
+const _piePlano = marco(new THREE.Quaternion(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(...PUNTA_PIE).negate(), true).invert();
 const _giroMano = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.48, 0, -1.37, 'ZXY'));
 const poloIzq = new THREE.Vector3(), poloDer = new THREE.Vector3();
 
@@ -56,7 +67,7 @@ export class Personaje {
     this.perfil = PERFILES[id];
     this.militar = id === 'andes' || id === 'condor';
     const raiz = (this.grupo = new THREE.Group());
-    const pivote = (this.pivote = new THREE.Group()); // para la caída al morir
+    const pivote = (this.pivote = new THREE.Group()); // inclina el cuerpo entero en las lomas
     raiz.add(pivote);
     montarAvatar(this);
     raiz.traverse((x) => { if (x.isMesh) conLuzBorde(x.material); }); // cuerpo, rostro y equipo; el arma no
@@ -133,39 +144,29 @@ export class Personaje {
 
   recibirImpacto() { this.sacudida = 1; }
 
-  morir() {
-    if (this.muerto) return;
+  // golpe: { dir: [x, y, z] hacia donde iba la bala, zona, fuerza }. El cuerpo cae con física (ver desplome.js).
+  morir(golpe = null) {
+    if (this.muerto) {
+      // En línea la foto de la sala puede llegar antes que el evento con el balazo.
+      if (golpe && this.tMuerte < .15) this.desplome.golpear(golpe);
+      return;
+    }
     this.muerto = true;
     this.tMuerte = 0;
     this.recarga = -1;
-    const huesos = [this.cadera, this.columna, this.cuello, this.cabeza];
-    for (const l of ['izq','der']) {
-      const { cadera, rodilla, tobillo } = this.piernas[l];
-      const { hombro, codo, mano } = this.brazos[l];
-      huesos.push(cadera, rodilla, tobillo, hombro, codo, mano);
-    }
-    this.objetivoCaida ??= new THREE.Vector3();
-    const {x,y,z} = this.grupo.position, yaw = this.grupo.rotation.y;
-    let giro = 0, desnivel = 0;
-    if (this.mapa) {
-      let mejor = -Infinity;
-      for (const a of [0,1.38,-1.38,Math.PI]) {
-        const dx = Math.sin(yaw+a), dz = Math.cos(yaw+a);
-        const pared = rayoMundo(this.mapa.cajas, x,y+.45,z,dx,0,dz,1.42,b=>b.colision);
-        const px = x+dx*.8, pz = z+dz*.8, t = this.mapa.cajas.terreno;
-        // La ladera la sigue el cuerpo entero (apoyarLadera); aquí solo cuentan bordes y peldaños.
-        const nivel = alturaApoyo(this.mapa,px,y,pz) - alturaTerreno(t,px,pz) + alturaTerreno(t,x,z);
-        const valor = (pared?.t ?? 1.42)-Math.abs(nivel)-.06*Math.abs(a);
-        if (valor > mejor) { giro=a; desnivel=nivel; mejor=valor; }
-      }
-    }
-    this.caida = {
-      giro, desnivel,
-      inicio: new Map(huesos.map(h => [h, h.quaternion.clone()])),
-      pelvis: this.cadera.position.clone(),
-      lado: Math.abs(this.pasoLateral) > .4 ? Math.sign(this.pasoLateral) : Math.cos(this.fase) > 0 ? 1 : -1,
-      tendido: this.tendidoSuave > .52,
-    };
+    this.grupo.updateWorldMatrix(true, true);
+    const en = (o, x = 0, y = 0, z = 0) => o.localToWorld(new THREE.Vector3(x, y, z)).toArray();
+    const { izq, der } = this.piernas, bi = this.brazos.izq, bd = this.brazos.der;
+    const yaw = this.grupo.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), vf = this.pasoFrontal, vl = this.pasoLateral;
+    this.desplome = new Desplome([
+      en(this.columna), en(izq.cadera), en(der.cadera), en(bi.hombro), en(bd.hombro), en(this.cuello), en(this.cabeza, ...CENTRO_CABEZA),
+      en(bi.codo), en(bd.codo), en(bi.mano), en(bd.mano), en(izq.rodilla), en(der.rodilla), en(izq.tobillo), en(der.tobillo),
+      en(izq.tobillo, ...PUNTA_PIE), en(der.tobillo, ...PUNTA_PIE),
+    ], { cajas: this.mapa?.cajas ?? [], velocidad: [vl * c - vf * s, 0, -vl * s - vf * c], golpe });
+    this.poseAlMorir = new Map([this.cadera, this.columna, this.cuello, this.cabeza, izq.cadera, izq.rodilla, izq.tobillo, der.cadera, der.rodilla, der.tobillo]
+      .map((h) => [h, h.quaternion.clone()]));
+    // El giro que traía la pelvis (tendido o barrida) pasa a los puntos: desde aquí manda el cuerpo que cae.
+    this.pivoteAlMorir = this.pivote.quaternion.clone();
   }
 
   // Tendido, deslizándose o caído en una loma: el cuerpo entero toma la inclinación del suelo, sin enterrarse.
@@ -185,70 +186,93 @@ export class Personaje {
   }
 
   caer(dt) {
-    const t = this.tMuerte = Math.min(1.2, this.tMuerte + dt);
-    const { inicio, pelvis, lado, tendido } = this.caida;
-    const tramo = (desde, hasta) => THREE.MathUtils.smoothstep(t, desde, hasta);
-    const doblar = tramo(0, .32);
-    const suelo = tendido ? tramo(0,.31) : tramo(.16,.71);
-    this.pivote.rotation.y = suelo*this.caida.giro;
-    this.pivote.rotation.x = -suelo*this.caida.desnivel*Math.cos(this.caida.giro);
-    this.pivote.rotation.z = suelo*this.caida.desnivel*Math.sin(this.caida.giro);
-    this.apoyarLadera(tendido ? 1 : suelo);
-    const golpe = tramo(.66,.76) * (1 - tramo(.76,.96));
-    const soltar = tramo(.1,.85);
-    const girar = (h, peso, x, y = 0, z = 0) => {
-      h.rotation.set(x, y, z);
-      h.quaternion.slerp(inicio.get(h), 1 - peso);
+    this.tMuerte += dt;
+    const d = this.desplome, conFusil = this.arma !== 'cuchillo';
+    this.destello.visible = false;
+    this.cuchillo.visible = !conFusil && this.tMuerte < .35;
+    if (conFusil && !this.armaSuelta && this.tMuerte > .09) this.soltarArma();
+    d.avanzar(dt);
+    this.armaSuelta?.avanzar(dt);
+    if (d.dormido && this.posado) return;
+    this.posado = d.dormido && (!this.armaSuelta || this.armaSuelta.dormido);
+    this.grupo.updateMatrixWorld();
+    const inversa = _m.copy(this.grupo.matrixWorld).invert(), q = d.p.map((x, i) => (_puntos[i] ??= new THREE.Vector3()).fromArray(x).applyMatrix4(inversa));
+    this.pivote.position.set(0, 0, 0);
+    this.pivote.quaternion.identity();
+    const asentar = suave(Math.min(1, this.tMuerte / .22));
+    const poner = (hueso, meta, alivio = this.pivoteAlMorir) => {
+      if (asentar >= 1) { hueso.quaternion.copy(meta); return; }
+      _qInicio.copy(this.poseAlMorir.get(hueso));
+      if (hueso === this.cadera) _qInicio.premultiply(alivio);
+      hueso.quaternion.copy(_qInicio.slerp(meta, asentar));
     };
-    // La pelvis baja antes que el pecho. El brazo exterior y la cabeza
-    // terminan de asentarse tras el contacto del cuerpo con el suelo.
-    const altura = tendido ? .18 : .166 + golpe*.024;
-    this.cadera.position.set(lerp(pelvis.x, lado*.14, suelo),
-      lerp(pelvis.y - (tendido ? 0 : .156*doblar), altura, suelo) + (tendido ? 0 : .09*Math.sin(Math.PI*suelo)),
-      lerp(pelvis.z, tendido ? .06 : .34, suelo));
-    girar(this.cadera, suelo, tendido ? -1.56 : 1.56, lado*.054, lado*.086);
-    girar(this.columna, doblar, tendido ? .02 : -.32*(1-suelo) - golpe*.09, -lado*.054, lado*.09);
-    girar(this.cuello, soltar, .06, lado*.21);
-    girar(this.cabeza, tramo(.12,.92), (tendido ? .04 : -.08) + .13*golpe, lado*.48, -.1*lado);
-    for (const [l,s] of [['izq',-1],['der',1]]) {
-      const { cadera, rodilla, tobillo } = this.piernas[l];
+    // Pelvis y pecho: el eje entre caderas u hombros y el que sube por la columna.
+    const lateral = _lateral.subVectors(q[P.HD], q[P.HI]);
+    const qPelvis = marco(_qPelvis, lateral, _v1.copy(q[P.C]).multiplyScalar(2).sub(q[P.HI]).sub(q[P.HD]));
+    this.cadera.position.copy(q[P.C]).addScaledVector(_v2.set(0, 1, 0).applyQuaternion(qPelvis), -this.columna.position.y);
+    poner(this.cadera, qPelvis);
+    const qPecho = marco(_qPecho, _v1.subVectors(q[P.SD], q[P.SI]), _v2.subVectors(q[P.N], q[P.C]));
+    poner(this.columna, _q.copy(qPelvis).invert().multiply(qPecho));
+    // La cabeza cuelga: medio doblez en el cuello y medio en la nuca.
+    const invPecho = _qInverso.copy(qPecho).invert();
+    const nuca = _qNuca.setFromUnitVectors(_ejeCabeza, _v1.subVectors(q[P.K], q[P.N]).normalize().applyQuaternion(invPecho));
+    _q.identity().slerp(nuca, .5);
+    poner(this.cuello, _q);
+    poner(this.cabeza, _qPie.copy(_q).invert().multiply(nuca));
+    for (const [l, S, E, M, H, R, T, U] of LADOS_CAIDA) {
+      // Brazos: giro mínimo desde la pose anterior, así no saltan cuando quedan sobre la cabeza.
       const { hombro, codo, mano } = this.brazos[l];
-      const exterior = lado === s;
-      const liberar = tramo(exterior ? .02 : .13, exterior ? .68 : .84);
-      const flex = exterior ? .22 : .44;
-      girar(cadera, doblar, tendido ? .03 : lerp(.91,flex,soltar), -s*.18, s*(exterior ? .34 : .17));
-      girar(rodilla, doblar, tendido ? -.12 : lerp(-1.62,-flex*2.13,soltar));
-      girar(tobillo, doblar, tendido ? .25 : .56*(1-soltar), s*.28);
-      girar(hombro, liberar, tendido ? -.27 : .14, 0, s*(tendido ? 2.02 : exterior ? 1.29 : .58));
-      girar(codo, liberar, tendido ? -.09 : .017, 0, s*(exterior ? .64 : .22));
-      girar(mano, liberar, .04);
-      // Corregir el arco si la muñeca va a cruzar el piso, sobre todo
-      // cuando el movimiento parte desde los codos y no de pie.
-      if (tendido || suelo > .65) {
-        _q.copy(this.cadera.quaternion).multiply(this.columna.quaternion);
-        const normal = _v1.set(0, 1, 0).applyQuaternion(_q.invert());
-        const origen = this.cadera.position.y + _v2.copy(this.columna.position).applyQuaternion(this.cadera.quaternion).y;
-        const meta = this.objetivoCaida.copy(mano.position).applyQuaternion(codo.quaternion)
-          .add(codo.position).applyQuaternion(hombro.quaternion).add(hombro.position);
-        const y = origen + normal.dot(meta);
-        const ajuste = Math.max(.066 - y, (.076 - y) * tramo(.71,1));
-        if (Math.abs(ajuste) < .0001) continue;
-        _hombroCaida.copy(hombro.quaternion);
-        _codoCaida.copy(codo.quaternion);
-        meta.addScaledVector(normal, ajuste);
-        ik(hombro, codo, meta, _poloCaida.set(s, .12, tendido ? -.58 : .58), this.largoBrazo, this.largoAntebrazo);
-        const conservar = 1 - THREE.MathUtils.smoothstep(Math.abs(ajuste), 0, .042);
-        hombro.quaternion.slerp(_hombroCaida, conservar);
-        codo.quaternion.slerp(_codoCaida, conservar);
-      }
+      _v1.subVectors(q[E], q[S]).normalize().applyQuaternion(invPecho);
+      hombro.quaternion.premultiply(_q.setFromUnitVectors(_v2.copy(ABAJO).applyQuaternion(hombro.quaternion), _v1)).normalize();
+      _qHueso.copy(qPecho).multiply(hombro.quaternion).invert();
+      _v1.subVectors(q[M], q[E]).normalize().applyQuaternion(_qHueso);
+      codo.quaternion.premultiply(_q.setFromUnitVectors(_v2.copy(ABAJO).applyQuaternion(codo.quaternion), _v1)).normalize();
+      mano.quaternion.slerp(_ladera.identity(), 1 - Math.exp(-dt * 6));
+      // Piernas: la rodilla dobla sobre el eje de las caderas.
+      const p = this.piernas[l];
+      const qMuslo = marco(_qMuslo, lateral, _v1.subVectors(q[H], q[R]), true);
+      poner(p.cadera, _q.copy(qPelvis).invert().multiply(qMuslo));
+      const qCanilla = marco(_qCanilla, lateral, _v1.subVectors(q[R], q[T]), true);
+      poner(p.rodilla, _q.copy(qMuslo).invert().multiply(qCanilla));
+      const qPie = marco(_qPie, lateral, _v1.subVectors(q[T], q[U]), true).multiply(_piePlano);
+      poner(p.tobillo, _q.copy(qCanilla).invert().multiply(qPie));
     }
+    if (this.armaSuelta) this.posarArma(inversa);
     this.sincronizarClaviculas();
   }
 
+  soltarArma() {
+    const g = this.fusil.grupo;
+    g.updateWorldMatrix(true, false);
+    const b = this.fusil.boca.position;
+    this.puntosArma = [b.clone(), new THREE.Vector3(0, b.y - .02, this.culataZ), new THREE.Vector3(0, -.11, -.1)];
+    const c = this.desplome;
+    this.armaSuelta = new ObjetoSuelto(this.puntosArma.map((x) => x.clone().applyMatrix4(g.matrixWorld).toArray()), { cajas: this.mapa?.cajas ?? [], velocidad: c.v[P.MD].map((x) => x * .6) });
+    this.grupo.attach(g);
+    g.visible = true;
+  }
+
+  posarArma(inversa) {
+    const [a, b, c] = this.armaSuelta.p.map((x, i) => (_puntosArma[i] ??= new THREE.Vector3()).fromArray(x).applyMatrix4(inversa));
+    const g = this.fusil.grupo, [la, lb, lc] = this.puntosArma;
+    marco(_q, _v1.subVectors(b, a), _v2.subVectors(a, c));
+    marco(_qHueso, _v1.subVectors(lb, la), _v2.subVectors(la, lc));
+    g.quaternion.copy(_q.multiply(_qHueso.invert()));
+    g.position.copy(a).sub(_v1.copy(la).applyQuaternion(g.quaternion));
+  }
+
   revivir() {
-    this.muerto = false;
-    this.caida = null;
+    this.muerto = this.posado = false;
+    this.desplome = null;
     this.tMuerte = 0;
+    if (this.armaSuelta) {
+      this.armaSuelta = null;
+      this.columna.add(this.fusil.grupo);
+      this.fusil.grupo.rotation.set(0, 0, 0);
+      this.fusil.grupo.position.set(0.065, 0.27, this.fondoFusil);
+    }
+    // La caída giró todos los huesos: se parte de nuevo desde la postura de reposo, sin restos de la muerte anterior.
+    for (const h of this.esqueleto.bones) if (!h.name.startsWith('clavicula')) h.rotation.set(0, 0, 0);
     this.agachadoSuave = this.tendidoSuave = this.aireSuave = this.inclinacionSuave = 0;
     this.pasoFrontal = this.pasoLateral = 0;
     iniciarMarcha(this);
@@ -259,6 +283,8 @@ export class Personaje {
   // e: { adelante, derecha (velocidad local en m/s), agachado, tendido, barrida (s restantes), enSuelo, pitch, inclinacion (-1..1) }
   actualizar(dt, e) {
     dt = Math.min(0.1, Math.max(0, dt || 0));
+    if (e.mapa) this.mapa = e.mapa;
+    if (this.muerto) { this.caer(dt); return; }
     this.t += dt;
     const k = 1 - Math.exp(-dt * 12);
     this.pasoFrontal = lerp(this.pasoFrontal, e.adelante || 0, k);
@@ -266,12 +292,9 @@ export class Personaje {
     const v = Math.hypot(this.pasoFrontal, this.pasoLateral);
     this.agachadoSuave = lerp(this.agachadoSuave, e.agachado ? 1 : (e.flexion ?? 0), k);
     this.aireSuave = lerp(this.aireSuave, e.enSuelo === false ? 1 : 0, k);
-    if (e.mapa) this.mapa = e.mapa;
     const marcha = this.marcha;
-    if (!this.muerto) {
-      marcha.fraccionTendido = THREE.MathUtils.clamp(marcha.fraccionTendido + (e.tendido ? dt / .32 : -dt / .39), 0, 1);
-      this.tendidoSuave = suave(marcha.fraccionTendido);
-    }
+    marcha.fraccionTendido = THREE.MathUtils.clamp(marcha.fraccionTendido + (e.tendido ? dt / .32 : -dt / .39), 0, 1);
+    this.tendidoSuave = suave(marcha.fraccionTendido);
     const pr = this.tendidoSuave, ag = this.agachadoSuave * (1 - pr), aire = this.aireSuave;
     moverPiernas(this, dt, e);
     const { ritmo: carrera, gateo, barrida } = marcha;
@@ -300,7 +323,7 @@ export class Personaje {
     // Postura de tiro: el torso gira con el arma en las manos (menos tendido) y la cabeza sigue mirando al frente.
     const pistola = !!this.fusil.agarre?.pistola;
     const P = pistola ? POSTURA.pistola : POSTURA.fusil;
-    const giroObjetivo = this.arma === 'cuchillo' || this.muerto ? 0 : P.giro * (1 - pr);
+    const giroObjetivo = this.arma === 'cuchillo' ? 0 : P.giro * (1 - pr);
     this.giroTorso += (giroObjetivo - this.giroTorso) * (1 - Math.exp(-dt * 10));
     this.columna.rotation.y = -this.cadera.rotation.y + this.giroTorso + balanceo;
     this.cuello.rotation.y = -this.giroTorso - balanceo + .055 * marcha.giro * erguido;
@@ -369,11 +392,9 @@ export class Personaje {
     this.destello.visible = this.tDestello > 0;
     this.tCorte = Math.max(0, this.tCorte - dt);
     const conCuchillo = this.arma === 'cuchillo';
-    const armaVisible = !this.muerto || this.tMuerte < 0.35;
-    this.cuchillo.visible = conCuchillo && armaVisible;
-    this.fusil.grupo.visible = !conCuchillo && armaVisible;
+    this.cuchillo.visible = conCuchillo;
+    this.fusil.grupo.visible = !conCuchillo;
 
-    if (this.muerto) { this.caer(dt); return; }
     this.pivote.rotation.set(0, 0, 0);
     this.apoyarLadera(Math.max(pr, barrida));
 

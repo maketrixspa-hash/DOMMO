@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { crearAlmacen } from '../server/almacen.js';
 import { Cuentas } from '../server/cuentas.js';
 import { rangoDe, actualizarPuntajes, HABILIDAD } from '../shared/habilidad.js';
-import { costo, elegirRival, margenes } from '../shared/emparejamiento.js';
+import { costo, elegirRival, etapaDeBusqueda, margenes } from '../shared/emparejamiento.js';
 
 function nuevas() {
   let t = Date.UTC(2026, 0, 1);
@@ -110,7 +110,11 @@ test('emparejamiento: mismo control primero, cruzado solo si ambos aceptan, már
   assert.equal(costo(pc(1000, { cruzado: true }), pc(1000, { control: 'tactil' }), t0), null);
   assert.notEqual(costo(pc(1000, { cruzado: true }), pc(1000, { control: 'tactil', cruzado: true }), t0), null);
   assert.equal(costo(pc(1000), pc(1400), t0), null, 'muy distintos al empezar');
-  assert.notEqual(costo(pc(1000), pc(1400), t0 + 20_000), null, 'tras 20 s el margen alcanza');
+  assert.equal(costo(pc(1000), pc(1101), t0 + 29_000), null, 'los primeros 30 s, solo del mismo rango');
+  assert.notEqual(costo(pc(1090), pc(1110), t0), null, 'justo en el límite entre dos rangos sí se encuentran');
+  assert.notEqual(costo(pc(1000), pc(1101), t0 + 30_000), null, 'después se amplía a rangos cercanos');
+  assert.notEqual(costo(pc(1000), pc(1400), t0 + 45_000), null, 'y con más espera, a los demás');
+  assert.deepEqual([0, 29, 30, 62, 63, 200].map(etapaDeBusqueda), ['rango', 'rango', 'cercanos', 'cercanos', 'todos', 'todos']);
   assert.equal(costo(pc(1000), pc(1000, { latencia: 300 }), t0), null, 'latencia muy distinta');
   assert.ok(margenes(600_000).habilidad <= 800);
   const yo = pc(1000);

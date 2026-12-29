@@ -9,6 +9,7 @@ export const CHALECO = { precio: 20, factorTorso: 0.75 };
 export const ECONOMIA = {
   inicial: 20, // alcanza para el chaleco de la primera ronda
   ganarRonda: 15,
+  baja: 10, // por cada enemigo eliminado, en el momento
   perderRonda: 10, // también el empate
   bonoPorDerrota: 5, bonoMaximo: 15, // cada derrota seguida paga $5 más (hasta +$15): siempre hay con qué remontar
   maximo: 60,
@@ -52,6 +53,13 @@ export function comprar(cuenta, articulo, fase, transcurrido) {
 export function pagoDeRonda(gano, derrotasPrevias = 0) {
   if (gano) return ECONOMIA.ganarRonda;
   return ECONOMIA.perderRonda + Math.min(ECONOMIA.bonoMaximo, ECONOMIA.bonoPorDerrota * derrotasPrevias);
+}
+
+// Premio por eliminar a un enemigo. Devuelve lo que de verdad se sumó (la cuenta tiene tope).
+export function premiarBaja(cuenta) {
+  const premio = Math.max(0, Math.min(ECONOMIA.baja, ECONOMIA.maximo - cuenta.dinero));
+  cuenta.dinero += premio;
+  return premio;
 }
 
 export function pagarRonda(cuenta, { gano, murio }) {

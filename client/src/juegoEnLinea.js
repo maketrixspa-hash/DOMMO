@@ -1,8 +1,8 @@
 import { ajustarTexturas } from './render/memoria.js';
 import * as THREE from 'three';
 import { Personaje } from './render/personaje.js';
-import { Juego } from './juego.js';
-import { armaPorId, DUELO } from '../../shared/constantes.js';
+import { Juego, golpeDeMuerte } from './juego.js';
+import { armaPorId, DUELO, TEXTO_META } from '../../shared/constantes.js';
 import { PASO, RED } from '../../shared/duelo.js';
 import { alturaOjos, puntoOjos } from '../../shared/fisica.js';
 import { copiarSim, crearJugadorSim, pasoSim, puedeApuntar } from '../../shared/jugador.js';
@@ -51,12 +51,25 @@ export class JuegoEnLinea extends Juego {
     this.esperaRonda = false;
     const propio = estado?.jugadores.find((j) => j.id === id);
     const remoto = estado?.jugadores.find(j => j.lado !== propio?.lado);
+    this.estadoInicial = estado;
     super.iniciar({
       ...opciones,
       arma: propio?.armaPrincipal ?? opciones.arma,
       armaRival: remoto?.armaPrincipal ?? opciones.armaRival,
     });
+    this.estadoInicial = null;
     if (estado) this.recibirEstado(estado);
+  }
+
+  // En 2 vs 2 el compañero y el segundo rival entran a la escena antes de prepararla, no con la partida andando.
+  prepararEfectos() {
+    const e = this.estadoInicial, rival = e?.jugadores.find((j) => j.lado !== this.lado);
+    if (rival && this.modeloRival) this.sincronizarRemotos(e, rival, true);
+    super.prepararEfectos();
+  }
+
+  personajesEnEscena() {
+    return [...new Set([...super.personajesEnEscena(), ...[...this.remotos.values()].map((r) => r.modelo)])];
   }
 
   reiniciarCamaraMuerte() {
@@ -186,7 +199,7 @@ export class JuegoEnLinea extends Juego {
 
     if (cambioRonda && estado.fase === 'previa') {
       this.avisarLinterna();
-      this.hud.centro(`Ronda ${estado.ronda}<small>${estado.empates ? `Empates seguidos: ${estado.empates}` : 'Primero en ganar 3 rondas'}</small>`, 2);
+      this.hud.centro(`Ronda ${estado.ronda}<small>${estado.empates ? `Empates seguidos: ${estado.empates}` : TEXTO_META}</small>`, 2);
       this.audio.aviso('tic');
     }
     if (estado.resultado) this.finAutoritativo(estado.resultado);
@@ -548,6 +561,7 @@ export class JuegoEnLinea extends Juego {
           if (e.de === this.id) {
             const { x, z } = e.autor ?? this.yo.estado;
             this.calor.bajas.push({ x, z });
+            this.premioBaja(e.premio);
           }
           if (e.id === this.id) {
             const { x, z } = e.victima ?? this.yo.estado;
@@ -562,7 +576,7 @@ export class JuegoEnLinea extends Juego {
             this.entrada.reiniciar();
           } else if (remoto) {
             remoto.sim.vivo = false;
-            remoto.modelo.morir();
+            remoto.modelo.morir(golpeDeMuerte(e));
             const { x, y, z } = remoto.sim.estado;
             this.audio.desplome?.(...this.posicionAudio(x, z, y), this.audioTapado(x, y + .5, z));
           }

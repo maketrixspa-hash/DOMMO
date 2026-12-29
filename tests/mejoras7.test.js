@@ -269,7 +269,7 @@ async function montar(opciones = {}) {
   return { srv, puerto, api };
 }
 
-test('cola competitiva: avisa cuántos esperan por tipo de control y acepta el juego cruzado sin salir de la cola', async () => {
+test('cola competitiva: cuenta el tiempo de espera sin decir cuántos buscan y acepta el juego cruzado sin salir de la cola', async () => {
   const { srv, puerto } = await montar();
   try {
     const pc = new Cliente(puerto), cel = new Cliente(puerto);
@@ -277,7 +277,8 @@ test('cola competitiva: avisa cuántos esperan por tipo de control y acepta el j
     pc.enviar({ t: 'buscar', nombre: 'Ana', personaje: 'vega', control: 'pc', latencia: 30 });
     cel.enviar({ t: 'buscar', nombre: 'Beto', personaje: 'risco', control: 'tactil', latencia: 40 });
     const info = await pc.esperar((m) => m.t === 'cola_info', 3000);
-    assert.deepEqual({ pc: info.pc, tactil: info.tactil, cruzado: info.cruzado }, { pc: 1, tactil: 1, cruzado: false });
+    assert.ok(info.segundos >= 0);
+    assert.deepEqual({ ...info, segundos: 0 }, { t: 'cola_info', arma: 'm4a1', segundos: 0, cruzado: false, ofrecerCruzado: false });
     assert.equal(pc.mensajes.some((m) => m.t === 'sala'), false);
     // Los dos aceptan el cruzado desde la espera: se emparejan sin volver a buscar.
     cel.enviar({ t: 'cruzado', valor: true });

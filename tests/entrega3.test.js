@@ -170,7 +170,7 @@ test('sala privada 2 vs 2: cuatro conexiones, bajas por equipo e historial sin p
     // Situamos a los cuatro al final de una partida para probar las dos bajas
     // por separado y la difusión del resultado, sin esperar otras dos rondas.
     const duelo = srv.salas.get(codigo).duelo;
-    duelo.puntos.A = 2;
+    duelo.puntos.A = 3;
     for (const j of duelo.jugadores) {
       duelo.colocar(j);
       Object.assign(j.sim.estado, { x: j.puesto ? 1 : -1, z: j.lado === 'A' ? 1.5 : -1.5 });
@@ -179,7 +179,7 @@ test('sala privada 2 vs 2: cuatro conexiones, bajas por equipo e historial sin p
     enviar(clientes[0]);
     await clientes[1].esperar(m => m.t === 'estado' && m.fase === 'jugando' && m.jugadores.filter(j => j.vivo).length === 3);
     enviar(clientes[2]);
-    await clientes[3].esperar(m => m.t === 'estado' && m.fase === 'fin_ronda' && m.puntos.A === 3);
+    await clientes[3].esperar(m => m.t === 'estado' && m.fase === 'fin_ronda' && m.puntos.A === 4);
     duelo.tFase = 0;
     for (const c of clientes) {
       const fin = await c.esperar(m => m.t === 'estado' && m.fase === 'fin_duelo');

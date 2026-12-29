@@ -15,6 +15,8 @@ const gltf = new GLTFLoader();
 const imagen = new THREE.TextureLoader();
 // Armas de tools/blender (fusil.py y armas.py), por id de arma del juego.
 const ARMAS_GLB = { m4a1: urlM4A1, ak47: urlAK47, pistola: urlPistola, sniper: urlFrancotirador };
+// Foto de los dos costados del arma (hecha con IA sobre el propio modelo): arma.js la proyecta sobre la malla.
+const FOTOS_ARMA = { m4a1: 'm4a1-foto' };
 const ruta = (nombre) => `${import.meta.env.BASE_URL}modelos/${nombre}`;
 
 function cargar(id, textura) {
@@ -25,7 +27,7 @@ function cargar(id, textura) {
   if (familia.has(id)) return Promise.resolve();
   if (!enCurso.has(clave)) {
     const url = liviano ? `${import.meta.env.BASE_URL}ahorro/${id}.${textura ? 'webp' : 'glb'}`
-      : ARMAS_GLB[id] ?? ruta(`${id}.${textura ? 'png' : 'glb'}`);
+      : ARMAS_GLB[id] ?? ruta(`${id}.${textura ? (id.endsWith('-foto') ? 'webp' : 'png') : 'glb'}`);
     const lectura = textura ? imagen.loadAsync(url).then((mapa) => {
       mapa.colorSpace = THREE.SRGBColorSpace;
       return mapa;
@@ -47,7 +49,10 @@ export async function cargarModelos({ ahorro = false, mapa = 'patio_ferroviario'
     mallas.add('techo_bodega_105x80');
     mallas.add('techo_bodega_70x30');
   }
-  for (const arma of armas) if (ARMAS_GLB[arma]) mallas.add(arma);
+  for (const arma of armas) {
+    if (ARMAS_GLB[arma]) mallas.add(arma);
+    if (FOTOS_ARMA[arma]) mapas.add(FOTOS_ARMA[arma]);
+  }
   if (personajes.length) mallas.add('dommo-base');
   if (personajes.some(id => id === 'andes' || id === 'condor')) {
     mapas.add('rostros');

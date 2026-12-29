@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { material, liso, calidadActual, texturaPintada, manchar } from './materiales.js';
-import { modeloBlender } from './modelos.js';
+import { modeloBlender, texturaAvatar } from './modelos.js';
 
 const materialesPorCalidad = new WeakMap();
 function mats() {
@@ -167,6 +167,49 @@ function acabadosFusil() {
   return A;
 }
 
+// La foto trae los dos costados en una lámina: arriba el derecho (boca a la derecha) y abajo el izquierdo, 1 m de ancho
+// centrado en z = -0,135 e y = -0,04 (ver tools/blender/fusil.py). Se proyecta de lado; arriba, abajo y al frente, donde
+// se estiraría, queda el acabado de siempre.
+const fotosPorCalidad = new WeakMap();
+function acabadosConFoto(foto) {
+  const calidad = calidadActual();
+  if (fotosPorCalidad.has(calidad)) return fotosPorCalidad.get(calidad);
+  foto.anisotropy = 4;
+  const A = {};
+  for (const [nombre, base] of Object.entries(acabadosFusil())) {
+    const m = (A[nombre] = base.clone());
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.fotoArma = { value: foto };
+      shader.vertexShader = 'varying vec3 vArma; varying float vCostado;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvArma = position * .35 + vec3(0., .025, -.059); vCostado = normal.x;');
+      shader.fragmentShader = 'uniform sampler2D fotoArma; varying vec3 vArma; varying float vCostado;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 uvFoto = vec2(.5 + (vCostado > 0. ? -1. : 1.) * (vArma.z + .135), .25 + vArma.y + .04 + (vCostado > 0. ? .5 : 0.));
+        vec3 foto = texture2D(fotoArma, uvFoto).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, foto * 1.5, smoothstep(.3, .62, abs(vCostado)));`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (.12 - dot(foto, vec3(.33))) * .8 * smoothstep(.3, .62, abs(vCostado)), .25, 1.);`);
+    };
+    m.customProgramCacheKey = () => 'dommo-foto-arma';
+  }
+  fotosPorCalidad.set(calidad, A);
+  return A;
+}
+
+const lentes = new Map();
+function materialLente(opacidad) {
+  if (!lentes.has(opacidad)) {
+    const n = 128, lienzo = document.createElement('canvas');
+    lienzo.width = lienzo.height = n;
+    const c = lienzo.getContext('2d'), g = c.createRadialGradient(n / 2, n / 2, n * .1, n / 2, n / 2, n / 2);
+    g.addColorStop(0, 'rgba(120,170,190,.25)'); g.addColorStop(.84, 'rgba(110,150,190,.35)'); g.addColorStop(.96, 'rgba(80,70,140,.8)'); g.addColorStop(1, 'rgba(20,16,30,1)');
+    c.fillStyle = g; c.fillRect(0, 0, n, n);
+    const map = new THREE.CanvasTexture(lienzo);
+    map.colorSpace = THREE.SRGBColorSpace;
+    lentes.set(opacidad, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, transparent: true, opacity: opacidad * 2.2, depthWrite: false }));
+  }
+  return lentes.get(opacidad);
+}
+
 function crearM4A1() {
   const vista = modeloBlender('m4a1');
   const cargadorOriginal = vista?.getObjectByName('Cargador_curvo');
@@ -177,7 +220,8 @@ function crearM4A1() {
   const escala = 0.35;
   vista.scale.setScalar(escala);
   vista.position.set(0, 0.025, -0.059);
-  const acabados = acabadosFusil();
+  const foto = texturaAvatar('m4a1-foto');
+  const acabados = foto ? acabadosConFoto(foto) : acabadosFusil();
   vista.traverse((pieza) => {
     if (!pieza.isMesh) return;
     pieza.castShadow = true;
@@ -195,25 +239,14 @@ function crearM4A1() {
   grupo.add(cargador);
   cargador.attach(cargadorOriginal);
 
-  // Visor de juego independiente sobre el riel. La ventana queda sobre las miras del GLB.
-  const m = mats();
+  // Los cristales de la mira redonda del modelo: casi invisibles, con un velo que tiñe el borde como un lente tratado.
   const centroMira = 0.15, zVisor = -0.086;
-  const visor = new THREE.Group();
-  visor.name = 'Mira réflex M4A1';
-  const pieza = (ancho, alto, largo, material, x, y, z, radio) =>
-    añadirMalla(visor, caja(ancho, alto, largo, radio), material, x, y, z);
-  pieza(0.066, 0.024, 0.058, m.acero, 0, 0.105, zVisor + 0.009, 0.004);
-  pieza(0.074, 0.012, 0.041, m.polimero, 0, centroMira - 0.03, zVisor, 0.004);
-  pieza(0.077, 0.009, 0.027, m.aluminio, 0, centroMira + 0.027, zVisor, 0.004);
-  for (const x of [-0.034, 0.034]) {
-    pieza(0.009, 0.051, 0.029, m.aluminio, x, centroMira, zVisor, 0.003);
+  for (const [z, opacidad] of [[zVisor - 0.029, 0.16], [zVisor + 0.027, 0.07]]) {
+    const lente = new THREE.Mesh(new THREE.CircleGeometry(0.0264, 40), materialLente(opacidad));
+    lente.name = 'Cristal de la mira';
+    lente.position.set(0, centroMira, z);
+    grupo.add(lente);
   }
-  const lente = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.046), new THREE.MeshBasicMaterial({
-    color: 0x8bb6a7, side: THREE.DoubleSide, transparent: true, opacity: 0.12, depthWrite: false,
-  }));
-  lente.position.set(0, centroMira, zVisor);
-  visor.add(lente);
-  grupo.add(visor);
 
   return modeloArma(grupo, cargador, {
     centroMira,
