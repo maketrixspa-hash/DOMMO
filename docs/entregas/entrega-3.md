@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Brazo izquierdo sin corte y armas nuevas · 29 de diciembre de 2026
 
-Sin publicar todavía. No cambia el servidor: al publicar basta con reconstruir `dist/`, sin reiniciar el servidor del PC.
+Publicado el 29 de diciembre de 2026 (`fc98ecd`) en GitHub, Vercel y el servidor del PC, sin reiniciarlo y con la misma dirección. Los 25 iconos y texturas del sitio son idénticos a los del repositorio. Desde el sitio publicado empezó una sala privada con escopeta entre PC y celular simulado, sin errores. Falta probarlo en teléfonos reales.
 
 - **Brazo cortado.** Con la AK-47, el francotirador y la escopeta se veía el final del brazo izquierdo en el aire. Ahora cada arma tiene su propia dirección de codo y el brazo sigue más allá de él (`render/brazos.js`). El puño del guante es redondeado: antes se veía como una tapa plana con la pistola y atravesaba la culata de la AK-47 y la escopeta (`render/manos.js`).
 - **Subfusil y escopeta.** Eran cajas armadas en código; ahora son modelos de Blender (`tools/blender/armas.py`). El subfusil es color arena con mira redonda. La escopeta es de corredera, de nogal, con cartuchos al costado, y su culata baja ya no tapa la vista al apuntar.
