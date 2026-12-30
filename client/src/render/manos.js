@@ -46,9 +46,12 @@ export function crearMano({ lado = 'der', material, materialUnas = null, guante 
     const prot = new THREE.Mesh(new RoundedBoxGeometry(0.078, 0.022, 0.012, 2, 0.005), material);
     prot.position.set(0, -0.085, 0.019);
     grupo.add(prot);
-    const puno = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.035, radial), material);
-    puno.scale.z = 0.78;
-    puno.position.y = 0.03;
+    // Puño redondeado y ceñido: al doblar la muñeca se ve como una articulación, no como una tapa plana.
+    const perfil = [[0.03, -0.012], [0.0318, 0.004], [0.0322, 0.014], [0.0336, 0.017], [0.0336, 0.025], [0.0318, 0.028], [0.0285, 0.036], [0.02, 0.043], [0.0001, 0.046]];
+    const puno = new THREE.Mesh(new THREE.LatheGeometry(perfil.map(([r, y]) => new THREE.Vector2(r, y)), detalle === 'alto' ? 28 : 10), material);
+    puno.scale.z = 0.82;
+    const uvP = puno.geometry.attributes.uv, pp = puno.geometry.attributes.position; // tela pareja, sin anillos en la punta
+    for (let i = 0; i < uvP.count; i++) uvP.setXY(i, pp.getX(i) * 7 + 0.5, (pp.getY(i) * 0.8 + pp.getZ(i)) * 7 + 0.5);
     grupo.add(puno);
   }
 

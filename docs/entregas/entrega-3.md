@@ -5,6 +5,19 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Brazo izquierdo sin corte y armas nuevas · 29 de diciembre de 2026
+
+Sin publicar todavía. No cambia el servidor: al publicar basta con reconstruir `dist/`, sin reiniciar el servidor del PC.
+
+- **Brazo cortado.** Con la AK-47, el francotirador y la escopeta se veía el final del brazo izquierdo en el aire. Ahora cada arma tiene su propia dirección de codo y el brazo sigue más allá de él (`render/brazos.js`). El puño del guante es redondeado: antes se veía como una tapa plana con la pistola y atravesaba la culata de la AK-47 y la escopeta (`render/manos.js`).
+- **Subfusil y escopeta.** Eran cajas armadas en código; ahora son modelos de Blender (`tools/blender/armas.py`). El subfusil es color arena con mira redonda. La escopeta es de corredera, de nogal, con cartuchos al costado, y su culata baja ya no tapa la vista al apuntar.
+- **AK-47, pistola y francotirador.** Más piezas: remaches y respiros en la AK-47; corredera con planos, extractor y paneles antideslizantes en la pistola; bípode plegado y carrillera regulable en el francotirador. La palanca del cerrojo es una pieza propia del modelo.
+- **Texturas propias.** Calculadas en Blender (`tools/blender/pintar_armas.py`), sin fotos ni créditos: veta de madera, desgaste en los cantos, rayas finas, grano del polímero y sombra en los rincones. Color, relieve y rugosidad/metal; en calidad de ahorro se baja solo el color. Diseños genéricos, sin marcas.
+- **Peso.** Cada arma suma entre 0,6 y 1,2 MB en PC y entre 0,2 y 0,75 MB en ahorro; se baja solo la que se usa. Entre 5.000 y 20.000 triángulos por arma.
+- **Iconos del menú** de esas cinco armas rehechos con el modelo nuevo (`tools/blender/iconos_armas.py`).
+- **Para rehacerlas:** `pintar_armas.py`, luego `iconos_armas.py` y al final `node tools/armas-web.js <carpeta>`, que copia los modelos y pasa las texturas a webp.
+- **Comprobado.** 322 pruebas (nueva: `tests/armasModelos.test.js`). Final del brazo revisado con las seis armas en cinco proporciones de pantalla y en todas las posturas: 65.400 puntos por arma, ninguno a la vista. Fotos en primera persona, recarga, mira y cerrojo; en tercera persona, recarga y arma en el suelo; y en calidad de ahorro, sin errores. No se probó en teléfonos reales.
+
 ### Mejor de 7, búsqueda por tiempo, caída natural, balas que atraviesan muros y M4A1 nuevo · 29 de diciembre de 2026
 
 Publicado el 29 de diciembre de 2026 (`a482ce7`) en GitHub, Vercel y el servidor del PC, reiniciado sin nadie jugando y con la misma dirección. Desde el sitio publicado empezó una sala privada entre PC y celular simulado, sin errores. Falta probarlo en teléfonos reales.

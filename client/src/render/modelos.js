@@ -7,6 +7,8 @@ import urlM4A1 from '../../../docs/modelos/M4A1.glb?url';
 import urlAK47 from '../../../docs/modelos/AK47.glb?url';
 import urlPistola from '../../../docs/modelos/Pistola.glb?url';
 import urlFrancotirador from '../../../docs/modelos/Francotirador.glb?url';
+import urlSubfusil from '../../../docs/modelos/Subfusil.glb?url';
+import urlEscopeta from '../../../docs/modelos/Escopeta.glb?url';
 
 
 let modelos = new Map(), texturas = new Map(), ahorroActivo = false;
@@ -14,9 +16,12 @@ let enCurso = new Map();
 const gltf = new GLTFLoader();
 const imagen = new THREE.TextureLoader();
 // Armas de tools/blender (fusil.py y armas.py), por id de arma del juego.
-const ARMAS_GLB = { m4a1: urlM4A1, ak47: urlAK47, pistola: urlPistola, sniper: urlFrancotirador };
+const ARMAS_GLB = { m4a1: urlM4A1, ak47: urlAK47, pistola: urlPistola, sniper: urlFrancotirador, subfusil: urlSubfusil, escopeta: urlEscopeta };
 // Foto de los dos costados del arma (hecha con IA sobre el propio modelo): arma.js la proyecta sobre la malla.
 const FOTOS_ARMA = { m4a1: 'm4a1-foto' };
+// Las demás traen texturas horneadas (tools/blender/pintar_armas.py): color, relieve y rugosidad/metal. En ahorro, solo color.
+const HORNEADAS = new Set(['ak47', 'pistola', 'sniper', 'subfusil', 'escopeta']);
+const DE_ARMA = /_(diff|nor|orm)$/;
 const ruta = (nombre) => `${import.meta.env.BASE_URL}modelos/${nombre}`;
 
 function cargar(id, textura) {
@@ -27,9 +32,10 @@ function cargar(id, textura) {
   if (familia.has(id)) return Promise.resolve();
   if (!enCurso.has(clave)) {
     const url = liviano ? `${import.meta.env.BASE_URL}ahorro/${id}.${textura ? 'webp' : 'glb'}`
-      : ARMAS_GLB[id] ?? ruta(`${id}.${textura ? (id.endsWith('-foto') ? 'webp' : 'png') : 'glb'}`);
+      : ARMAS_GLB[id] ?? ruta(`${id}.${textura ? (id.endsWith('-foto') || DE_ARMA.test(id) ? 'webp' : 'png') : 'glb'}`);
     const lectura = textura ? imagen.loadAsync(url).then((mapa) => {
-      mapa.colorSpace = THREE.SRGBColorSpace;
+      if (!/_(nor|orm)$/.test(id)) mapa.colorSpace = THREE.SRGBColorSpace;
+      if (DE_ARMA.test(id)) { mapa.flipY = false; mapa.anisotropy = liviano ? 2 : 6; }
       return mapa;
     }) : gltf.loadAsync(url).then(({ scene }) => scene);
     enCurso.set(clave, lectura.then((asset) => familia.set(id, asset)).finally(() => cargas.delete(clave)));
@@ -52,6 +58,7 @@ export async function cargarModelos({ ahorro = false, mapa = 'patio_ferroviario'
   for (const arma of armas) {
     if (ARMAS_GLB[arma]) mallas.add(arma);
     if (FOTOS_ARMA[arma]) mapas.add(FOTOS_ARMA[arma]);
+    if (HORNEADAS.has(arma)) for (const t of ahorro ? ['diff'] : ['diff', 'nor', 'orm']) mapas.add(`${arma}_${t}`);
   }
   if (personajes.length) mallas.add('dommo-base');
   if (personajes.some(id => id === 'andes' || id === 'condor')) {

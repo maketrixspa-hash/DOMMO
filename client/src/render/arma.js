@@ -195,6 +195,24 @@ function acabadosConFoto(foto) {
   return A;
 }
 
+// Acabado horneado de un arma: su propio juego de texturas. Sin reflejos del entorno el metal pleno se vería negro.
+const horneadosPorCalidad = new WeakMap();
+function acabadoHorneado(id) {
+  const calidad = calidadActual();
+  if (!horneadosPorCalidad.has(calidad)) horneadosPorCalidad.set(calidad, new Map());
+  const hechos = horneadosPorCalidad.get(calidad);
+  if (!hechos.has(id)) {
+    const map = texturaAvatar(`${id}_diff`);
+    if (!map) return acabadosFusil()['Acero pavonado'];
+    const normalMap = texturaAvatar(`${id}_nor`) ?? null, orm = texturaAvatar(`${id}_orm`) ?? null;
+    const m = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, envMapIntensity: calidad.reflejos * 1.2,
+      roughness: orm ? 1 : 0.6, metalness: orm ? (calidad.reflejos > 0 ? 0.9 : 0.3) : 0.15 });
+    m.normalScale.set(1, -1); // en el GLB la v de las UV crece hacia abajo
+    hechos.set(id, m);
+  }
+  return hechos.get(id);
+}
+
 const lentes = new Map();
 function materialLente(opacidad) {
   if (!lentes.has(opacidad)) {
@@ -208,6 +226,16 @@ function materialLente(opacidad) {
     lentes.set(opacidad, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, transparent: true, opacity: opacidad * 2.2, depthWrite: false }));
   }
   return lentes.get(opacidad);
+}
+
+// Los cristales de una mira redonda: casi invisibles, con un velo que tiñe el borde como un lente tratado.
+function ponerCristales(grupo, y, radio, zs) {
+  for (const [z, opacidad] of zs) {
+    const lente = new THREE.Mesh(new THREE.CircleGeometry(radio, 40), materialLente(opacidad));
+    lente.name = 'Cristal de la mira';
+    lente.position.set(0, y, z);
+    grupo.add(lente);
+  }
 }
 
 function crearM4A1() {
@@ -239,14 +267,8 @@ function crearM4A1() {
   grupo.add(cargador);
   cargador.attach(cargadorOriginal);
 
-  // Los cristales de la mira redonda del modelo: casi invisibles, con un velo que tiñe el borde como un lente tratado.
   const centroMira = 0.15, zVisor = -0.086;
-  for (const [z, opacidad] of [[zVisor - 0.029, 0.16], [zVisor + 0.027, 0.07]]) {
-    const lente = new THREE.Mesh(new THREE.CircleGeometry(0.0264, 40), materialLente(opacidad));
-    lente.name = 'Cristal de la mira';
-    lente.position.set(0, centroMira, z);
-    grupo.add(lente);
-  }
+  ponerCristales(grupo, centroMira, 0.0264, [[zVisor - 0.029, 0.16], [zVisor + 0.027, 0.07]]);
 
   return modeloArma(grupo, cargador, {
     centroMira,
@@ -257,22 +279,13 @@ function crearM4A1() {
   });
 }
 
-// Cerrojo móvil del francotirador en primera persona. En el GLB la palanca viene unida al cajón: se separan sus
-// triángulos y se arman el cilindro que corre por dentro, la ventana abierta y el cartucho que se ve en ella.
+// Cerrojo móvil del francotirador en primera persona. La palanca es una pieza propia del GLB («Palanca»): gira y corre
+// alrededor del ánima, con el cilindro que va por dentro, la ventana abierta y el cartucho que se ve en ella.
 const EJE_ANIMA = 0.043;
-const piezasSeparadas = new WeakMap();
-function separarPalanca(geo) {
-  if (piezasSeparadas.has(geo)) return piezasSeparadas.get(geo);
-  const p = geo.attributes.position, n = geo.index?.count ?? p.count, palanca = [], resto = [];
-  const v = (i) => (geo.index ? geo.index.getX(i) : i);
-  for (let i = 0; i < n; i += 3) {
-    const t = [v(i), v(i + 1), v(i + 2)];
-    (t.some((k) => p.getX(k) > 0.02) ? palanca : resto).push(...t);
-  }
-  const con = (indice) => { const g = geo.clone(); g.setIndex(indice); return g; };
-  const r = palanca.length ? { palanca: con(palanca).translate(0, -EJE_ANIMA, 0), resto: con(resto) } : null;
-  piezasSeparadas.set(geo, r);
-  return r;
+const palancas = new WeakMap();
+function palancaCentrada(geo) {
+  if (!palancas.has(geo)) palancas.set(geo, geo.clone().translate(0, -EJE_ANIMA, 0));
+  return palancas.get(geo);
 }
 let cartucho = null;
 export function crearCartucho(conBala = true) {
@@ -288,17 +301,12 @@ export function crearCartucho(conBala = true) {
   return g;
 }
 function conCerrojo(rifle) {
-  const cajon = [], dz = ARMAS_BLENDER.sniper.desplazar;
-  rifle.grupo.traverse((o) => { if (o.isMesh && [o.name, o.parent?.name].some((n) => /^Caj.n_?.*cerrojo/i.test(n ?? ''))) cajon.push(o); });
+  const dz = ARMAS_BLENDER.sniper.desplazar, palanca = rifle.grupo.getObjectByName('Palanca');
+  if (!palanca?.isMesh) return rifle;
   const cerrojo = new THREE.Group();
   cerrojo.position.set(0, EJE_ANIMA, dz);
-  for (const pieza of cajon) {
-    const r = separarPalanca(pieza.geometry);
-    if (!r) continue;
-    cerrojo.add(new THREE.Mesh(r.palanca, pieza.material));
-    if (r.resto.index.count) pieza.geometry = r.resto; else pieza.visible = false;
-  }
-  if (!cerrojo.children.length) return rifle;
+  cerrojo.add(new THREE.Mesh(palancaCentrada(palanca.geometry), palanca.material));
+  palanca.removeFromParent();
   cerrojo.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0092, 0.0092, 0.11, 18).rotateX(Math.PI / 2).translate(0, 0, 0.027), mats().brillo));
   const ventana = new THREE.Mesh(new THREE.CylinderGeometry(0.0189, 0.0189, 0.066, 12, 1, true, Math.PI / 2 + 0.12, 0.86).rotateX(Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x060606, side: THREE.DoubleSide }));
@@ -311,7 +319,7 @@ function conCerrojo(rifle) {
   return Object.assign(rifle, { cerrojo: { grupo: cerrojo, z: dz, ventana, vaina, bala, pomo: new THREE.Vector3(0.05, -0.019, 0.054) } });
 }
 
-// Armas modeladas en tools/blender/armas.py (medidas del juego en el GLB). desplazar corre el modelo en z para
+// Armas modeladas en tools/blender/armas.py y pintadas en pintar_armas.py (medidas del juego en el GLB). desplazar corre el modelo en z para
 // que la empuñadura quede donde la usan las manos en tercera persona.
 const ARMAS_BLENDER = {
   ak47: {
@@ -331,6 +339,19 @@ const ARMAS_BLENDER = {
     gatillo: [0, -0.047, 0.03],
     apoyo: { centro: [0, 0.01, -0.3], formas: [[0, 0.01, 0.026, 0.026, 0.026]] },
   },
+  subfusil: {
+    desplazar: 0, centroMira: 0.102, boca: [0, 0.03, -0.384], pivote: [0, -0.05, -0.108],
+    empunadura: { arriba: [0.012, -0.012], abajo: [0.044, -0.124], t: 0.35, ancho: 0.0156, frente: 0.0208, atras: 0.0215 },
+    gatillo: [0, -0.029, -0.04],
+    apoyo: { centro: [0, 0.016, -0.215], formas: [[0, 0.016, 0.0224, 0.034, 0.031]] },
+    cristales: [0.0217, [[-0.066, 0.16], [-0.024, 0.07]]],
+  },
+  escopeta: {
+    desplazar: 0, centroMira: 0.0675, boca: [0, 0.043, -0.764], pivote: [0, -0.003, -0.09],
+    empunadura: { arriba: [0.03, 0], abajo: [0.065, -0.122], t: 0.4, ancho: 0.0166, frente: 0.0213, atras: 0.0235 },
+    gatillo: [0, -0.032, -0.001],
+    apoyo: { centro: [0, 0.0145, -0.335], formas: [[0, 0.0145, 0.0236, 0.0195, 0.023]] },
+  },
 };
 
 function crearDesdeBlender(id) {
@@ -342,15 +363,12 @@ function crearDesdeBlender(id) {
   grupo.name = `${id}_blender`;
   const dz = d.desplazar;
   vista.position.z = dz;
-  const acabados = acabadosFusil();
+  const acabados = acabadosFusil(), horneado = acabadoHorneado(id);
   vista.traverse((pieza) => {
     if (!pieza.isMesh) return;
     pieza.castShadow = true;
     const nombre = pieza.material?.name?.replace(/\.\d+$/, '');
-    if (acabados[nombre]) {
-      uvCaja(pieza.geometry, 0.12);
-      pieza.material = acabados[nombre];
-    }
+    pieza.material = acabados[nombre] ?? horneado; // el cristal y los puntos de mira conservan el suyo
   });
   grupo.add(vista);
   const mover = ([x, y, z]) => [x, y, z + dz];
@@ -358,6 +376,7 @@ function crearDesdeBlender(id) {
   cargador.position.fromArray(mover(d.pivote));
   grupo.add(cargador);
   cargador.attach(cargadorOriginal);
+  if (d.cristales) ponerCristales(grupo, d.centroMira, ...d.cristales);
   const e = d.empunadura;
   return modeloArma(grupo, cargador, {
     centroMira: d.centroMira,
@@ -605,8 +624,8 @@ export function crearArma(arma, { detalle = 'alto' } = {}) {
     return rifle ? (detalle === 'alto' ? conCerrojo(rifle) : rifle) : crearSniper(detalle);
   }
   if (arma === 'ak47') return crearDesdeBlender('ak47') ?? crearAK(detalle);
-  if (arma === 'subfusil') return crearSubfusil(detalle);
-  if (arma === 'escopeta') return crearEscopeta(detalle);
+  if (arma === 'subfusil') return crearDesdeBlender('subfusil') ?? crearSubfusil(detalle);
+  if (arma === 'escopeta') return crearDesdeBlender('escopeta') ?? crearEscopeta(detalle);
   return crearM4A1() ?? crearFusil({ detalle });
 }
 

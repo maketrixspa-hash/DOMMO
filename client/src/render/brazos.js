@@ -30,6 +30,11 @@ export const ENCUADRE = {
   codoDer: new THREE.Vector3(0.35, -0.75, 0.55),
   codoIzq: new THREE.Vector3(-0.72, -0.42, 0.5),
 };
+// Con el apoyo lejos de la cámara el brazo entra más desde abajo: así se ve el antebrazo y no el brazo entero estirado.
+const CODO_IZQ = {
+  ak47: new THREE.Vector3(-0.6, -0.62, 0.5), sniper: new THREE.Vector3(-0.56, -0.66, 0.5),
+  escopeta: new THREE.Vector3(-0.6, -0.62, 0.5), m4a1: new THREE.Vector3(-0.64, -0.56, 0.5), subfusil: new THREE.Vector3(-0.64, -0.56, 0.5),
+};
 const CADERA = ENCUADRE.cadera, MIRA = ENCUADRE.mira;
 const LARGO_ANTEBRAZO = 0.27;
 // Golpes del cuchillo. Rápido: corte corto en diagonal. Gancho: carga atrás a la derecha, barre en arco hasta la
@@ -85,21 +90,23 @@ const SIGUE_MANO = { pistola: 0.2, otro: 0.6 };
 function geometriaAntebrazo(id) {
   const desnudo = id === 'vega' || id === 'condor';
   const g = desnudo ? 0.91 : 0.98;
-  const R = [[0.34, 0.062, 0.058], [0.2, 0.06, 0.056], [0.08, 0.056, 0.052], [0.02, 0.054, 0.05], [0.0, 0.056, 0.052], [-0.03, 0.058, 0.055], [-0.07, 0.057, 0.054], [-0.12, 0.053, 0.05], [-0.17, 0.048, 0.045], [-0.215, 0.043, 0.04], [-0.235, 0.044, 0.041], [-0.25, 0.047, 0.044], [-0.272, 0.046, 0.043]];
+  // El brazo sigue más allá del codo: su final nunca queda a la vista, tampoco en pantallas anchas.
+  const R = [[1.3, 0.074, 0.07], [0.7, 0.07, 0.066], [0.34, 0.062, 0.058], [0.2, 0.06, 0.056], [0.08, 0.056, 0.052], [0.02, 0.054, 0.05], [0.0, 0.056, 0.052], [-0.03, 0.058, 0.055], [-0.07, 0.057, 0.054], [-0.12, 0.053, 0.05], [-0.17, 0.048, 0.045], [-0.215, 0.043, 0.04], [-0.235, 0.044, 0.041], [-0.25, 0.047, 0.044], [-0.272, 0.046, 0.043]];
   const anillos = R.map(([y, rx, rz], i) => {
     const muñeca = desnudo ? 1 - 0.29 * THREE.MathUtils.smoothstep(-y, 0.14, 0.272) : 1;
     const músculo = desnudo ? 0.37 * Math.exp(-(((y + 0.029) / 0.135) ** 2)) : 0;
     return {
       y, cx: 0, cz: 0, rx: rx * g * muñeca * (1 + músculo),
       rzF: rz * g * muñeca * (1 + músculo * 0.84), rzB: rz * g * muñeca * (1 + músculo * 0.60), exp: 2, pesos: [['x', 1]],
-      pliegue: desnudo || i < 3 ? null : i < 7 ? { a: 0.025, k: 5, f: i * 1.3 } : i > 8 ? { a: 0.015, k: 7, f: i } : { a: 0.008, k: 4, f: i },
+      pliegue: desnudo || i < 5 ? null : i < 9 ? { a: 0.025, k: 5, f: i * 1.3 } : i > 10 ? { a: 0.015, k: 7, f: i } : { a: 0.008, k: 4, f: i },
     };
   });
   const geo = tubo(anillos, { segs: 28, huesos: { x: 0 }, tapaArriba: true });
   geo.deleteAttribute('skinIndex'); geo.deleteAttribute('skinWeight');
   // La manga usa la parte baja de su textura (antebrazo y puño).
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.6);
+  // Más arriba del codo la textura vuelve sobre sí misma, sin estirarse.
+  const uv = geo.attributes.uv, alto = geo.attributes.position;
+  for (let i = 0; i < uv.count; i++) { const v = (alto.getY(i) + 0.272) / 0.612 * 0.6; uv.setY(i, v > 0.6 ? 0.6 - (v - 0.6) * 0.35 : v); }
   return geo;
 }
 
@@ -152,6 +159,7 @@ export class BrazosPrimeraPersona {
     this.cadera = ajuste ? CADERA.clone().add(new THREE.Vector3(...ajuste)) : CADERA.clone();
     c.add(this.fusil.grupo);
     this.sigueMano = SIGUE_MANO[this.armaPrincipal] ?? SIGUE_MANO.otro;
+    this.codoIzq = CODO_IZQ[this.armaPrincipal] ?? ENCUADRE.codoIzq;
     this.posCargador = this.fusil.cargador.position.clone();
     this.cuchillo = crearCuchillo();
     this.cuchillo.grupo.visible = false;
@@ -198,7 +206,7 @@ export class BrazosPrimeraPersona {
     // Dirección del codo izquierdo en el marco del agarre, con el arma en su giro de reposo.
     const giroArma = new THREE.Quaternion().setFromEuler(new THREE.Euler(ENCUADRE.rot.x, ENCUADRE.rot.y, ENCUADRE.rot.z));
     giroArma.multiply(this.fusil.agarreIzquierdo.quaternion).invert();
-    const codoIzq = ENCUADRE.codoIzq.clone().normalize().applyQuaternion(giroArma);
+    const codoIzq = this.codoIzq.clone().normalize().applyQuaternion(giroArma);
     this.poseAgarre = agarrarArma(this.fusil, der.mano, izq.mano, { ...ajuste, codoIzq });
     for (const m of [der, izq]) {
       Object.assign(m, { base: new THREE.Vector3(), baseRot: new THREE.Euler(), baseMano: m.mano.grupo.position.clone(), rotMano: m.mano.grupo.quaternion.clone() });
@@ -500,7 +508,7 @@ export class BrazosPrimeraPersona {
   colocarAntebrazos() {
     this.raiz.updateMatrixWorld(true);
     this.colocar('der', ENCUADRE.codoDer);
-    this.colocar('izq', ENCUADRE.codoIzq);
+    this.colocar('izq', this.arma === 'fusil' ? this.codoIzq : ENCUADRE.codoIzq);
   }
 
   // Coloca el antebrazo con su largo real: de la muñeca hacia el codo. La dirección sigue sobre todo el eje de la
