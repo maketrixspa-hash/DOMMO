@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Ocho rangos con cinco medallas · 29 de diciembre de 2026
 
-Sin publicar todavía. Cambia código compartido y del servidor: al publicar hay que reiniciar el servidor del PC.
+Publicado el 30 de diciembre de 2026 (`53e6bc4`) en GitHub, Vercel y el servidor del PC, reiniciado sin nadie jugando y con la misma dirección. Las cuentas quedaron intactas y los 49 dibujos de los dos sitios son idénticos a los del repositorio. Desde el sitio publicado empezó una sala privada entre PC y celular simulado, sin errores. No se jugó un duelo competitivo en el sitio publicado, para no mover puntajes reales. Falta probarlo en teléfonos reales.
 
 - **Rangos.** Cobre, Plata, Oro, Diamante, Maestro, Élite, Titán y Leyenda. Reemplazan a Bronce, Plata, Oro y Élite (`shared/habilidad.js`).
 - **Medallas.** Cada rango tiene cinco. Se gana una cada 15 puntos y la quinta sube al rango siguiente; al perder puntos también se pierden. Entre rivales parejos, una victoria da unos 12 puntos. Plata empieza en 950, Oro en 1025, Diamante en 1100, Maestro en 1175, Élite en 1250, Titán en 1325 y Leyenda en 1400.
