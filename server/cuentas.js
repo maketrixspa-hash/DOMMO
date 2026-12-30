@@ -203,9 +203,10 @@ export class Cuentas {
     const ca = this.d.cuentas[A], cb = this.d.cuentas[B];
     if (!ca || !cb || A === B) return null;
     const antes = { A: ca.puntaje, B: cb.puntaje };
+    const partidas = (c) => c.progreso?.competitivas ?? c.estadisticas.competitivas; // la calibración vuelve cada temporada
+    const rangoAntes = { A: rangoDe(ca.puntaje, partidas(ca)), B: rangoDe(cb.puntaje, partidas(cb)) };
     if (competitivo) {
       const r = resultado === 'A' ? 1 : resultado === 'B' ? 0 : 0.5;
-      const partidas = (c) => c.progreso?.competitivas ?? c.estadisticas.competitivas; // la calibración vuelve cada temporada
       const n = actualizarPuntajes({ puntaje: ca.puntaje, partidas: partidas(ca) }, { puntaje: cb.puntaje, partidas: partidas(cb) }, r);
       ca.puntaje = n.a; cb.puntaje = n.b;
     }
@@ -218,6 +219,6 @@ export class Cuentas {
       if (abandono === lado) e.abandonos++;
     }
     this.al.guardar();
-    return { antes, despues: { A: ca.puntaje, B: cb.puntaje } };
+    return { antes, despues: { A: ca.puntaje, B: cb.puntaje }, rangoAntes };
   }
 }

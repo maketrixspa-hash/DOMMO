@@ -309,12 +309,14 @@ export function crearServidor({
     if (sala.duelo.equipos) { al.guardar(true); return; }
     if (sala.torneo) torneos.avanzar(sala.torneo, registroDuelo.resultado.ganadorCuenta);
     // Puntaje y estadísticas (solo si los dos tienen cuenta y son personas distintas).
+    const rangoAntes = {};
     if (lados.A && lados.B && lados.A !== lados.B) {
       progreso.ajustar(lados.A); progreso.ajustar(lados.B); // cambio de temporada antes de mover el puntaje
       const cambio = cuentas.registrarDuelo({
         A: lados.A, B: lados.B, resultado: ganadorLado ?? 'empate', competitivo: sala.publica,
         abandono: resultado.tipo === 'abandono' ? resultado.perdedor : null,
       });
+      if (cambio) Object.assign(rangoAntes, { [lados.A]: cambio.rangoAntes.A, [lados.B]: cambio.rangoAntes.B });
       if (cambio) registroDuelo.puntajes = { [lados.A]: { antes: cambio.antes.A, despues: cambio.despues.A }, [lados.B]: { antes: cambio.antes.B, despues: cambio.despues.B } };
     }
     // Apuesta: ganador validado por el servidor → 92 % del pozo; sin ganador → cada aporte vuelve a su origen.
@@ -340,6 +342,7 @@ export function crearServidor({
       con.enviar({
         t: 'liquidacion', duelo: sala.dueloId, competitivo: sala.publica,
         puntaje: registroDuelo.puntajes?.[cuenta] ?? null, rango: rangoDe(c.puntaje, c.progreso?.competitivas ?? c.estadisticas.competitivas),
+        rangoAntes: rangoAntes[cuenta] ?? null,
         apuesta: liquidacion && { estado: liquidacion.estado, aporte: liquidacion.aporte, pozo: liquidacion.pozo, comision: liquidacion.comision, pago: liquidacion.pago, gane: liquidacion.ganador === cuenta },
         saldo: billeteras.saldo(cuenta), premio: premios[cuenta] ?? null,
         rival: (() => { const o = Object.values(lados).find((x) => x && x !== cuenta); return o ? al.datos.cuentas[o]?.alias ?? null : null; })(),

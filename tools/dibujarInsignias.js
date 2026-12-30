@@ -1,5 +1,5 @@
 // Dibuja las medallas de rango y las imágenes de perfil del juego (arte original en SVG).
-// node tools/dibujarInsignias.js  → client/public/rangos/*.svg y client/public/perfiles/*.svg
+// node tools/dibujarInsignias.js  → client/public/rangos/*.svg (emblemas de rango y sus cinco medallas) y client/public/perfiles/*.svg
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -13,10 +13,14 @@ const estrella = (x, y, r, f, d = '') => {
 // ------------------------------------------------------------ medallas: placa blindada con galones
 const METAL = {
   calibrando: { luz: '#a5a996', base: '#6d725f', sombra: '#3b3f33', campo: '#23271d', campo2: '#32372a' },
-  bronce: { luz: '#f0b27c', base: '#b06c38', sombra: '#5f3218', campo: '#2f1d12', campo2: '#4b2e1b' },
+  cobre: { luz: '#ffc09a', base: '#c4653a', sombra: '#64280f', campo: '#30160d', campo2: '#532716' },
   plata: { luz: '#ffffff', base: '#a9b2b8', sombra: '#566067', campo: '#232b30', campo2: '#3a464d' },
   oro: { luz: '#fff0ac', base: '#dfa52c', sombra: '#80540f', campo: '#33240a', campo2: '#573d10' },
-  elite: { luz: '#e6fbff', base: '#59b9da', sombra: '#1b5876', campo: '#0d2532', campo2: '#164459' },
+  diamante: { luz: '#f2fdff', base: '#5fc3e6', sombra: '#1b5f80', campo: '#0c2633', campo2: '#17506a' },
+  maestro: { luz: '#f2e0ff', base: '#a06bd8', sombra: '#4a2378', campo: '#1f1033', campo2: '#40215f' },
+  elite: { luz: '#ffd3c4', base: '#d8443a', sombra: '#6d1414', campo: '#2b0b0d', campo2: '#591619' },
+  titan: { luz: '#dcfff0', base: '#3fae86', sombra: '#0f4a3b', campo: '#0a211c', campo2: '#154a3d' },
+  leyenda: { luz: '#fffbe2', base: '#f3b94a', sombra: '#a02f63', campo: '#2a0f33', campo2: '#6a2456' },
 };
 const PLACA = 'M128 22 206 48 216 128 194 184 128 236 62 184 40 128 50 48Z';
 const CAMPO = 'M128 42 190 62 198 127 179 173 128 212 77 173 58 127 66 62Z';
@@ -37,11 +41,44 @@ function medalla(id, atras, dentro) {
     ${dentro}</svg>`);
 }
 medalla('calibrando', '', `<g fill="none" stroke="url(#m)" stroke-width="8"><circle cx="128" cy="126" r="42" stroke-dasharray="40 26" stroke-dashoffset="20"/><path d="M128 66v32M128 154v32M68 126h32M156 126h32"/></g><circle cx="128" cy="126" r="7" fill="url(#m)"/>`);
-medalla('bronce', '', galon(134));
+const canto = 'stroke="var(--s)" stroke-width="3" stroke-linejoin="round"';
+const reflejo = '<path d="M128 62V120L144 97ZM184 102 128 120 154 129ZM163 168 128 120 128 144ZM93 168 128 120 101 129ZM72 102 128 120 112 97Z" fill="#fff" opacity=".38"/>';
+const gema = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" stroke-linejoin="round"><path d="M-40-34H40L62-8 0 60-62-8Z" fill="url(#m)" ${canto}/><path d="M-40-34-24-8H-62ZM40-34 62-8H24ZM0-34 24-8H-24Z" fill="#fff" opacity=".55"/><path d="M-24-8H24L0 60Z" fill="#fff" opacity=".22"/><path d="M24-8H62L0 60Z" fill="var(--s)" opacity=".35"/></g>`;
+const sable = (giro) => `<g transform="rotate(${giro} 128 124)" ${canto}><path d="M121 162V66l7-20 7 20v96Z" fill="url(#m)"/><path d="M128 50v110" stroke="#fff" stroke-width="2" opacity=".6"/><path d="M106 160h44v9h-44Z" fill="url(#m)"/><path d="M123 169h10v24h-10Z" fill="url(#m)"/></g>`;
+const corona = (y, k = 1) => `<path transform="translate(128 ${y}) scale(${k})" d="M-44 18-50-20-24-2 0-32 24-2 50-20 44 18Z" fill="url(#m)" ${canto}/>`;
+const yelmo = `<path d="M128 58c38 0 56 26 56 60v34l-24 36-16-10v-34h22l6-20-44-8-44 8 6 20h22v34l-16 10-24-36v-34c0-34 18-60 56-60Z" fill="url(#m)" ${canto}/><path d="M128 46l11 20v44l-11 8-11-8V66Z" fill="url(#m)" ${canto}/><path d="M92 82c8-9 16-13 24-15M88 100l-3 22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".5"/>`;
+const llamas = [[128, -50, 1.05], [84, -40, .85], [172, -40, .85], [46, -8, .7], [210, -8, .7]].map(([x, y, k]) => `<path transform="translate(${x} ${y + 74}) scale(${k})" d="M0-22C16-2 24 12 17 32H-17C-24 12-10 4 0-22Z" fill="url(#m)" stroke="var(--s)" stroke-width="2"/>`).join('');
+medalla('cobre', '', galon(134));
 medalla('plata', '', galon(118) + galon(150));
 medalla('oro', ramas, estrella(128, 88, 27, 'url(#m)', 'stroke="var(--s)" stroke-width="2"') + galon(143) + galon(170));
-medalla('elite', alas + ramas, estrella(128, 120, 58, 'url(#m)', 'stroke="var(--s)" stroke-width="3" stroke-linejoin="round"')
-  + `<path d="M128 62V120L144 97ZM184 102 128 120 154 129ZM163 168 128 120 128 144ZM93 168 128 120 101 129ZM72 102 128 120 112 97Z" fill="#fff" opacity=".38"/>`);
+medalla('diamante', ramas, gema(128, 116, .92));
+medalla('maestro', ramas, sable(38) + sable(-38) + estrella(128, 84, 20, 'url(#m)', canto));
+medalla('elite', alas + ramas, estrella(128, 120, 58, 'url(#m)', canto) + reflejo);
+medalla('titan', alas + ramas, yelmo);
+medalla('leyenda', llamas + alas + ramas, corona(84, .8) + estrella(128, 146, 48, 'url(#m)', canto) + '<path d="M128 98v48l13-19ZM174 131l-46 15 22 7ZM156 185l-28-39v20ZM100 185l28-39-22 7ZM82 131l46 15-13-19Z" fill="#fff" opacity=".45"/>');
+
+// ------------------------------------------------------------ las cinco medallas de cada rango: cinta con los colores
+// del rango y una pieza que gana forma con cada una (disco, escudo, hexágono, estrella y estrella con laureles).
+const poligono = (n, r, r2 = r, giro = -Math.PI / 2) => Array.from({ length: n * (r2 === r ? 1 : 2) }, (_, i, a = giro + i * Math.PI * 2 / (n * (r2 === r ? 1 : 2)), k = i % 2 ? r2 : r) => `${(64 + Math.cos(a) * k).toFixed(1)} ${(92 + Math.sin(a) * k).toFixed(1)}`).join(' ');
+const PIEZA = [
+  (r) => `<circle cx="64" cy="92" r="${r}"`,
+  (r) => `<path transform="translate(64 92) scale(${r / 34})" d="M0-35 31-25V4C31 20 18 31 0 37-18 31-31 20-31 4V-25Z"`,
+  (r) => `<polygon points="${poligono(6, r * 1.06)}"`,
+  (r) => `<polygon points="${poligono(8, r * 1.16, r * .88)}"`,
+  (r) => `<polygon points="${poligono(12, r * 1.18, r * .92)}"`,
+];
+// Números romanos dibujados: así no dependen de la letra que tenga cada equipo.
+const palo = (x) => `M${x - 3.5} 78h7v28h-7Z`, uve = (x) => `M${x - 12} 78h8l4 17 4-17h8l-8 28h-8Z`;
+const ROMANO = [palo(64), palo(58) + palo(70), palo(52) + palo(64) + palo(76), palo(51) + uve(70), uve(64)];
+const laurel = [[-29, 27, 205], [-40, 12, 235], [-42, -6, 262]].map(([x, y, a]) => [[64 + x, a], [64 - x, 180 - a]].map(([px, g]) => `<path d="M0-1C6-8 15-8 21-1 14 6 6 6 0-1Z" transform="translate(${px} ${92 + y}) rotate(${g})" fill="url(#m)" stroke="var(--s)" stroke-width="1.5"/>`).join('')).join('');
+for (const [id, c] of Object.entries(METAL)) if (id !== 'calibrando') for (let n = 1; n <= 5; n++) {
+  guardar('rangos', `${id}-${n}`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 144" style="--s:${c.sombra}">
+    <defs><linearGradient id="m" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${c.luz}"/><stop offset=".48" stop-color="${c.base}"/><stop offset="1" stop-color="${c.sombra}"/></linearGradient></defs>
+    <path d="M38 6h52v38L64 60 38 44Z" fill="${c.campo2}"/><path d="M45 6h9v48l-9-6ZM74 6h9v42l-9 6Z" fill="${c.base}"/><path d="M61 6h6v52l-3 2-3-2Z" fill="${c.luz}"/><path d="M34 3h60v9H34Z" fill="url(#m)" stroke="var(--s)" stroke-width="2"/>
+    ${n === 5 ? laurel : ''}<circle cx="64" cy="55" r="6" fill="none" stroke="url(#m)" stroke-width="4"/>
+    ${PIEZA[n - 1](36)} fill="url(#m)" stroke="var(--s)" stroke-width="2.5" stroke-linejoin="round"/>${PIEZA[n - 1](27)} fill="${c.campo}" stroke="${c.luz}" stroke-width="1.5" stroke-opacity=".6"/>
+    <path d="${ROMANO[n - 1]}" fill="${c.luz}"/></svg>`);
+}
 
 // ------------------------------------------------------------ perfiles: escenas de los mapas y del equipo
 const cielo = (a, b) => `<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="256" height="256" fill="url(#f)"/>`;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crearAlmacen } from '../server/almacen.js';
 import { Cuentas } from '../server/cuentas.js';
-import { rangoDe, actualizarPuntajes, HABILIDAD } from '../shared/habilidad.js';
+import { rangoDe, actualizarPuntajes, HABILIDAD, RANGOS, MEDALLAS_POR_RANGO, puntajeDeMedalla, medallasTotales } from '../shared/habilidad.js';
 import { costo, elegirRival, etapaDeBusqueda, margenes } from '../shared/emparejamiento.js';
 
 function nuevas() {
@@ -76,17 +76,34 @@ test('perfil público: solo alias y datos competitivos; antigüedad y partidas c
   assert.ok(!JSON.stringify(p).includes('a@correo.cl'));
 });
 
-test('puntaje: calibración en las 5 primeras partidas, luego rangos Bronce, Plata, Oro y Élite', () => {
+test('puntaje: calibración en las 5 primeras partidas, luego ocho rangos de Cobre a Leyenda', () => {
   assert.equal(rangoDe(1400, 4).id, 'calibrando');
-  assert.equal(rangoDe(900, 5).nombre, 'Bronce');
-  assert.equal(rangoDe(1000, 5).nombre, 'Plata');
-  assert.equal(rangoDe(1150, 9).nombre, 'Oro');
-  assert.equal(rangoDe(1300, 9).nombre, 'Élite');
+  assert.deepEqual(RANGOS.map((r) => r.nombre), ['Cobre', 'Plata', 'Oro', 'Diamante', 'Maestro', 'Élite', 'Titán', 'Leyenda']);
+  assert.deepEqual([900, 1000, 1050, 1150, 1200, 1300, 1390, 1400].map((p) => rangoDe(p, 5).nombre), RANGOS.map((r) => r.nombre));
   const cal = actualizarPuntajes({ puntaje: 1000, partidas: 0 }, { puntaje: 1000, partidas: 20 }, 1);
   assert.equal(cal.a - 1000, HABILIDAD.kCalibracion / 2, 'quien calibra se mueve el doble');
   assert.equal(1000 - cal.b, HABILIDAD.kNormal / 2);
   const empate = actualizarPuntajes({ puntaje: 1200, partidas: 9 }, { puntaje: 1000, partidas: 9 }, 0.5);
   assert.ok(empate.a < 1200 && empate.b > 1000, 'empatar con alguien peor baja');
+});
+
+test('medallas: cada rango tiene cinco y la quinta sube al siguiente', () => {
+  RANGOS.forEach((r, i) => {
+    for (let n = 0; n < MEDALLAS_POR_RANGO; n++) {
+      const x = rangoDe(puntajeDeMedalla(r, n), 5);
+      assert.deepEqual([x.id, x.medallas], [r.id, n]);
+      assert.equal(medallasTotales(x), i * MEDALLAS_POR_RANGO + n);
+    }
+    const quinta = rangoDe(puntajeDeMedalla(r, 5), 5);
+    if (i < RANGOS.length - 1) assert.deepEqual([quinta.id, quinta.medallas], [RANGOS[i + 1].id, 0]);
+    else assert.deepEqual([quinta.id, quinta.medallas, quinta.faltan, quinta.siguiente], ['leyenda', 5, null, null]);
+    const justoAntes = rangoDe(puntajeDeMedalla(r, 5) - 1, 5);
+    assert.deepEqual([justoAntes.id, justoAntes.medallas, justoAntes.faltan], [r.id, 4, 1]);
+  });
+  const abajo = rangoDe(700, 9);
+  assert.deepEqual([abajo.id, abajo.medallas, abajo.faltan], ['cobre', 0, 190]);
+  assert.equal(rangoDe(5000, 9).medallas, 5);
+  assert.equal(rangoDe(1000, 0).medallas, 0, 'calibrando todavía no hay medallas');
 });
 
 test('registrar duelos: competitivo mueve puntaje; privado solo suma estadísticas', () => {
@@ -96,7 +113,10 @@ test('registrar duelos: competitivo mueve puntaje; privado solo suma estadístic
   c.registrarDuelo({ A, B, resultado: 'A', competitivo: false });
   assert.equal(c.publico(A).puntaje, 1000);
   assert.equal(c.publico(A).privadas, 1);
-  c.registrarDuelo({ A, B, resultado: 'B', competitivo: true, abandono: 'A' });
+  for (const id of [A, B]) { c.d.cuentas[id].estadisticas.competitivas = 9; c.d.cuentas[id].puntaje = 1013; }
+  const cambio = c.registrarDuelo({ A, B, resultado: 'B', competitivo: true, abandono: 'A' });
+  assert.deepEqual([cambio.rangoAntes.B.id, cambio.rangoAntes.B.medallas], ['plata', 4]);
+  assert.deepEqual([c.publico(B).rango.id, c.publico(B).rango.medallas], ['oro', 0], 'la quinta medalla de Plata sube a Oro');
   assert.ok(c.publico(B).puntaje > 1000);
   assert.equal(c.publico(A).abandonos, 1);
   assert.equal(c.publico(A).derrotas, 1);

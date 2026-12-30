@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { IMAGENES_PERFIL, esImagenPerfil, imagenDe } from '../shared/perfiles.js';
-import { RANGOS } from '../shared/habilidad.js';
+import { RANGOS, MEDALLAS_POR_RANGO } from '../shared/habilidad.js';
 import { crearServidor } from '../server/servidor.js';
 
 const publico = join(import.meta.dirname, '../client/public');
@@ -12,6 +12,7 @@ const publico = join(import.meta.dirname, '../client/public');
 test('cada imagen de perfil y cada medalla de rango tiene su archivo', () => {
   for (const x of IMAGENES_PERFIL) assert.ok(existsSync(join(publico, x.archivo)), x.archivo);
   for (const id of ['calibrando', ...RANGOS.map((r) => r.id)]) assert.ok(existsSync(join(publico, `rangos/${id}.svg`)), id);
+  for (const r of RANGOS) for (let n = 1; n <= MEDALLAS_POR_RANGO; n++) assert.ok(existsSync(join(publico, `rangos/${r.id}-${n}.svg`)), `${r.id}-${n}`);
   assert.equal(new Set(IMAGENES_PERFIL.map((x) => x.id)).size, IMAGENES_PERFIL.length);
 });
 

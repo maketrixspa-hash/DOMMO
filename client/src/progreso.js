@@ -6,9 +6,9 @@ import { ARMAS } from '../../shared/constantes.js';
 import { MAPAS } from '../../shared/mapas/index.js';
 import { regionChile } from '../../shared/regiones.js';
 import { htmlVitrina, conectarVitrina } from './placas.js';
-import { htmlMedalla, htmlPerfil } from './insignias.js';
+import { cuentaMedallas, htmlMedalla, htmlMedallas, htmlPerfil, textoSiguiente } from './insignias.js';
 import { IMAGENES_PERFIL, imagenDe } from '../../shared/perfiles.js';
-import { RANGOS } from '../../shared/habilidad.js';
+import { RANGOS, MEDALLAS_POR_RANGO, puntajeDeMedalla } from '../../shared/habilidad.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -77,6 +77,13 @@ function pintarMisiones() {
   return `<p class="ayuda">Racha: <b>${p.racha === 1 ? '1 día' : `${p.racha} días seguidos`}</b> jugando (un día sin entrar no la corta). Las diarias cambian a medianoche; las semanales, el lunes.</p>
     <ol class="lista-misiones">${p.misiones.map(fila).join('')}</ol>
     <p class="ayuda">La práctica contra el bot también suma, salvo en las misiones marcadas “en línea”.</p>`;
+}
+
+// Medallas ganadas en un rango: todas en los que ya pasó, las suyas en el actual y ninguna en los que faltan.
+function medallasEn(rango, r) {
+  if (rango.calibrando) return 0;
+  const mio = RANGOS.findIndex((x) => x.id === rango.id), i = RANGOS.indexOf(r);
+  return i < mio ? MEDALLAS_POR_RANGO : i === mio ? rango.medallas ?? 0 : 0;
 }
 
 function pintarPase() {
@@ -149,13 +156,16 @@ async function pintarPerfil(alias) {
         ${htmlPerfil(p.alias, p.imagen, 'grande')}
         <div><h3>${esc(p.alias)}</h3>
         ${(g.insignias ?? []).slice(-4).map(i=>`<span class="rango">◆ T${i.temporada} · ${esc(i.rango)}</span>`).join(' ')} ${titulo ? `<p class="titulo-perfil">${esc(titulo)}</p>` : ''}
-        <p><span class="rango rango-${p.rango.id}">${esc(p.rango.nombre)}</span> · Nivel ${g.nivel ?? 0} · Racha ${g.racha ?? 0}</p></div>
+        <p><span class="rango rango-${p.rango.id}">${esc(p.rango.nombre)}</span> ${cuentaMedallas(p.rango)} · Nivel ${g.nivel ?? 0} · Racha ${g.racha ?? 0}</p></div>
         ${htmlMedalla(p.rango.id, 'grande')}
       </div>
       ${alias === yo ? `<details class="elegir-imagen"><summary>Cambiar imagen de perfil</summary><div class="imagenes-perfil" role="group" aria-label="Imagen de perfil">${IMAGENES_PERFIL.map((x) =>
         `<button type="button" data-imagen="${x.id}" aria-label="${esc(x.nombre)}" aria-pressed="${x.id === imagenDe(p.alias, p.imagen).id}">${htmlPerfil('', x.id)}</button>`).join('')}</div></details>` : ''}
-      <ul class="escala-rangos" aria-label="Rangos">${[{ id: 'calibrando', nombre: 'Calibrando', desde: null }, ...RANGOS].map((r) =>
-        `<li class="${r.id === p.rango.id ? 'actual' : ''}"${r.id === p.rango.id ? ' aria-current="true"' : ''}>${htmlMedalla(r.id)}<b>${esc(r.nombre)}</b><small>${r.desde === null ? '5 duelos' : r.desde > 0 ? `desde ${r.desde}` : `hasta ${RANGOS[1].desde - 1}`}</small></li>`).join('')}</ul>
+      <section class="rangos-perfil">
+        <div id="medallas-rango" aria-live="polite"></div>
+        <div class="escala-rangos" role="group" aria-label="Rangos">${RANGOS.map((r) =>
+          `<button type="button" data-rango="${r.id}" class="${r.id === p.rango.id ? 'actual' : ''}"${r.id === p.rango.id ? ' aria-current="true"' : ''}>${htmlMedalla(r.id)}<b>${esc(r.nombre)}</b><span class="puntos-medalla" aria-hidden="true">${Array.from({ length: MEDALLAS_POR_RANGO }, (_, i) => `<i class="${i < medallasEn(p.rango, r) ? 'ganada' : ''}"></i>`).join('')}</span></button>`).join('')}</div>
+      </section>
       <dl class="datos-perfil">
         <div><dt>Competitivas</dt><dd>${p.competitivas} (${p.victorias} V · ${p.derrotas} D)</dd></div>
         <div><dt>Precisión</dt><dd>${g.precision ?? '—'}${g.precision !== null && g.precision !== undefined ? ' %' : ''}</dd></div>
@@ -169,6 +179,16 @@ async function pintarPerfil(alias) {
       ${riv ? `<p class="rivalidad">Tu historial contra ${esc(riv.rival)}: <b>${riv.victorias}–${riv.derrotas}</b>${riv.empates ? ` (${riv.empates} sin ganador)` : ''}${riv.ultimos.length ? ` · Últimos: ${riv.ultimos.map((u) => (u.resultado === 'victoria' ? 'V' : u.resultado === 'derrota' ? 'D' : 'E')).join(' ')}` : ''}</p>` : ''}
       <div class="acciones"><button type="button" id="copiar-perfil">Copiar enlace del perfil</button></div>
       <form id="buscar-perfil" class="fila"><input name="alias" placeholder="Buscar alias" maxlength="16" aria-label="Alias a buscar" /><button type="submit">Ver perfil</button></form>`;
+    const verRango = (id) => {
+      const r = RANGOS.find((x) => x.id === id), ganadas = medallasEn(p.rango, r);
+      for (const b of caja.querySelectorAll('[data-rango]')) b.setAttribute('aria-pressed', b.dataset.rango === id);
+      $('#medallas-rango').innerHTML = `<p><b class="rango-${id}">${esc(r.nombre)}</b> ${ganadas}/${MEDALLAS_POR_RANGO} medallas</p>
+        ${htmlMedallas(id, ganadas, (n) => `${puntajeDeMedalla(r, n)} pts`)}
+        <p class="ayuda">${p.rango.calibrando ? 'Juega 5 duelos competitivos para saber en qué rango empiezas.' : id === p.rango.id && alias === yo ? esc(textoSiguiente(p.rango))
+          : RANGOS.at(-1) === r ? 'El rango más alto.' : `Con las cinco medallas se sube a ${esc(RANGOS[RANGOS.indexOf(r) + 1].nombre)}.`}</p>`;
+    };
+    for (const b of caja.querySelectorAll('[data-rango]')) b.onclick = () => verRango(b.dataset.rango);
+    verRango(p.rango.calibrando ? RANGOS[0].id : p.rango.id);
     conectarVitrina(caja, p.medallas, p.alias);
     $('#copiar-perfil').onclick = async () => {
       try { await navigator.clipboard.writeText(enlace); aviso('Enlace copiado'); } catch { prompt('Copia el enlace', enlace); }

@@ -141,11 +141,34 @@
 .imagenes-perfil button { padding: 5px; aspect-ratio: 1; display: grid; place-items: stretch; }
 .imagenes-perfil .foto-perfil { width: 100%; height: 100%; min-height: 0; }
 .imagenes-perfil button[aria-pressed='true'] { border: 2px solid var(--ambar); background: #55502a; }
-.escala-rangos { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; padding: 0; text-align: center; }
-.escala-rangos li { display: grid; justify-items: center; padding: 8px 2px; opacity: .72; font-size: 13px; }
-.escala-rangos .medalla-rango { width: min(64px, 100%); height: auto; margin: 0; }
-.escala-rangos small { color: var(--arena-secundario); }
-.escala-rangos .actual { opacity: 1; background: #3f4630; border-radius: 0 12px; corner-shape: bevel; }
+.rangos-perfil { margin: 12px 0; }
+#medallas-rango { padding: 12px 14px 10px; background: #14160e99; border-radius: 0 16px; corner-shape: bevel; }
+#medallas-rango p { margin: 0; }
+#medallas-rango p:first-child b { font: 400 22px/1 var(--arena-titulos); letter-spacing: .03em; margin-right: 6px; }
+.cinco-medallas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; text-align: center; }
+#medallas-rango .cinco-medallas { max-width: 520px; margin: 8px 0; }
+.cinco-medallas > span { display: grid; justify-items: center; }
+.cinco-medallas img { width: min(74px, 100%); height: auto; filter: grayscale(1) brightness(.5); opacity: .6; }
+.cinco-medallas .ganada img { filter: drop-shadow(0 3px 5px #0009); opacity: 1; }
+.cinco-medallas small { color: var(--arena-secundario); }
+.escala-rangos { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 8px; text-align: center; }
+.pantalla .escala-rangos button { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 8px 2px; font-size: 13px; letter-spacing: 0; text-transform: none; background: #262b1c; border: 0; box-shadow: none; }
+.pantalla .escala-rangos .actual { background: #4a5236; }
+.pantalla .escala-rangos button[aria-pressed='true'] { box-shadow: inset 0 -3px var(--ambar); }
+.escala-rangos .medalla-rango { width: min(58px, 90%); height: auto; margin: 0; }
+.puntos-medalla { display: flex; gap: 3px; }
+.puntos-medalla i { width: 7px; height: 7px; transform: rotate(45deg); background: #0f120b; box-shadow: 0 0 0 1px #7b8262; }
+.puntos-medalla .ganada { background: #f0b548; box-shadow: none; }
+.fin-rango { display: flex; align-items: center; gap: 14px; margin: 10px 0; padding: 10px 16px; max-width: 460px; background: #14160e99; border-radius: 0 16px; corner-shape: bevel; text-align: left; }
+.fin-rango[hidden] { display: none; }
+.fin-rango > .medalla-rango { width: 84px; height: 84px; margin: 0; }
+.fin-rango b { display: block; font: 400 22px/1.1 var(--arena-titulos); letter-spacing: .02em; color: #fff; }
+.fin-rango .cinco-medallas { margin: 6px 0; justify-content: start; grid-template-columns: repeat(5, 40px); }
+.fin-rango small { color: var(--arena-secundario); }
+.fin-rango.sube > .medalla-rango { animation: subir-rango .7s cubic-bezier(.2, .9, .3, 1.4); }
+.fin-rango.sube b { color: #f7cd74; }
+@keyframes subir-rango { from { transform: scale(.3) rotate(-25deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fin-rango.sube > .medalla-rango { animation: none; } }
 
 /* ---------- menú de amigos ---------- */
 .menu-amigos { width: min(680px, 94vw); max-height: none; overflow: visible; }
@@ -191,7 +214,7 @@
   .tarjeta-perfil { flex-wrap: wrap; gap: 10px; }
   .medalla-rango.grande { width: 70px; height: 70px; margin-left: 0; }
   .foto-perfil.grande { width: 70px; height: 70px; }
-  .escala-rangos small { font-size: 11px; }
+  .escala-rangos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .config-pestanas button { padding-inline: 18px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {

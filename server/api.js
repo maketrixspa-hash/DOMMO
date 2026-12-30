@@ -115,7 +115,7 @@ export function crearApi({ cuentas, billeteras, almacen, torneos, progreso, soci
     const p = almacen.datos.cuentas[id]?.progreso;
     const lista = [];
     for (const i of [...(p?.insignias ?? [])].reverse()) {
-      const rango = RANGOS.find((r) => r.nombre === i.rango)?.id ?? 'bronce';
+      const rango = RANGOS.find((r) => r.nombre === i.rango)?.id ?? 'cobre'; // las de antes de los ocho rangos decían Bronce
       lista.push({ tipo: 'temporada', nivel: rango, titulo: `Temporada ${i.temporada}`, detalle: `Rango ${i.rango}` });
     }
     for (const t of Object.values(torneos?.torneos ?? {}).filter((x) => x.ganador === id).sort((a, b) => b.creado - a.creado)) {

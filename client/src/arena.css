@@ -430,7 +430,11 @@ body.mapa-con-puertas.puerta-cerca .boton-tactil.usar { opacity: 1; box-shadow: 
 .placa:hover, .placa:focus-visible { filter: brightness(1.1); transform: translateY(-1px); }
 .placa-plata { --metal-1: #f2f4f6; --metal-2: #a5adb6; --metal-3: #636b74; --tinta: #1d2329; }
 .placa-oro { --metal-1: #ffe9a3; --metal-2: #d9a630; --metal-3: #8d6512; --tinta: #2e2006; }
-.placa-elite { --metal-1: #c9f1ff; --metal-2: #5aa7d6; --metal-3: #284d7a; --tinta: #071a2e; }
+.placa-diamante { --metal-1: #dcf7ff; --metal-2: #5fb8dc; --metal-3: #23607f; --tinta: #06222f; }
+.placa-maestro { --metal-1: #ecd9ff; --metal-2: #a97bd9; --metal-3: #54308a; --tinta: #1c0b33; }
+.placa-elite { --metal-1: #ffcabb; --metal-2: #dc6a5c; --metal-3: #7c1f1c; --tinta: #2b0606; }
+.placa-titan { --metal-1: #cdf7e4; --metal-2: #4fae8a; --metal-3: #1a5a49; --tinta: #04211a; }
+.placa-leyenda { --metal-1: #fff6cf; --metal-2: #efb657; --metal-3: #a83a68; --tinta: #34091f; }
 .placa-copa { --metal-1: #fff1b8; --metal-2: #e3b23c; --metal-3: #9a5e10; --tinta: #2f1d03; }
 .placa-reto { --metal-1: #d6f2c8; --metal-2: #73a85c; --metal-3: #355f2c; --tinta: #10230b; }
 .placa-remache { position: absolute; width: 6px; height: 6px; border-radius: 50%; top: 7px; left: 7px;

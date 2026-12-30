@@ -32,7 +32,8 @@ import { historial } from './archivo.js';
 import { conectarRepeticion } from './repeticion.js';
 import { conectarTorneos } from './torneos.js';
 import { conectarAmigos, abrirAmigos, cerrarAmigos, pintarEscuadra, pintarAmigosSala, avisarAmigos } from './amigos.js';
-import { htmlMedalla } from './insignias.js';
+import { cuentaMedallas, htmlMedalla, htmlMedallas, textoSiguiente } from './insignias.js';
+import { medallasTotales } from '../../shared/habilidad.js';
 import { conectarRankingRegional } from './rankingRegional.js';
 import { conectarCartelEvento, eventoVigente } from './evento.js';
 import { conectarInstalable } from './instalable.js';
@@ -321,7 +322,8 @@ function pintarRango() {
   const perfil = cuentaActual()?.cuenta.perfil;
   $('#estado-rango').innerHTML = perfil?.rango ? htmlMedalla(perfil.rango.id) : '';
   $('#estado-rango').append(perfil?.rango?.nombre
-    ? `${perfil.rango.nombre} · ${perfil.puntaje} puntos. Las cinco primeras partidas con rango ajustan tu puntuación más rápido.`
+    ? perfil.rango.calibrando ? `${perfil.rango.nombre} · ${perfil.puntaje} puntos. Tus cinco primeros duelos deciden en qué rango empiezas.`
+      : `${perfil.rango.nombre} · ${cuentaMedallas(perfil.rango)} · ${perfil.puntaje} puntos. ${textoSiguiente(perfil.rango)}`
     : 'Como invitado puedes competir. Con una cuenta, tus cinco primeros duelos con resultado calibran tu rango.');
 }
 
@@ -1071,8 +1073,28 @@ function revisarApuesta() {
   });
 }
 
+// Medallas al terminar un duelo competitivo: las cinco del rango y qué cambió.
+function pintarRangoFinal(l) {
+  const caja = $('#fin-rango'), r = l?.rango;
+  caja.hidden = !(l?.competitivo && l.puntaje && Number.isInteger(r?.medallas) && !r.calibrando);
+  if (caja.hidden || caja.dataset.duelo === l.duelo) return; // el historial vuelve a pintar: la animación, una sola vez
+  caja.dataset.duelo = l.duelo;
+  const antes = l.rangoAntes, cambio = antes && !antes.calibrando ? medallasTotales(r) - medallasTotales(antes) : 0;
+  const n = Math.abs(cambio), medallas = `${n} medalla${n === 1 ? '' : 's'}`;
+  const titulo = antes?.calibrando ? `Tu rango es ${r.nombre}`
+    : antes && antes.id !== r.id ? (cambio > 0 ? `¡Subiste a ${r.nombre}!` : `Bajaste a ${r.nombre}`)
+      : cambio > 0 ? `¡Ganaste ${medallas}!` : cambio < 0 ? `Perdiste ${medallas}` : `${r.nombre} · ${cuentaMedallas(r)}`;
+  caja.classList.toggle('sube', cambio > 0 || !!antes?.calibrando);
+  // Al subir se celebran las cinco medallas que se acaban de completar, no las vacías del rango nuevo.
+  const subio = antes && !antes.calibrando && antes.id !== r.id && cambio > 0;
+  caja.innerHTML = `${htmlMedalla(r.id)}<div><b></b>${subio ? htmlMedallas(antes.id, 5) : htmlMedallas(r.id, r.medallas)}<small></small></div>`;
+  caja.querySelector('b').textContent = titulo;
+  caja.querySelector('small').textContent = (subio ? `Completaste las cinco medallas de ${antes.nombre}. ` : '') + textoSiguiente(r);
+}
+
 let liquidacion = null;
 function pintarLiquidacion() {
+  pintarRangoFinal(liquidacion);
   const p = $('#fin-cuenta');
   const l = liquidacion;
   const reportar = $('#reportar-rival');
@@ -1219,6 +1241,7 @@ function volverAlMenu() {
   for (const id of ['sala', 'fin', 'opciones-duelo', 'capturar-puntero', 'confirmar-apuesta']) $(`#${id}`).hidden = true;
   pintarEscuadra();
   $('#fin-cuenta').hidden = true;
+  $('#fin-rango').hidden = true;
   $('#fin-estadisticas').hidden = true;
   mostrarRepeticion(null);
   void refrescarCuenta();
@@ -1608,6 +1631,7 @@ async function enviarMinijuego(desafio, { local, registro }) {
   $('#revancha').hidden = true;
   $('#estado-revancha').hidden = true;
   $('#fin-cuenta').hidden = true;
+  $('#fin-rango').hidden = true;
   $('#fin-estadisticas').hidden = true;
   $('#fin-resumen').hidden = true;
   mostrarRepeticion(null);

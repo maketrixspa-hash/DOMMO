@@ -5,6 +5,18 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Ocho rangos con cinco medallas · 29 de diciembre de 2026
+
+Sin publicar todavía. Cambia código compartido y del servidor: al publicar hay que reiniciar el servidor del PC.
+
+- **Rangos.** Cobre, Plata, Oro, Diamante, Maestro, Élite, Titán y Leyenda. Reemplazan a Bronce, Plata, Oro y Élite (`shared/habilidad.js`).
+- **Medallas.** Cada rango tiene cinco. Se gana una cada 15 puntos y la quinta sube al rango siguiente; al perder puntos también se pierden. Entre rivales parejos, una victoria da unos 12 puntos. Plata empieza en 950, Oro en 1025, Diamante en 1100, Maestro en 1175, Élite en 1250, Titán en 1325 y Leyenda en 1400.
+- **Cuentas existentes.** Conservan su puntaje; el rango y las medallas se calculan de él, sin tocar los datos. Siguen las cinco partidas de calibración, y al cambiar de temporada el puntaje se acerca a 1000 como antes.
+- **Búsqueda de rival.** Los rangos son más angostos (75 puntos en vez de 150). Los primeros 30 segundos se busca en el mismo rango o a 50 puntos o menos; después se amplía igual que antes.
+- **Dibujos propios.** Ocho emblemas y 40 medallas en SVG (`tools/dibujarInsignias.js`), sin créditos ni fotos.
+- **Dónde se ven.** Perfil: las cinco medallas con su puntaje y los ocho rangos, que se pueden tocar para ver sus medallas. Portada y panel competitivo: medallas ganadas y puntos que faltan. Final del duelo competitivo: aviso de medalla ganada o perdida y de subida o bajada de rango. En el perfil, las insignias de temporada, copas y retos ahora se titulan "Placas" para no confundirlas.
+- **Comprobado.** 323 pruebas. Perfil en 1280×720, 390×844 y 844×390, sin desbordes ni imágenes rotas. Duelo competitivo local entre dos cuentas de prueba: de 1014 a 1026 puntos, "¡Subiste a Oro!". La bajada de rango se revisó con un aviso simulado. No se probó en teléfonos reales.
+
 ### Brazo izquierdo sin corte y armas nuevas · 29 de diciembre de 2026
 
 Publicado el 29 de diciembre de 2026 (`fc98ecd`) en GitHub, Vercel y el servidor del PC, sin reiniciarlo y con la misma dirección. Los 25 iconos y texturas del sitio son idénticos a los del repositorio. Desde el sitio publicado empezó una sala privada con escopeta entre PC y celular simulado, sin errores. Falta probarlo en teléfonos reales.

@@ -237,7 +237,7 @@ body.linterna-encendida .boton-tactil.linterna { border-color: #ffe9a8; backgrou
 .historial b.mas { color: var(--verde); }
 .historial b.menos { color: var(--rojo); }
 .rango { font-size: 12px; padding: 2px 8px; border: 1px solid currentColor; margin-left: 8px; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: middle; }
-.rango-bronce { color: #c98a52; } .rango-plata { color: #c9ced6; } .rango-oro { color: #f0c24b; } .rango-elite { color: #7fd1ff; } .rango-calibrando { color: var(--tenue); }
+.rango-cobre { color: #e8976c; } .rango-plata { color: #c9ced6; } .rango-oro { color: #f0c24b; } .rango-diamante { color: #7fd8ff; } .rango-maestro { color: #cfa6ff; } .rango-elite { color: #ff8d80; } .rango-titan { color: #67e0b0; } .rango-leyenda { color: #ffe08a; } .rango-calibrando { color: var(--tenue); }
 .desglose { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; }
 .desglose td, .desglose th { padding: 7px 4px; border-bottom: 1px solid rgba(224, 164, 58, 0.2); text-align: left; }
 .desglose td:last-child, .desglose th:last-child { text-align: right; font-variant-numeric: tabular-nums; }

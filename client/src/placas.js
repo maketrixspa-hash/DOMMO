@@ -1,5 +1,7 @@
 // Placas de medallas: cada medalla ganada (insignia de temporada, copa semanal, reto semanal) se muestra como
 // una placa metálica con su emblema. Un toque la abre en grande para mirarla o compartirla.
+import { RANGOS } from '../../shared/habilidad.js';
+
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Emblema original: escudo con estrella para las temporadas, copa para los torneos y diana para los retos.
@@ -9,14 +11,14 @@ const EMBLEMAS = {
   reto: '<circle cx="32" cy="32" r="22" class="placa-fondo"/><circle cx="32" cy="32" r="14" class="placa-linea"/><circle cx="32" cy="32" r="6" class="placa-brillo"/><path d="m32 32 18-18M44 14h6v6" class="placa-linea"/>',
 };
 
-const NOMBRE_NIVEL = { bronce: 'Bronce', plata: 'Plata', oro: 'Oro', elite: 'Élite', copa: 'Copa', reto: 'Reto' };
+const NIVELES = new Set([...RANGOS.map((r) => r.id), 'copa', 'reto']);
 
 function emblema(m) {
   return `<svg class="placa-emblema" viewBox="0 0 64 64" aria-hidden="true">${EMBLEMAS[m.tipo] ?? EMBLEMAS.temporada}</svg>`;
 }
 
 export function htmlPlaca(m, alias, i = 0, grande = false) {
-  const nivel = NOMBRE_NIVEL[m.nivel] ? m.nivel : 'bronce';
+  const nivel = NIVELES.has(m.nivel) ? m.nivel : 'cobre';
   return `<button type="button" class="placa placa-${nivel}${grande ? ' placa-grande' : ''}" data-placa="${i}" aria-label="${esc(`${m.titulo} · ${m.detalle}`)}">
     <span class="placa-remache" aria-hidden="true"></span><span class="placa-remache" aria-hidden="true"></span>
     ${emblema(m)}
@@ -27,11 +29,11 @@ export function htmlPlaca(m, alias, i = 0, grande = false) {
 // Vitrina: todas las placas de un jugador; si no tiene, una invitación a ganarlas.
 export function htmlVitrina(medallas, alias, { propia = false } = {}) {
   if (!medallas?.length) {
-    return `<section class="vitrina-placas vacia"><h4>Medallas</h4><p class="ayuda">${propia
+    return `<section class="vitrina-placas vacia"><h4>Placas</h4><p class="ayuda">${propia
       ? 'Gana una copa semanal, supera un reto semanal o termina una temporada con rango para ganar tu primera placa.'
-      : 'Todavía no tiene medallas.'}</p></section>`;
+      : 'Todavía no tiene placas.'}</p></section>`;
   }
-  return `<section class="vitrina-placas"><h4>Medallas <small>${medallas.length}</small></h4>
+  return `<section class="vitrina-placas"><h4>Placas <small>${medallas.length}</small></h4>
     <div class="placas">${medallas.map((m, i) => htmlPlaca(m, alias, i)).join('')}</div></section>`;
 }
 
@@ -49,7 +51,7 @@ export function abrirPlaca(m, alias) {
   modal.className = 'placa-modal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-label', `Medalla: ${m.titulo}`);
+  modal.setAttribute('aria-label', `Placa: ${m.titulo}`);
   modal.innerHTML = `<div class="placa-modal-cuerpo">
       ${htmlPlaca(m, alias, 0, true)}
       <div class="acciones"><button type="button" class="compartir-placa">Compartir</button><button type="button" class="cerrar-placa">Cerrar</button></div>
@@ -60,7 +62,7 @@ export function abrirPlaca(m, alias) {
   modal.onclick = (e) => { if (e.target === modal) cerrar(); };
   modal.querySelector('.cerrar-placa').onclick = cerrar;
   modal.querySelector('.compartir-placa').onclick = async () => {
-    const texto = `${alias ? `${alias} ganó` : 'Gané'} la medalla "${m.titulo} · ${m.detalle}" en DOMO.`;
+    const texto = `${alias ? `${alias} ganó` : 'Gané'} la placa "${m.titulo} · ${m.detalle}" en DOMO.`;
     const url = alias ? `${location.origin}${location.pathname}?perfil=${encodeURIComponent(alias)}` : location.origin;
     const estado = modal.querySelector('.estado-placa');
     try {
