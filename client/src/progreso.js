@@ -6,9 +6,9 @@ import { ARMAS } from '../../shared/constantes.js';
 import { MAPAS } from '../../shared/mapas/index.js';
 import { regionChile } from '../../shared/regiones.js';
 import { htmlVitrina, conectarVitrina } from './placas.js';
-import { cuentaMedallas, htmlMedalla, htmlMedallas, htmlPerfil, textoSiguiente } from './insignias.js';
+import { cuentaMedallas, htmlMedalla, htmlMedallas, htmlPerfil, textoCalibracion, textoSiguiente } from './insignias.js';
 import { IMAGENES_PERFIL, imagenDe } from '../../shared/perfiles.js';
-import { RANGOS, MEDALLAS_POR_RANGO, puntajeDeMedalla } from '../../shared/habilidad.js';
+import { HABILIDAD, RANGOS, MEDALLAS_POR_RANGO, puntajeDeMedalla } from '../../shared/habilidad.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -93,7 +93,7 @@ function pintarPase() {
     const esp = { 5: 'titulo_imparable', 10: 'arma_glaciar', 15: 'tarjeta_aurora', 20: 'arma_brasa', 30: 'titulo_veterano' }[n];
     celdas.push(`<li class="${n <= p.nivel ? 'hecho' : ''} ${esp ? 'especial' : ''}" title="Nivel ${n}"><b>${n}</b><small>${esp ? esc(CATALOGO[esp].nombre) : `${n % 5 === 0 ? 60 : 25} fichas`}</small></li>`);
   }
-  return `<p class="ayuda">Temporada ${p.temporada} · termina en ${dias(p.finTemporada)} días. Al cambiar de temporada recibes una insignia con tu rango y vuelves a calibrar con 5 partidas.</p>
+  return `<p class="ayuda">Temporada ${p.temporada} · termina en ${dias(p.finTemporada)} días. Al cambiar de temporada recibes una insignia con tu rango y vuelves a calibrar con ${HABILIDAD.partidasCalibracion} partidas.</p>
     <p><b>Nivel ${p.nivel}</b> de ${p.niveles} ${p.nivel < p.niveles ? `· ${enNivel}/${p.xpNivel} XP para el siguiente` : '· ¡pase completo!'}</p>
     ${p.nivel < p.niveles ? barra(enNivel, p.xpNivel) : ''}
     <p class="ayuda">Insignias exclusivas · ${p.insignias.map(i=>'T'+i.temporada+' · '+esc(i.rango)).join(' / ') || 'Completa la calibración para recibir tu insignia al cierre.'}</p>
@@ -184,7 +184,7 @@ async function pintarPerfil(alias) {
       for (const b of caja.querySelectorAll('[data-rango]')) b.setAttribute('aria-pressed', b.dataset.rango === id);
       $('#medallas-rango').innerHTML = `<p><b class="rango-${id}">${esc(r.nombre)}</b> ${ganadas}/${MEDALLAS_POR_RANGO} medallas</p>
         ${htmlMedallas(id, ganadas, (n) => `${puntajeDeMedalla(r, n)} pts`)}
-        <p class="ayuda">${p.rango.calibrando ? 'Juega 5 duelos competitivos para saber en qué rango empiezas.' : id === p.rango.id && alias === yo ? esc(textoSiguiente(p.rango))
+        <p class="ayuda">${p.rango.calibrando ? textoCalibracion(p.rango) : id === p.rango.id && alias === yo ? esc(textoSiguiente(p.rango))
           : RANGOS.at(-1) === r ? 'El rango más alto.' : `Con las cinco medallas se sube a ${esc(RANGOS[RANGOS.indexOf(r) + 1].nombre)}.`}</p>`;
     };
     for (const b of caja.querySelectorAll('[data-rango]')) b.onclick = () => verRango(b.dataset.rango);

@@ -32,8 +32,8 @@ import { historial } from './archivo.js';
 import { conectarRepeticion } from './repeticion.js';
 import { conectarTorneos } from './torneos.js';
 import { conectarAmigos, abrirAmigos, cerrarAmigos, pintarEscuadra, pintarAmigosSala, avisarAmigos } from './amigos.js';
-import { cuentaMedallas, htmlMedalla, htmlMedallas, textoSiguiente } from './insignias.js';
-import { medallasTotales } from '../../shared/habilidad.js';
+import { cuentaMedallas, htmlMedalla, htmlMedallas, textoCalibracion, textoSiguiente } from './insignias.js';
+import { HABILIDAD, medallasTotales } from '../../shared/habilidad.js';
 import { conectarRankingRegional } from './rankingRegional.js';
 import { conectarCartelEvento, eventoVigente } from './evento.js';
 import { conectarInstalable } from './instalable.js';
@@ -322,9 +322,9 @@ function pintarRango() {
   const perfil = cuentaActual()?.cuenta.perfil;
   $('#estado-rango').innerHTML = perfil?.rango ? htmlMedalla(perfil.rango.id) : '';
   $('#estado-rango').append(perfil?.rango?.nombre
-    ? perfil.rango.calibrando ? `${perfil.rango.nombre} · ${perfil.puntaje} puntos. Tus cinco primeros duelos deciden en qué rango empiezas.`
+    ? perfil.rango.calibrando ? `${perfil.rango.nombre} · ${textoCalibracion(perfil.rango)}`
       : `${perfil.rango.nombre} · ${cuentaMedallas(perfil.rango)} · ${perfil.puntaje} puntos. ${textoSiguiente(perfil.rango)}`
-    : 'Como invitado puedes competir. Con una cuenta, tus cinco primeros duelos con resultado calibran tu rango.');
+    : `Como invitado puedes competir. Con una cuenta, tus primeras ${HABILIDAD.partidasCalibracion} partidas competitivas deciden en qué rango quedas.`);
 }
 
 let consultaLiga = 0;
@@ -1076,9 +1076,15 @@ function revisarApuesta() {
 // Medallas al terminar un duelo competitivo: las cinco del rango y qué cambió.
 function pintarRangoFinal(l) {
   const caja = $('#fin-rango'), r = l?.rango;
-  caja.hidden = !(l?.competitivo && l.puntaje && Number.isInteger(r?.medallas) && !r.calibrando);
+  caja.hidden = !(l?.competitivo && l.puntaje && Number.isInteger(r?.medallas));
   if (caja.hidden || caja.dataset.duelo === l.duelo) return; // el historial vuelve a pintar: la animación, una sola vez
   caja.dataset.duelo = l.duelo;
+  if (r.calibrando) {
+    const total = HABILIDAD.partidasCalibracion;
+    caja.classList.remove('sube');
+    caja.innerHTML = `${htmlMedalla(r.id)}<div><b>Partida ${r.jugadas} de ${total}</b><progress class="calibracion" max="${total}" value="${r.jugadas}"></progress><small>${textoCalibracion(r)}</small></div>`;
+    return;
+  }
   const antes = l.rangoAntes, cambio = antes && !antes.calibrando ? medallasTotales(r) - medallasTotales(antes) : 0;
   const n = Math.abs(cambio), medallas = `${n} medalla${n === 1 ? '' : 's'}`;
   const titulo = antes?.calibrando ? `Tu rango es ${r.nombre}`

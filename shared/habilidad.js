@@ -1,5 +1,5 @@
 // Puntaje de habilidad (tipo Elo) y rangos visibles. Las primeras partidas calibran: mueven más el puntaje.
-export const HABILIDAD = { inicial: 1000, partidasCalibracion: 5, kCalibracion: 48, kNormal: 24 };
+export const HABILIDAD = { inicial: 1000, partidasCalibracion: 10, kCalibracion: 48, kNormal: 24 };
 
 // Ocho rangos con cinco medallas cada uno. Cada 15 puntos dan una medalla y la quinta sube al rango siguiente;
 // al perder puntos también se pierden medallas. Quien baja del comienzo de Cobre sigue en Cobre, sin medallas.
@@ -15,7 +15,7 @@ export const puntajeDeMedalla = (rango, n) => rango.desde + n * PUNTOS_POR_MEDAL
 
 export function rangoDe(puntaje, partidas) {
   if (partidas < HABILIDAD.partidasCalibracion) {
-    return { id: 'calibrando', nombre: `Calibrando (${partidas}/${HABILIDAD.partidasCalibracion})`, calibrando: true, medallas: 0 };
+    return { id: 'calibrando', nombre: `Calibrando (${partidas}/${HABILIDAD.partidasCalibracion})`, calibrando: true, medallas: 0, jugadas: partidas };
   }
   let i = 0;
   while (i < RANGOS.length - 1 && puntaje >= RANGOS[i + 1].desde) i++;

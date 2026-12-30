@@ -12,7 +12,7 @@ export const semanaDe = (ms) => Math.floor((diaDe(ms) - LUNES_BASE) / 7);
 
 // ---------------------------------------------------------------- temporadas
 // 8 semanas por temporada. Al cambiar: insignia del rango alcanzado, puntaje a medio camino del inicial y
-// 5 partidas de calibración de nuevo.
+// las partidas de calibración de nuevo.
 export const TEMPORADA = { semanas: 8, nivelesPase: 30, xpPorNivel: 400 };
 export const temporadaDe = (ms) => Math.floor(semanaDe(ms) / TEMPORADA.semanas) + 1;
 export function finTemporada(numero) {

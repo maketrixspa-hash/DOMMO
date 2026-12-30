@@ -164,6 +164,7 @@
 .fin-rango > .medalla-rango { width: 84px; height: 84px; margin: 0; }
 .fin-rango b { display: block; font: 400 22px/1.1 var(--arena-titulos); letter-spacing: .02em; color: #fff; }
 .fin-rango .cinco-medallas { margin: 6px 0; justify-content: start; grid-template-columns: repeat(5, 40px); }
+.fin-rango .calibracion { display: block; width: 100%; height: 10px; margin: 8px 0; accent-color: #f0b548; }
 .fin-rango small { color: var(--arena-secundario); }
 .fin-rango.sube > .medalla-rango { animation: subir-rango .7s cubic-bezier(.2, .9, .3, 1.4); }
 .fin-rango.sube b { color: #f7cd74; }

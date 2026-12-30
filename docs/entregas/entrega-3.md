@@ -5,6 +5,16 @@
 
 Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces vigentes y la validación pendiente. La matriz de las 16 entregas vive en la [hoja de ruta](auditoria-domo-2027.md).
 
+### Calibración de 10 partidas · 30 de diciembre de 2026
+
+Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar el servidor del PC.
+
+- **Regla.** Las primeras 10 partidas competitivas deciden en qué rango queda el jugador; antes eran 5 (`HABILIDAD.partidasCalibracion`). En ellas el puntaje se mueve el doble. También son 10 al empezar cada temporada, y sin completarlas no hay insignia de temporada.
+- **Aviso al terminar.** Mientras calibra, el final del duelo competitivo muestra "Partida 4 de 10" con una barra. En la décima dice "Tu rango es…".
+- **Textos.** Registro, perfil, pase y panel competitivo leen el número desde la regla, para que no queden desactualizados.
+- **Cuentas existentes.** Quien tenía entre 5 y 9 partidas vuelve a calibrar hasta completar 10 y conserva su puntaje.
+- **Comprobado.** 323 pruebas. Dos duelos competitivos locales con cuentas de prueba: con 3 partidas muestra "Partida 4 de 10" y con 9, "Tu rango es Oro". Perfil en 390×844 y 844×390, sin desbordes. No se probó en teléfonos reales.
+
 ### Ocho rangos con cinco medallas · 29 de diciembre de 2026
 
 Publicado el 30 de diciembre de 2026 (`53e6bc4`) en GitHub, Vercel y el servidor del PC, reiniciado sin nadie jugando y con la misma dirección. Las cuentas quedaron intactas y los 49 dibujos de los dos sitios son idénticos a los del repositorio. Desde el sitio publicado empezó una sala privada entre PC y celular simulado, sin errores. No se jugó un duelo competitivo en el sitio publicado, para no mover puntajes reales. Falta probarlo en teléfonos reales.

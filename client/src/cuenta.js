@@ -1,6 +1,7 @@
 // Cuenta, perfil y billetera de prueba (entrega 3). Habla con /api del servidor autoritativo.
 // La sesión (token) se guarda en este navegador: con "Recordarme" queda guardada (localStorage) y sin él
 // dura hasta cerrar la pestaña o la app (sessionStorage). Nunca se guarda la clave.
+import { HABILIDAD } from '../../shared/habilidad.js';
 import { clp, desglose, REGLA_REDONDEO, APUESTA } from '../../shared/apuesta.js';
 import { urlServidor } from './servidor.js';
 import { enApp, esIos } from './instalable.js';
@@ -335,7 +336,7 @@ export function conectarCuenta() {
       recordarUsuario(recordar ? actual?.cuenta?.perfil?.alias : null);
       if (puerta && actual) { entrarAlJuego(); return; }
       pintarCuenta();
-      mostrarAviso(ruta === 'registro' ? 'Cuenta creada. Tus primeras 5 partidas competitivas calibran tu rango.' : 'Sesión iniciada.', true);
+      mostrarAviso(ruta === 'registro' ? `Cuenta creada. Tus primeras ${HABILIDAD.partidasCalibracion} partidas competitivas deciden en qué rango quedas.` : 'Sesión iniciada.', true);
     } catch (e) {
       mostrarAviso(textoError(e.message));
       if (e.message === 'sin_servidor' && alEntrar) $('#entrenar-sin-conexion').hidden = false;
