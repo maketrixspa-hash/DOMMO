@@ -7,7 +7,7 @@ Al cerrar cada entrega, actualizar aquí los cambios, las pruebas, los enlaces v
 
 ### Calibración de 10 partidas · 30 de diciembre de 2026
 
-Sin publicar todavía. Cambia código compartido: al publicar hay que reiniciar el servidor del PC.
+Publicado el 30 de diciembre de 2026 (`eff286a`) en GitHub, Vercel y el servidor del PC, reiniciado sin nadie jugando, con la misma dirección y las cuentas intactas. Los dos sitios y el servidor ya usan 10 partidas. Desde el sitio publicado empezó una sala privada entre PC y celular simulado, sin errores. No se jugó un duelo competitivo ahí, para no mover puntajes reales. Falta probarlo en teléfonos reales.
 
 - **Regla.** Las primeras 10 partidas competitivas deciden en qué rango queda el jugador; antes eran 5 (`HABILIDAD.partidasCalibracion`). En ellas el puntaje se mueve el doble. También son 10 al empezar cada temporada, y sin completarlas no hay insignia de temporada.
 - **Aviso al terminar.** Mientras calibra, el final del duelo competitivo muestra "Partida 4 de 10" con una barra. En la décima dice "Tu rango es…".
